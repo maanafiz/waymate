@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
-import { ChevronDown, ChevronRight, ChevronUp, Clock, LocateFixed, MapPin, Plus, X } from "lucide-react"
+import { ChevronDown, ChevronUp, LocateFixed, MapPin, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { TimePicker } from "./TimePicker"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { usePlaces } from "./use-places"
 import type { TripRequest } from "./types"
@@ -46,7 +47,6 @@ export function AddTripForm({
     setStops(next)
   }
   const [arriveBy, setArriveBy] = useState("")
-  const arriveRef = useRef<HTMLInputElement>(null)
 
   // With live suggestions a place counts only when picked from the list; the app never guesses.
   // If suggestions are unavailable, typed text is accepted so the app stays usable.
@@ -186,44 +186,10 @@ export function AddTripForm({
         <Plus className="size-4" /> Add stop
       </button>
 
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        Arrive by
-        <div
-          className={`${field} relative cursor-pointer`}
-          onClick={() => {
-            try {
-              arriveRef.current?.showPicker()
-            } catch {
-              arriveRef.current?.focus() // picker already open or unsupported: typing still works
-            }
-          }}
-        >
-          <Clock className="size-4 text-primary" />
-          <input
-            ref={arriveRef}
-            type="time"
-            aria-label="Arrive by"
-            className="flex-1 bg-transparent text-base font-normal outline-none [&::-webkit-calendar-picker-indicator]:hidden"
-            value={arriveBy}
-            onChange={(e) => setArriveBy(e.target.value)}
-          />
-          {arriveBy ? (
-            <button
-              type="button"
-              aria-label="Clear arrive by time"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setArriveBy("")
-              }}
-            >
-              <X className="size-4" />
-            </button>
-          ) : (
-            <ChevronRight className="size-4" />
-          )}
-        </div>
-      </label>
+      <div className="flex flex-col gap-2 text-sm font-semibold">
+        <span>Arrive by</span>
+        <TimePicker value={arriveBy} onChange={setArriveBy} field={field} />
+      </div>
 
       <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl text-base" disabled={!canSubmit}>
         Find route
