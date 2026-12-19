@@ -59,8 +59,8 @@ export function NavBar({
                   <span
                     aria-hidden
                     className={cn(
-                      "absolute top-4 bottom-0 left-[7px] w-0.5",
-                      done ? "bg-primary" : "bg-border"
+                      "absolute top-[18px] -bottom-0.5 left-[7px] w-0.5",
+                      done ? "bg-primary" : "bg-muted-foreground/40"
                     )}
                   />
                 )}
@@ -69,7 +69,7 @@ export function NavBar({
                   className={cn(
                     "relative mt-0.5 size-4 shrink-0 rounded-full border-2 border-primary",
                     done ? "bg-primary" : "bg-card",
-                    current && "ring-4 ring-primary/20"
+                    current && "ring-2 ring-primary/40 ring-offset-2 ring-offset-card"
                   )}
                 />
                 <span
