@@ -8,9 +8,27 @@ import type { TripService } from "./tripService"
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 let trips: Trip[] = [
-  { id: "1", name: "Avalon Mall", date: "2026-12-17", km: 8.4 },
-  { id: "2", name: "Signal Hill", date: "2026-12-14", km: 6.1 },
-  { id: "3", name: "Quidi Vidi Village", date: "2026-12-10", km: 5.7 },
+  {
+    id: "1", name: "Avalon Mall", date: "2026-12-17", km: 8.4,
+    from: null, to: "Avalon Mall", departedAt: "10:15",
+    legs: [
+      { label: "Tim Hortons, Topsail Rd", distanceKm: 3.1, minutes: 9 },
+      { label: "Avalon Mall", distanceKm: 5.3, minutes: 12 },
+    ],
+  },
+  {
+    id: "2", name: "Signal Hill", date: "2026-12-14", km: 6.1,
+    from: "Memorial University", to: "Signal Hill", departedAt: "14:40",
+    legs: [{ label: "Signal Hill", distanceKm: 6.1, minutes: 16 }],
+  },
+  {
+    id: "3", name: "Quidi Vidi Village", date: "2026-12-10", km: 5.7,
+    from: null, to: "Quidi Vidi Village", departedAt: "09:05",
+    legs: [
+      { label: "Churchill Square", distanceKm: 2.4, minutes: 8 },
+      { label: "Quidi Vidi Village", distanceKm: 3.3, minutes: 10 },
+    ],
+  },
 ]
 
 export const mockTripService: TripService = {

@@ -25,6 +25,13 @@ export interface Trip {
   /** ISO date */
   date: string
   km: number
+  /** null means the trip started from the current location */
+  from: string | null
+  to: string
+  /** Legs in order; the last one ends at `to`. */
+  legs: RouteLeg[]
+  /** "HH:mm" departure time */
+  departedAt: string
 }
 
 /** Thrown by TripService.findRoute when no driving route exists. */
