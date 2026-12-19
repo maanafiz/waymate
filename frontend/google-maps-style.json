@@ -6,7 +6,7 @@
     {"id": "natural.land.landCover", "geometry": {"fillColor": "#e2ead0"}},
     {"id": "infrastructure.urbanArea", "geometry": {"fillColor": {"z00": "#f1ead3", "z16": "#e9dfc1"}}},
     {"id": "infrastructure.businessCorridor", "geometry": {"fillColor": {"z00": "#f1ead3", "z16": "#e9dfc1"}}},
-    {"id": "infrastructure.building", "geometry": {"visible": {"z00": false, "z18": true}, "fillColor": "#e1d5b3", "strokeColor": "#d8cba5"}},
+    {"id": "infrastructure.building", "geometry": {"visible": {"z00": false, "z18": true}, "fillColor": "#e1d5b3", "strokeColor": "#e1d5b3"}},
 
     {"id": "natural.water", "geometry": {"fillColor": "#b5d8c7"}, "label": {"textFillColor": "#5a8a79", "textStrokeColor": "#b5d8c7"}},
     {"id": "natural.water.river", "label": {"visible": false}},
