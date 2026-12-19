@@ -1,4 +1,4 @@
-import { LoaderCircle, LocateFixed } from "lucide-react"
+import { LoaderCircle, Locate, LocateFixed } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { LocationStatus } from "@/hooks/useCurrentLocation"
@@ -27,10 +27,10 @@ export function LocateMeButton({ status, onClick, className }: Props) {
     >
       {requesting ? (
         <LoaderCircle className="animate-spin" />
+      ) : status === "granted" ? (
+        <LocateFixed className="text-primary" />
       ) : (
-        <LocateFixed
-          className={status === "granted" ? "text-primary" : undefined}
-        />
+        <Locate />
       )}
     </Button>
   )
