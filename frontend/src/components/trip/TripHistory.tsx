@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ChevronRight, History, Route, Trash2 } from "lucide-react"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
-import { TripPanelShell } from "./TripPanelShell"
+import { Panel } from "@/components/panel/Panel"
 import { RouteError } from "./TripStates"
 
 const date = (iso: string) =>
@@ -35,7 +35,7 @@ export function TripHistory({
 }: {
   service: TripService
   onOpen?: (trip: Trip) => void
-  onClose?: () => void
+  onClose: () => void
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -66,12 +66,13 @@ export function TripHistory({
   }
 
   return (
-    <TripPanelShell
-      icon={<History />}
+    <Panel
+      icon={<History className="size-4" />}
       title="Trip History"
       subtitle="Your recent routes"
       onClose={onClose}
     >
+      <div className="flex flex-col gap-4 p-4">
       {failed ? (
         <RouteError
           onRetry={() => {
@@ -144,6 +145,7 @@ export function TripHistory({
           </button>
         </div>
       )}
-    </TripPanelShell>
+    </div>
+    </Panel>
   )
 }

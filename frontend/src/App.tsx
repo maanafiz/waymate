@@ -1,20 +1,48 @@
 import { useState } from "react"
+import { HistoryIcon, RouteIcon, SparklesIcon } from "lucide-react"
+
+import { MateChat } from "@/components/chat/MateChat"
+import { WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { AddTripPanel, TripHistory, mockTripService } from "@/components/trip"
 
+type View = "chat" | "add" | "history" | null
+
 function App() {
-  // Temporary trip demo switcher; real navigation comes with the shared panel.
-  const [view, setView] = useState<"add" | "history" | null>("add")
+  // One panel at a time, as in the design.
+  const [view, setView] = useState<View>("chat")
+  const close = () => setView(null)
+
   return (
-    <main className="flex min-h-svh flex-col items-center gap-4 bg-background p-6">
-      <div className="flex gap-2">
-        <Button onClick={() => setView("add")}>Add Trip</Button>
-        <Button variant="outline" onClick={() => setView("history")}>
-          Trip History
-        </Button>
-      </div>
-      {view === "add" && <AddTripPanel service={mockTripService} onClose={() => setView(null)} />}
-      {view === "history" && <TripHistory service={mockTripService} onClose={() => setView(null)} />}
+    <main className="h-svh w-full">
+      <WaymateMap />
+      {view === null && (
+        <div className="fixed right-4 bottom-4 z-10 flex gap-2">
+          <Button
+            variant="outline"
+            className="h-11 rounded-full bg-card px-4 shadow-lg"
+            onClick={() => setView("history")}
+          >
+            <HistoryIcon /> History
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11 rounded-full bg-card px-4 shadow-lg"
+            onClick={() => setView("add")}
+          >
+            <RouteIcon /> Add trip
+          </Button>
+          <Button
+            className="h-11 rounded-full px-4 shadow-lg"
+            onClick={() => setView("chat")}
+          >
+            <SparklesIcon /> Ask Mate
+          </Button>
+        </div>
+      )}
+      {view === "chat" && <MateChat onClose={close} />}
+      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} />}
+      {view === "history" && <TripHistory service={mockTripService} onClose={close} />}
     </main>
   )
 }

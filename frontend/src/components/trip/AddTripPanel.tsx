@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Route } from "lucide-react"
 import { NoRouteError, type RouteResult, type TripRequest } from "./types"
 import type { TripService } from "./tripService"
-import { TripPanelShell } from "./TripPanelShell"
+import { Panel } from "@/components/panel/Panel"
 import { AddTripForm } from "./AddTripForm"
 import { RouteSummary } from "./RouteSummary"
 import { NoRoute, RouteError, RouteLoading } from "./TripStates"
@@ -19,7 +19,7 @@ export function AddTripPanel({
   onClose,
 }: {
   service: TripService
-  onClose?: () => void
+  onClose: () => void
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
   const [req, setReq] = useState<TripRequest | null>(null)
@@ -37,12 +37,13 @@ export function AddTripPanel({
   const back = () => setState({ kind: "form" })
 
   return (
-    <TripPanelShell
-      icon={<Route />}
+    <Panel
+      icon={<Route className="size-4" />}
       title="Add Trip"
       subtitle="Plan your route and stops"
       onClose={onClose}
     >
+      <div className="flex flex-col gap-4 p-4">
       {state.kind === "form" && <AddTripForm onSubmit={find} />}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
@@ -50,6 +51,7 @@ export function AddTripPanel({
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
       {state.kind === "error" && <RouteError onRetry={() => req && find(req)} />}
-    </TripPanelShell>
+    </div>
+    </Panel>
   )
 }
