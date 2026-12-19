@@ -8,14 +8,12 @@ import { formatDistance } from "./format"
 import {
   formatClock,
   formatDuration,
-  type ArriveByNote,
   type Remaining,
 } from "./tripProgress"
 
 export interface NavBarProps {
   remaining: Remaining
   eta: Date
-  note: ArriveByNote | null
   steps: RouteStep[]
   currentIndex: number
   /** Shown under the ETA. Says where the estimate comes from. */
@@ -24,17 +22,10 @@ export interface NavBarProps {
   className?: string
 }
 
-const NOTE_TONE = {
-  late: "text-brand-amber",
-  early: "text-primary",
-  "on-track": "text-primary",
-} as const
-
 /** Bottom bar of the driving screen: ETA, distance, steps and End trip. */
 export function NavBar({
   remaining,
   eta,
-  note,
   steps,
   currentIndex,
   footnote,
@@ -53,24 +44,51 @@ export function NavBar({
       )}
     >
       {showSteps && (
-        <ol className="max-h-[30svh] space-y-1 overflow-y-auto border-b border-border pb-2 text-sm">
-          {steps.map((s, i) => (
-            <li
-              key={i}
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-lg px-2 py-1",
-                i === currentIndex && "bg-accent font-medium",
-                i < currentIndex && "text-muted-foreground line-through"
-              )}
-            >
-              <span className="min-w-0 truncate">{s.instruction}</span>
-              {s.maneuver !== "arrive" && (
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {formatDistance(s.distanceM)}
+        <ol className="max-h-[30svh] overflow-y-auto border-b border-border pb-2 text-sm">
+          {steps.map((s, i) => {
+            const done = i < currentIndex
+            const current = i === currentIndex
+            const last = i === steps.length - 1
+            return (
+              <li
+                key={i}
+                aria-current={current ? "step" : undefined}
+                className="relative flex items-start gap-3 pb-3 last:pb-0"
+              >
+                {!last && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute top-4 bottom-0 left-[7px] w-0.5",
+                      done ? "bg-primary" : "bg-border"
+                    )}
+                  />
+                )}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2 border-primary",
+                    done ? "bg-primary" : "bg-card",
+                    current && "ring-4 ring-primary/20"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center justify-between gap-3",
+                    done && "text-muted-foreground",
+                    current && "font-semibold"
+                  )}
+                >
+                  <span className="min-w-0 truncate">{s.instruction}</span>
+                  {s.maneuver !== "arrive" && (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatDistance(s.distanceM)}
+                    </span>
+                  )}
                 </span>
-              )}
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
       )}
 
@@ -79,11 +97,6 @@ export function NavBar({
         <span className="font-medium">Arrive about {formatClock(eta)}</span>
       </p>
 
-      {note && (
-        <p className={cn("text-sm font-medium", NOTE_TONE[note.kind])}>
-          {note.text}
-        </p>
-      )}
       <p className="text-[11px] text-muted-foreground">{footnote}</p>
 
       {confirming ? (

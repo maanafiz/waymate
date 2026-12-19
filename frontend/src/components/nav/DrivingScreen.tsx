@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react"
 
-import { Button } from "@/components/ui/button"
 import type { Route } from "@/lib/route"
 import { NavBanner } from "./NavBanner"
 import { NavBar } from "./NavBar"
-import { arriveByNote, flattenSteps, remainingFrom } from "./tripProgress"
+import { flattenSteps, remainingFrom } from "./tripProgress"
 
 export interface DrivingScreenProps {
   route: Route
@@ -25,14 +24,9 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
   const step = steps[Math.min(index, steps.length - 1)]
   const remaining = remainingFrom(steps, index)
   const eta = new Date(startedAt.getTime() + remaining.minutes * 60000)
-  const note = arriveByNote(eta, route.arriveBy, startedAt)
-  const atEnd = index >= steps.length - 1
+  const nextStep = steps[index + 1]
 
-  // The mock route is not from Google, so don't say it is.
-  const footnote =
-    route.source === "mock"
-      ? "Estimated route time. Not guaranteed."
-      : "Estimated by Google Routes. Not guaranteed."
+  const footnote = "(Estimation)"
 
   if (!step) return null
 
@@ -44,21 +38,22 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
           street={step.street}
           distanceM={step.distanceM}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-full bg-card shadow-lg"
-          disabled={atEnd}
-          onClick={() => setIndex((i) => i + 1)}
-        >
-          Next step (mock)
-        </Button>
+        {nextStep && (
+          // Mock: tapping "Then" advances, until real movement drives the steps.
+          <button
+            type="button"
+            onClick={() => setIndex((i) => i + 1)}
+            className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-lg ring-1 ring-border"
+          >
+            Then {nextStep.instruction.charAt(0).toLowerCase()}
+            {nextStep.instruction.slice(1)}
+          </button>
+        )}
       </div>
       <NavBar
         className="md:self-center"
         remaining={remaining}
         eta={eta}
-        note={note}
         steps={steps}
         currentIndex={index}
         footnote={footnote}
