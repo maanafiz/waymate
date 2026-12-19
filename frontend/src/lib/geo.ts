@@ -7,4 +7,4 @@ export type LatLng = {
 /** Where the map opens before we know the user's location: downtown St. John's, NL. */
 export const DEFAULT_CENTER: LatLng = { lat: 47.5615, lng: -52.7126 }
 
-export const DEFAULT_ZOOM = 14
+export const DEFAULT_ZOOM = 13

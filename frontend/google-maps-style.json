@@ -3,23 +3,36 @@
   "backgroundColor": "#f1ead3",
   "styles": [
     {"id": "natural.land", "geometry": {"fillColor": "#f1ead3"}},
-    {"id": "natural.land.landCover", "geometry": {"fillColor": "#e3e9cd"}},
+    {"id": "natural.land.landCover", "geometry": {"fillColor": "#e2ead0"}},
     {"id": "infrastructure.urbanArea", "geometry": {"fillColor": "#f1ead3"}},
-    {"id": "infrastructure.building", "geometry": {"fillColor": "#ebe2c8", "strokeColor": "#e2d8bc"}},
-    {"id": "natural.water", "geometry": {"fillColor": "#b5d8c7"}, "label": {"textFillColor": "#4f7f6e", "textStrokeColor": "#b5d8c7"}},
-    {"id": "pointOfInterest", "geometry": {"fillColor": "#ebe3ca"}, "label": {"visible": false}},
+    {"id": "infrastructure.businessCorridor", "geometry": {"fillColor": "#f1ead3"}},
+    {"id": "infrastructure.building", "geometry": {"visible": {"z0": false, "z17": true}, "fillColor": "#ebe2c8", "strokeColor": "#e2d8bc"}},
+
+    {"id": "natural.water", "geometry": {"fillColor": "#b5d8c7"}, "label": {"textFillColor": "#5a8a79", "textStrokeColor": "#b5d8c7"}},
+    {"id": "natural.water.river", "label": {"visible": false}},
+
+    {"id": "pointOfInterest", "geometry": {"fillColor": "#f1ead3"}, "label": {"visible": false}},
     {"id": "pointOfInterest.recreation", "geometry": {"fillColor": "#cfe0bd"}},
-    {"id": "pointOfInterest.recreation.park", "geometry": {"fillColor": "#cfe0bd"}},
+    {"id": "pointOfInterest.recreation.park", "geometry": {"fillColor": "#cfe0bd"}, "label": {"visible": {"z0": false, "z14": true}, "textFillColor": "#6b7f5e", "textStrokeColor": "#cfe0bd"}},
     {"id": "pointOfInterest.recreation.natureReserve", "geometry": {"fillColor": "#cfe0bd"}},
-    {"id": "infrastructure.roadNetwork.road", "geometry": {"fillColor": "#fffbf0", "strokeColor": "#d9cca5"}, "label": {"textFillColor": "#a39a84", "textStrokeColor": "#f1ead3"}},
-    {"id": "infrastructure.roadNetwork.road.local", "label": {"visible": false}},
-    {"id": "infrastructure.roadNetwork.road.highway", "geometry": {"fillColor": "#f6d88e", "strokeColor": "#e2bf66"}, "label": {"visible": false}},
-    {"id": "infrastructure.roadNetwork.ramp", "geometry": {"fillColor": "#f6d88e", "strokeColor": "#e2bf66"}},
-    {"id": "infrastructure.roadNetwork.roadShield", "label": {"visible": false}},
+
+    {"id": "infrastructure.roadNetwork", "label": {"visible": false}},
+    {"id": "infrastructure.roadNetwork.road", "geometry": {"fillColor": "#fffaee", "strokeColor": "#e6dbbb", "strokeWeight": 1}},
+    {"id": "infrastructure.roadNetwork.road.local", "geometry": {"fillColor": "#fbf5e4", "strokeOpacity": 0}},
+    {"id": "infrastructure.roadNetwork.road.noOutlet", "geometry": {"visible": {"z0": false, "z16": true}, "fillColor": "#fbf5e4", "strokeOpacity": 0}},
+    {"id": "infrastructure.roadNetwork.noTraffic", "geometry": {"visible": {"z0": false, "z16": true}}},
+    {"id": "infrastructure.roadNetwork.parkingAisle", "geometry": {"visible": false}},
+    {"id": "infrastructure.roadNetwork.roadDetail", "geometry": {"visible": false}},
+    {"id": "infrastructure.roadNetwork.road.arterial", "geometry": {"fillColor": "#fffbf0", "strokeColor": "#e2d5b0"}, "label": {"visible": {"z0": false, "z15": true}, "textFillColor": "#a39a84", "textStrokeColor": "#f1ead3"}},
+    {"id": "infrastructure.roadNetwork.road.highway", "geometry": {"fillColor": "#f4d27f", "strokeColor": "#e3bb5e"}},
+    {"id": "infrastructure.roadNetwork.ramp", "geometry": {"fillColor": "#f4d27f", "strokeColor": "#e3bb5e"}},
+
     {"id": "infrastructure.railwayTrack", "geometry": {"visible": false}},
-    {"id": "infrastructure.transitStation", "label": {"visible": false}},
-    {"id": "political", "label": {"textFillColor": "#6f6a5a", "textStrokeColor": "#f1ead3"}},
+    {"id": "infrastructure.transitStation", "geometry": {"visible": false}, "label": {"visible": false}},
+
+    {"id": "political", "label": {"visible": false}},
     {"id": "political.border", "geometry": {"visible": false}},
-    {"id": "political.city", "label": {"visible": false}}
+    {"id": "political.neighborhood", "label": {"visible": true, "textFillColor": "#7a7462", "textStrokeColor": "#f1ead3"}},
+    {"id": "political.sublocality", "label": {"visible": true, "textFillColor": "#7a7462", "textStrokeColor": "#f1ead3"}}
   ]
 }
