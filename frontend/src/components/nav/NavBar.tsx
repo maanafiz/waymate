@@ -16,8 +16,6 @@ export interface NavBarProps {
   eta: Date
   steps: RouteStep[]
   currentIndex: number
-  /** Shown under the ETA. Says where the estimate comes from. */
-  footnote: string
   onEnd: () => void
   className?: string
 }
@@ -28,7 +26,6 @@ export function NavBar({
   eta,
   steps,
   currentIndex,
-  footnote,
   onEnd,
   className,
 }: NavBarProps) {
@@ -97,7 +94,6 @@ export function NavBar({
         <span className="font-medium">Arrive about {formatClock(eta)}</span>
       </p>
 
-      <p className="text-[11px] text-muted-foreground">{footnote}</p>
 
       {confirming ? (
         <div className="flex flex-col gap-2 pt-1">

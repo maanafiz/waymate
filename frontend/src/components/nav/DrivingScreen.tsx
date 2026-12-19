@@ -26,8 +26,6 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
   const eta = new Date(startedAt.getTime() + remaining.minutes * 60000)
   const nextStep = steps[index + 1]
 
-  const footnote = "(Estimation)"
-
   if (!step) return null
 
   return (
@@ -56,7 +54,6 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
         eta={eta}
         steps={steps}
         currentIndex={index}
-        footnote={footnote}
         onEnd={onEnd}
       />
     </div>
