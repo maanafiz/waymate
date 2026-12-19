@@ -1,8 +1,9 @@
 import { useState } from "react"
-import { HistoryIcon, RouteIcon, SparklesIcon } from "lucide-react"
+import { SparklesIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
 import { LocationControls } from "@/components/LocationControls"
+import { MapControls } from "@/components/MapControls"
 import { UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { useCurrentLocation } from "@/hooks/useCurrentLocation"
@@ -18,7 +19,27 @@ function App() {
 
   return (
     <main className="h-svh w-full">
-      <WaymateMap overlay={<LocationControls {...location} />}>
+      <WaymateMap
+        overlay={
+          <>
+            <LocationControls {...location}>
+              {view === null && (
+                <Button
+                  className="h-11 rounded-full px-4 shadow-lg"
+                  onClick={() => setView("chat")}
+                >
+                  <SparklesIcon /> Ask Mate
+                </Button>
+              )}
+            </LocationControls>
+            <MapControls
+              hidden={view !== null}
+              onHistory={() => setView("history")}
+              onAddTrip={() => setView("add")}
+            />
+          </>
+        }
+      >
         {location.position && (
           <UserLocationMarker
             position={location.position}
@@ -26,30 +47,6 @@ function App() {
           />
         )}
       </WaymateMap>
-      {view === null && (
-        <div className="fixed right-4 bottom-4 z-10 flex flex-col items-end gap-2">
-          <Button
-            variant="outline"
-            className="h-11 rounded-full bg-card px-4 shadow-lg"
-            onClick={() => setView("history")}
-          >
-            <HistoryIcon /> History
-          </Button>
-          <Button
-            variant="outline"
-            className="h-11 rounded-full bg-card px-4 shadow-lg"
-            onClick={() => setView("add")}
-          >
-            <RouteIcon /> Add trip
-          </Button>
-          <Button
-            className="h-11 rounded-full px-4 shadow-lg"
-            onClick={() => setView("chat")}
-          >
-            <SparklesIcon /> Ask Mate
-          </Button>
-        </div>
-      )}
       {view === "chat" && <MateChat onClose={close} />}
       {view === "add" && <AddTripPanel service={mockTripService} onClose={close} />}
       {view === "history" && <TripHistory service={mockTripService} onClose={close} />}

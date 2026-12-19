@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { usePanTo } from "@/components/map"
 import type { CurrentLocation } from "@/hooks/useCurrentLocation"
@@ -8,10 +8,15 @@ import { LocationNotice } from "./LocationNotice"
 const LOCATE_ZOOM = 16
 
 /**
- * Locate-me button and notice, laid over the map (bottom left).
+ * Locate-me button and notice, laid over the map (bottom left), with any children stacked above.
  * Pass it to <WaymateMap overlay>, since it needs usePanTo().
  */
-export function LocationControls({ status, position, request }: CurrentLocation) {
+type Props = CurrentLocation & {
+  /** Extra controls stacked above the locate button (e.g. Ask Mate). */
+  children?: ReactNode
+}
+
+export function LocationControls({ status, position, request, children }: Props) {
   const panTo = usePanTo()
   const centered = useRef(false)
 
@@ -29,8 +34,9 @@ export function LocationControls({ status, position, request }: CurrentLocation)
   }
 
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex flex-col items-start gap-2 [&>*]:pointer-events-auto">
+    <div className="pointer-events-none absolute bottom-10 left-4 z-10 flex flex-col items-start gap-2 [&>*]:pointer-events-auto">
       <LocationNotice status={status} />
+      {children}
       <LocateMeButton status={status} onClick={onClick} className="shadow-lg" />
     </div>
   )
