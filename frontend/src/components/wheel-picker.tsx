@@ -42,7 +42,7 @@ function WheelPicker<T extends WheelPickerValue = string>({
         ),
         highlightWrapper: cn(
           "bg-secondary font-semibold text-primary",
-          "data-rwp-focused:inset-ring-2 data-rwp-focused:inset-ring-primary/30",
+          "data-rwp-focused:inset-ring-0",
           classNames?.highlightWrapper
         ),
         highlightItem: cn(
