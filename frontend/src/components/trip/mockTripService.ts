@@ -54,6 +54,9 @@ export const mockTripService: TripService = {
     await wait(400)
     return [...trips]
   },
+  async saveTrip(trip) {
+    trips = [trip, ...trips]
+  },
   async deleteTrip(id) {
     trips = trips.filter((t) => t.id !== id)
   },

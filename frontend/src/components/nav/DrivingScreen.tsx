@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { Route } from "@/lib/route"
 import { NavBanner, type NavStatus } from "./NavBanner"
+import { ArrivedCard } from "./ArrivedCard"
 import { NavBar } from "./NavBar"
 import { SimulateAlerts } from "./SimulateAlerts"
 import { flattenSteps, remainingFrom } from "./tripProgress"
 
 export interface DrivingScreenProps {
   route: Route
-  onEnd: () => void
+  /** Save the trip to history. Called once, on arrival or when ended early. */
+  onSave: (startedAt: Date) => void
+  /** Close the driving screen. */
+  onClose: () => void
 }
 
 /**
@@ -16,7 +20,7 @@ export interface DrivingScreenProps {
  * map. Mock UI: a "Next step" button stands in for real movement until the
  * simulator lands.
  */
-export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
+export function DrivingScreen({ route, onSave, onClose }: DrivingScreenProps) {
   const steps = useMemo(() => flattenSteps(route), [route])
   const [index, setIndex] = useState(0)
   // Frozen at the start of the trip so the clock doesn't make the ETA wobble.
@@ -39,7 +43,34 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
   const eta = new Date(startedAt.getTime() + remaining.minutes * 60000)
   const nextStep = steps[index + 1]
 
+  const arrived = step?.maneuver === "arrive" && index >= steps.length - 1
+  const saved = useRef(false)
+  const save = () => {
+    if (saved.current) return
+    saved.current = true
+    onSave(startedAt)
+  }
+
+  // Arriving saves the trip, then the screen closes by itself.
+  useEffect(() => {
+    if (!arrived) return
+    save()
+    const t = setTimeout(onClose, 5000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived])
+
   if (!step) return null
+  if (arrived)
+    return (
+      <ArrivedCard
+        destination={route.destination.label}
+        km={route.totalKm}
+        minutes={route.totalMinutes}
+        stops={route.legs.length - 1}
+        onDone={onClose}
+      />
+    )
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-3 p-3 pt-14 md:p-4 md:pt-16 [&>*]:pointer-events-auto">
@@ -72,7 +103,10 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
         eta={eta}
         steps={steps}
         currentIndex={index}
-        onEnd={onEnd}
+        onEnd={() => {
+          save()
+          onClose()
+        }}
       />
     </div>
   )

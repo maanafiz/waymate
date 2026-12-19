@@ -114,7 +114,7 @@ export function NavBar({
             End this trip?
           </p>
           <p className="text-xs text-muted-foreground">
-            Your progress won't be saved.
+            It will be saved to your trip history.
           </p>
           <div className="mt-1 flex gap-2">
             <Button
