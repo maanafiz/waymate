@@ -18,7 +18,7 @@ export function LocateMeButton({ status, onClick, className }: Props) {
       variant="outline"
       size="icon"
       className={cn(
-        "size-11 rounded-full bg-card [&_svg:not([class*='size-'])]:size-[22px]",
+        "size-10 rounded-full bg-card [&_svg:not([class*='size-'])]:size-5",
         className,
       )}
       onClick={onClick}
