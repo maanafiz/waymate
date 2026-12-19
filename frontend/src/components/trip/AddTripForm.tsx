@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import type { TripRequest } from "./types"
 
 const field =
-  "flex h-12 items-center gap-3 rounded-2xl border border-border bg-card px-4 text-sm"
+  "flex h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 text-base"
 
 export function AddTripForm({
   onSubmit,
@@ -21,7 +21,7 @@ export function AddTripForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         if (!canSubmit) return
@@ -81,7 +81,7 @@ export function AddTripForm({
       <button
         type="button"
         onClick={() => setStops([...stops, ""])}
-        className="flex h-12 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-300 bg-accent px-4 text-sm font-semibold text-primary"
+        className="flex h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-200 bg-accent px-4 text-sm font-semibold text-primary"
       >
         <Plus className="size-4" /> Add stop
       </button>
@@ -92,7 +92,7 @@ export function AddTripForm({
           <Clock className="size-4 text-primary" />
           <input
             type="time"
-            className="flex-1 bg-transparent text-base font-normal outline-none"
+            className="flex-1 bg-transparent text-base font-normal outline-none [&::-webkit-calendar-picker-indicator]:hidden"
             value={arriveBy}
             onChange={(e) => setArriveBy(e.target.value)}
           />
@@ -100,7 +100,7 @@ export function AddTripForm({
         </div>
       </label>
 
-      <Button type="submit" size="lg" className="h-12 rounded-2xl" disabled={!canSubmit}>
+      <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl text-base" disabled={!canSubmit}>
         Find route
       </Button>
     </form>

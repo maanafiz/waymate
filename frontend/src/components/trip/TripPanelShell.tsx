@@ -29,7 +29,7 @@ export function TripPanelShell({
           {icon}
         </div>
         <div className="flex-1">
-          <h2 className="text-xl font-bold leading-tight">{title}</h2>
+          <h2 className="text-2xl font-bold leading-tight">{title}</h2>
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         </div>
         <Button variant="outline" size="icon" aria-label="Close" onClick={onClose}>

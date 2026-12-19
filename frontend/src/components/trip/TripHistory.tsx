@@ -3,6 +3,7 @@ import { ChevronRight, History, Route, Trash2 } from "lucide-react"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
 import { TripPanelShell } from "./TripPanelShell"
+import { RouteError } from "./TripStates"
 
 const date = (iso: string) =>
   new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
@@ -37,10 +38,14 @@ export function TripHistory({
   onClose?: () => void
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
-  const load = useCallback(() => service.listTrips().then(setTrips), [service])
+  const load = useCallback(
+    () => service.listTrips().then(setTrips, () => setFailed(true)),
+    [service],
+  )
   useEffect(() => {
     load()
   }, [load])
@@ -67,7 +72,20 @@ export function TripHistory({
       subtitle="Your recent routes"
       onClose={onClose}
     >
-      {trips === null ? null : trips.length === 0 ? (
+      {failed ? (
+        <RouteError
+          onRetry={() => {
+            setFailed(false)
+            load()
+          }}
+        />
+      ) : trips === null ? (
+        <div role="status" aria-label="Loading trips" className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[4.5rem] animate-pulse rounded-2xl bg-secondary" />
+          ))}
+        </div>
+      ) : trips.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center">
           <div className="flex size-14 items-center justify-center rounded-full border border-amber-300 bg-accent text-primary">
             <Route />

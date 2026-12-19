@@ -7,8 +7,13 @@ function parse(hhmm: string, base: Date) {
   const [h, m] = hhmm.split(":").map(Number)
   const d = new Date(base)
   d.setHours(h, m, 0, 0)
+  // A time that already passed today means tomorrow.
+  if (d.getTime() < base.getTime()) d.setDate(d.getDate() + 1)
   return d
 }
+
+const dur = (min: number) =>
+  min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
 
 const fmt = (d: Date) =>
   d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
@@ -76,8 +81,8 @@ export function RouteSummary({
           }`}
         >
           {diffMin <= 0
-            ? `On time: ${Math.abs(diffMin)} min to spare`
-            : `Late by ${diffMin} min. Leave ${diffMin} min earlier to arrive by ${fmt(parse(arriveBy!, now))}.`}
+            ? `On time: ${dur(Math.abs(diffMin))} to spare`
+            : `Late by ${dur(diffMin)}. Leave ${dur(diffMin)} earlier to arrive by ${fmt(parse(arriveBy!, now))}.`}
         </p>
       )}
 
