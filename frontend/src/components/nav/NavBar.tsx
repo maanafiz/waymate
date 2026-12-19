@@ -76,17 +76,19 @@ export function NavBar({
                     aria-hidden
                     className={cn(
                       "absolute top-[18px] -bottom-0.5 left-[7px] w-0.5",
-                      done ? "bg-brand-amber" : "bg-brand-amber/30"
+                      done ? "bg-muted-foreground/40" : "bg-border"
                     )}
                   />
                 )}
                 <span
                   aria-hidden
                   className={cn(
-                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2 border-brand-amber",
-                    done ? "bg-brand-amber" : "bg-background",
+                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2",
+                    done
+                      ? "border-muted-foreground/40 bg-muted-foreground/40"
+                      : "border-muted-foreground/40 bg-background",
                     current &&
-                      "ring-2 ring-brand-amber/40 ring-offset-2 ring-offset-background"
+                      "border-primary ring-2 ring-primary/15 ring-offset-2 ring-offset-background"
                   )}
                 />
                 <span
