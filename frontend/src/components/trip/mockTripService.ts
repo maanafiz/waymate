@@ -1,4 +1,5 @@
 import { NoRouteError, type Trip, type TripRequest } from "./types"
+import { mockRoute } from "@/lib/mockRoute"
 import type { TripService } from "./tripService"
 
 // MOCK DATA: no backend exists yet. Everything here is fake.
@@ -49,6 +50,11 @@ export const mockTripService: TripService = {
       totalKm: Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10,
       totalMinutes: legs.reduce((s, l) => s + l.minutes, 0),
     }
+  },
+  // MOCK: always the same demo route, whatever was typed.
+  async getDrivingRoute() {
+    await wait(900)
+    return mockRoute
   },
   async listTrips() {
     await wait(400)
