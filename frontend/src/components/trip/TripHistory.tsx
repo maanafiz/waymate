@@ -4,6 +4,7 @@ import type { Trip } from "./types"
 import type { TripService } from "./tripService"
 import { Panel } from "@/components/panel/Panel"
 import { RouteError } from "./TripStates"
+import { TripDetail } from "./TripDetail"
 
 const date = (iso: string) =>
   new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
@@ -39,6 +40,7 @@ export function TripHistory({
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [selected, setSelected] = useState<Trip | null>(null)
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
@@ -51,6 +53,7 @@ export function TripHistory({
   }, [load])
 
   async function remove(trip: Trip) {
+    setSelected(null)
     await service.deleteTrip(trip.id)
     setUndo(trip)
     window.clearTimeout(timer.current)
@@ -68,12 +71,14 @@ export function TripHistory({
   return (
     <Panel
       icon={<History className="size-4" />}
-      title="Trip History"
-      subtitle="Your recent routes"
+      title={selected ? selected.name : "Trip History"}
+      subtitle={selected ? "Trip details" : "Your recent routes"}
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
-      {failed ? (
+      {selected ? (
+        <TripDetail trip={selected} onBack={() => setSelected(null)} onDelete={remove} />
+      ) : failed ? (
         <RouteError
           onRetry={() => {
             setFailed(false)
@@ -110,7 +115,10 @@ export function TripHistory({
               >
                 <button
                   className="flex flex-1 items-center gap-3 text-left"
-                  onClick={() => onOpen?.(t)}
+                  onClick={() => {
+                    setSelected(t)
+                    onOpen?.(t)
+                  }}
                   aria-label={`Open ${t.name}`}
                 >
                   <Thumb />
