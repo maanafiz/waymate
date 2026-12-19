@@ -9,6 +9,7 @@ import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { useCurrentLocation } from "@/hooks/useCurrentLocation"
 import type { Route } from "@/lib/route"
+import { DrivingScreen } from "@/components/nav"
 import { AddTripPanel, TripHistory, mockTripService } from "@/components/trip"
 
 type View = "chat" | "add" | "history" | null
@@ -20,16 +21,30 @@ function App() {
   const location = useCurrentLocation()
   // The route Mate last suggested. It stays on the map until replaced or cleared.
   const [route, setRoute] = useState<Route | null>(null)
+  // The route being driven, or null when not on a trip.
+  const [driving, setDriving] = useState<Route | null>(null)
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
   const desktop = window.matchMedia("(min-width: 768px)").matches
   const routePadding = desktop
     ? { top: 80, right: 420, bottom: 80, left: 80 }
     : { top: 80, right: 40, bottom: Math.round(window.innerHeight * 0.55), left: 40 }
 
+  // While driving, keep the route clear of the top banner and bottom bar.
+  const drivingPadding = { top: 160, right: 40, bottom: 260, left: 40 }
+
   return (
     <main className="h-svh w-full">
       <WaymateMap
         overlay={
+          driving ? (
+            <DrivingScreen
+              route={driving}
+              onEnd={() => {
+                setDriving(null)
+                setRoute(null)
+              }}
+            />
+          ) : (
           <>
             <ZoomButtons />
             <LocationControls {...location} hidden={view !== null}>
@@ -55,9 +70,10 @@ function App() {
               onAddTrip={() => setView("add")}
             />
           </>
+          )
         }
       >
-        {route && <RouteLayer route={route} padding={routePadding} />}
+        {route && <RouteLayer route={route} padding={driving ? drivingPadding : routePadding} />}
         {location.position && (
           <UserLocationMarker
             position={location.position}
@@ -69,9 +85,11 @@ function App() {
         <MateChat
           onClose={close}
           onRoute={setRoute}
-          // The driving screen plugs in here. Until it lands, Start trip just
-          // closes the chat and leaves the route on the map.
-          onStartTrip={close}
+          onStartTrip={(r) => {
+            close()
+            setRoute(r)
+            setDriving(r)
+          }}
         />
       )}
       {view === "add" && <AddTripPanel service={mockTripService} onClose={close} />}
