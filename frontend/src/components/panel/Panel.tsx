@@ -37,9 +37,9 @@ export function Panel({
       className={cn(
         "fixed z-20 flex flex-col overflow-hidden bg-card text-card-foreground shadow-xl ring-1 ring-border",
         // mobile bottom sheet
-        "inset-x-0 bottom-0 max-h-[85svh] min-h-[50svh] rounded-t-3xl",
+        "inset-x-0 bottom-0 max-h-[70svh] rounded-t-3xl",
         // desktop side panel
-        "md:inset-x-auto md:top-4 md:right-4 md:bottom-4 md:max-h-none md:min-h-0 md:w-[400px] md:rounded-3xl",
+        "md:inset-x-auto md:right-4 md:bottom-4 md:max-h-[min(560px,calc(100svh-2rem))] md:w-[380px] md:rounded-3xl",
         className
       )}
     >
