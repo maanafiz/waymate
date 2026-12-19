@@ -1,6 +1,7 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps"
 
+import { PlaceBadge } from "@/components/route/PlaceBadge"
 import type { Route } from "@/lib/route"
 
 type RouteLayerProps = {
@@ -17,6 +18,8 @@ const ROUTE_COLOR = "#c48a1c" // brand amber; the Polyline API needs a literal c
  */
 export function RouteLayer({ route, padding }: RouteLayerProps) {
   const map = useMap()
+  // Which place's name is showing (tap a marker to toggle it).
+  const [open, setOpen] = useState<number | null>(null)
 
   useEffect(() => {
     if (!map || route.path.length < 2) return
@@ -41,26 +44,44 @@ export function RouteLayer({ route, padding }: RouteLayerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, route])
 
+  const places = [
+    { kind: "start" as const, point: route.origin },
+    ...route.legs.flatMap((leg, i) =>
+      leg.stop
+        ? [
+            {
+              kind:
+                i === route.legs.length - 1
+                  ? ("destination" as const)
+                  : ("stop" as const),
+              point: leg.stop,
+            },
+          ]
+        : [],
+    ),
+  ]
+
   return (
     <>
-      {route.legs.map((leg, i) =>
-        leg.stop ? (
-          <AdvancedMarker
-            key={`${leg.label}-${i}`}
-            position={leg.stop}
-            title={leg.stop.label}
-            zIndex={20}
-          >
-            <span
-              className={
-                i === route.legs.length - 1
-                  ? "block size-5 rounded-full border-[3px] border-card bg-primary shadow-md"
-                  : "block size-4 rounded-full border-[3px] border-card bg-brand-amber shadow-md"
-              }
-            />
-          </AdvancedMarker>
-        ) : null,
-      )}
+      {places.map(({ kind, point }, i) => (
+        <AdvancedMarker
+          key={`${point.label}-${i}`}
+          position={point}
+          anchorLeft="-50%"
+          anchorTop="-50%"
+          zIndex={kind === "start" ? 15 : 20}
+          onClick={() => setOpen(open === i ? null : i)}
+        >
+          <div className="relative flex flex-col items-center">
+            <PlaceBadge kind={kind} label={point.label} />
+            {open === i && (
+              <span className="absolute top-full mt-1 rounded-full bg-card px-2 py-0.5 text-[11px] font-medium whitespace-nowrap shadow-md">
+                {point.label}
+              </span>
+            )}
+          </div>
+        </AdvancedMarker>
+      ))}
     </>
   )
 }
