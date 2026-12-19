@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { Route } from "@/lib/route"
+import type { CurrentLocation } from "@/hooks/useCurrentLocation"
+import { DrivingMapControls } from "./DrivingMapControls"
 import { NavBanner, type NavStatus } from "./NavBanner"
 import { ArrivedCard } from "./ArrivedCard"
 import { NavBar } from "./NavBar"
@@ -9,6 +11,8 @@ import { flattenSteps, remainingFrom } from "./tripProgress"
 
 export interface DrivingScreenProps {
   route: Route
+  /** The user's location, used by the map buttons and follow mode. */
+  location: CurrentLocation
   /** Save the trip to history. Called once, on arrival or when ended early. */
   onSave: (startedAt: Date) => void
   /** Close the driving screen. */
@@ -20,7 +24,7 @@ export interface DrivingScreenProps {
  * map. Mock UI: a "Next step" button stands in for real movement until the
  * simulator lands.
  */
-export function DrivingScreen({ route, onSave, onClose }: DrivingScreenProps) {
+export function DrivingScreen({ route, location, onSave, onClose }: DrivingScreenProps) {
   const steps = useMemo(() => flattenSteps(route), [route])
   const [index, setIndex] = useState(0)
   // Frozen at the start of the trip so the clock doesn't make the ETA wobble.
@@ -97,6 +101,11 @@ export function DrivingScreen({ route, onSave, onClose }: DrivingScreenProps) {
         )}
         <SimulateAlerts status={status} onChange={setStatus} />
       </div>
+      <DrivingMapControls
+        position={location.position}
+        status={location.status}
+        request={location.request}
+      />
       <NavBar
         className="md:self-center"
         remaining={remaining}
