@@ -11,8 +11,8 @@ export function ZoomButtons() {
       <Button
         type="button"
         variant="outline"
-        size="icon-lg"
-        className="shadow-lg"
+        size="icon"
+        className="size-11 rounded-full bg-card shadow-lg [&_svg:not([class*='size-'])]:size-[22px]"
         onClick={zoomIn}
         aria-label="Zoom in"
       >
@@ -21,8 +21,8 @@ export function ZoomButtons() {
       <Button
         type="button"
         variant="outline"
-        size="icon-lg"
-        className="shadow-lg"
+        size="icon"
+        className="size-11 rounded-full bg-card shadow-lg [&_svg:not([class*='size-'])]:size-[22px]"
         onClick={zoomOut}
         aria-label="Zoom out"
       >
