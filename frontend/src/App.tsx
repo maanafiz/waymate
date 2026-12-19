@@ -30,7 +30,7 @@ function App() {
     : { top: 80, right: 40, bottom: Math.round(window.innerHeight * 0.55), left: 40 }
 
   // While driving, keep the route clear of the top banner and bottom bar.
-  const drivingPadding = { top: 160, right: 40, bottom: 260, left: 40 }
+  const drivingPadding = { top: 210, right: 40, bottom: 260, left: 40 }
 
   return (
     <main className="h-svh w-full">

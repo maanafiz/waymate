@@ -37,7 +37,7 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
   if (!step) return null
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-3 p-3 md:p-4 [&>*]:pointer-events-auto">
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between gap-3 p-3 pt-14 md:p-4 md:pt-16 [&>*]:pointer-events-auto">
       <div className="flex flex-col items-start gap-2">
         <NavBanner
           maneuver={step.maneuver}
