@@ -1,28 +1,26 @@
-import { LoaderCircle, Locate, LocateFixed } from "lucide-react"
+import { Circle, LoaderCircle, Locate } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { LocationStatus } from "@/hooks/useCurrentLocation"
 
 type Props = {
   status: LocationStatus
+  /** True while the map is centered on the user's position. */
+  centered?: boolean
   onClick: () => void
   className?: string
 }
 
 /** Round "locate me" button. The parent decides what a click does (request, re-center). */
-export function LocateMeButton({ status, onClick, className }: Props) {
+export function LocateMeButton({ status, centered, onClick, className }: Props) {
   const requesting = status === "requesting"
-  const located = status === "granted"
   return (
     <Button
       type="button"
       variant="outline"
       size="icon"
       className={cn(
-        "size-10 rounded-full [&_svg:not([class*='size-'])]:size-5",
-        located
-          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:bg-primary dark:hover:bg-primary/90"
-          : "bg-card",
+        "size-10 rounded-full bg-card [&_svg:not([class*='size-'])]:size-5",
         className,
       )}
       onClick={onClick}
@@ -31,8 +29,8 @@ export function LocateMeButton({ status, onClick, className }: Props) {
     >
       {requesting ? (
         <LoaderCircle className="animate-spin" />
-      ) : located ? (
-        <LocateFixed />
+      ) : centered ? (
+        <Circle className="size-4 fill-primary text-primary" />
       ) : (
         <Locate />
       )}
