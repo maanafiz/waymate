@@ -23,11 +23,13 @@ export function RouteSummary({
   arriveBy,
   now: nowProp,
   onChange,
+  onStart,
 }: {
   route: RouteResult
   arriveBy?: string
   now?: Date
   onChange: () => void
+  onStart: () => void
 }) {
   const [fallbackNow] = useState(() => new Date())
   const now = nowProp ?? fallbackNow
@@ -87,7 +89,7 @@ export function RouteSummary({
       )}
 
       <div className="flex gap-2">
-        <Button className="h-11 flex-1 rounded-2xl">Start trip</Button>
+        <Button className="h-11 flex-1 rounded-2xl" onClick={onStart}>Start trip</Button>
         <Button variant="outline" className="h-11 rounded-2xl" onClick={onChange}>
           Change
         </Button>

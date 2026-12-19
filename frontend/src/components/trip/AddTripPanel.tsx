@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { Route } from "lucide-react"
+import { Route as RouteIcon } from "lucide-react"
+import type { Route } from "@/lib/route"
 import { NoRouteError, type RouteResult, type TripRequest } from "./types"
 import type { TripService } from "./tripService"
 import { Panel } from "@/components/panel/Panel"
@@ -17,11 +18,13 @@ type State =
 export function AddTripPanel({
   service,
   onClose,
+  onStartTrip,
   gpsBlocked,
   focusFrom,
 }: {
   service: TripService
   onClose: () => void
+  onStartTrip: (route: Route) => void
   gpsBlocked?: boolean
   focusFrom?: boolean
 }) {
@@ -38,11 +41,21 @@ export function AddTripPanel({
     }
   }
 
+  async function start() {
+    if (!req) return
+    setState({ kind: "loading" })
+    try {
+      onStartTrip(await service.getDrivingRoute(req))
+    } catch {
+      setState({ kind: "error" })
+    }
+  }
+
   const back = () => setState({ kind: "form" })
 
   return (
     <Panel
-      icon={<Route className="size-4" />}
+      icon={<RouteIcon className="size-4" />}
       title="Add Trip"
       onClose={onClose}
     >
@@ -50,7 +63,7 @@ export function AddTripPanel({
       {state.kind === "form" && <AddTripForm onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
-        <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} />
+        <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} onStart={start} />
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
       {state.kind === "error" && <RouteError onRetry={() => req && find(req)} />}

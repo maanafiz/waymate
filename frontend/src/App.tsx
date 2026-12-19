@@ -124,7 +124,7 @@ function App() {
           }}
         />
       )}
-      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
+      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={(r) => { close(); setRoute(r); setDriving(r) }} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory service={mockTripService} onClose={close} />}
     </main>
   )
