@@ -136,3 +136,15 @@
     @apply font-sans;
     }
 }
+/* Slow, smooth "you are here" pulse for the location dot's halo. */
+@keyframes location-pulse {
+  0%,
+  100% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.15;
+  }
+}

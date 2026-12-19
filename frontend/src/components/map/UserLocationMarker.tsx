@@ -27,7 +27,7 @@ export function UserLocationMarker({ position, accuracyMeters }: UserLocationMar
         title="Your location"
       >
         <span className="relative flex size-10 items-center justify-center">
-          <span className="absolute inset-0 rounded-full border border-brand-amber/40 bg-brand-amber/20" />
+          <span className="absolute inset-0 rounded-full border border-brand-amber/40 bg-brand-amber/20 motion-safe:animate-[location-pulse_2.5s_ease-in-out_infinite]" />
           <span className="relative size-4 rounded-full border-2 border-card bg-primary shadow-md" />
         </span>
       </AdvancedMarker>
