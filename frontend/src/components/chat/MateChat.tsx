@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef } from "react"
 import { SendIcon, SparklesIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -6,65 +6,22 @@ import { Panel } from "@/components/panel/Panel"
 import { cn } from "@/lib/utils"
 import type { Route } from "@/lib/route"
 import { TripPlanCard } from "./TripPlanCard"
-import { mockAgent } from "./mockAgent"
-import type { ChatAgent, ChatMessage } from "./types"
+import type { Chat } from "./use-chat"
 
 interface MateChatProps {
+  chat: Chat
   onClose: () => void
-  agent?: ChatAgent
-  /** Called when Mate suggests a plan, so the main map can draw its route. */
-  onRoute?: (route: Route) => void
   /** Called when the user taps Start trip on a plan. */
   onStartTrip?: (route: Route) => void
 }
 
-export function MateChat({
-  onClose,
-  agent = mockAgent,
-  onRoute,
-  onStartTrip,
-}: MateChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    { id: "greeting", role: "mate", text: agent.greeting },
-  ])
-  const [draft, setDraft] = useState("")
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
+  const { agent, messages, draft, setDraft, pending, error, send, submit: onSubmit } = chat
   const bottomRef = useRef<HTMLDivElement>(null)
-  const nextId = useRef(0)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" })
   }, [messages, pending])
-
-  async function send(text: string) {
-    const trimmed = text.trim()
-    if (!trimmed || pending) return
-    setError(null)
-    setDraft("")
-    setMessages((m) => [
-      ...m,
-      { id: `u${nextId.current++}`, role: "user", text: trimmed },
-    ])
-    setPending(true)
-    try {
-      const reply = await agent.send(trimmed)
-      if (reply.tripPlan) onRoute?.(reply.tripPlan.route)
-      setMessages((m) => [
-        ...m,
-        { id: `m${nextId.current++}`, role: "mate", ...reply },
-      ])
-    } catch {
-      setError("Mate couldn't answer. Try again.")
-    } finally {
-      setPending(false)
-    }
-  }
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    void send(draft)
-  }
 
   return (
     <Panel

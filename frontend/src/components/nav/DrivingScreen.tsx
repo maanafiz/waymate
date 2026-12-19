@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Route } from "@/lib/route"
 import type { CurrentLocation } from "@/hooks/useCurrentLocation"
@@ -49,20 +49,24 @@ export function DrivingScreen({ route, location, onSave, onClose }: DrivingScree
 
   const arrived = step?.maneuver === "arrive" && index >= steps.length - 1
   const saved = useRef(false)
-  const save = () => {
+  // Always call the latest callbacks without restarting the arrival timer when they change.
+  const latest = useRef({ onSave, onClose })
+  useEffect(() => {
+    latest.current = { onSave, onClose }
+  })
+  const save = useCallback(() => {
     if (saved.current) return
     saved.current = true
-    onSave(startedAt)
-  }
+    latest.current.onSave(startedAt)
+  }, [startedAt])
 
   // Arriving saves the trip, then the screen closes by itself.
   useEffect(() => {
     if (!arrived) return
     save()
-    const t = setTimeout(onClose, 5000)
+    const t = setTimeout(() => latest.current.onClose(), 5000)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arrived])
+  }, [arrived, save])
 
   if (!step) return null
   if (arrived)

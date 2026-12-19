@@ -4,7 +4,7 @@ import type { Route } from "@/lib/route"
 import { NoRouteError, type RouteResult, type TripRequest } from "./types"
 import type { TripService } from "./tripService"
 import { Panel } from "@/components/panel/Panel"
-import { useTripDraft } from "./use-trip-draft"
+import type { TripDraft } from "./use-trip-draft"
 import { AddTripForm } from "./AddTripForm"
 import { RouteSummary } from "./RouteSummary"
 import { NoRoute, RouteError, RouteLoading } from "./TripStates"
@@ -14,23 +14,25 @@ type State =
   | { kind: "loading" }
   | { kind: "summary"; route: RouteResult }
   | { kind: "no-route" }
-  | { kind: "error" }
+  | { kind: "error"; retry: () => void }
 
 export function AddTripPanel({
   service,
   onClose,
   onStartTrip,
+  draft,
   gpsBlocked,
   focusFrom,
 }: {
   service: TripService
   onClose: () => void
-  onStartTrip: (route: Route) => void
+  onStartTrip: (route: Route, from: string | null) => void
+  /** Owned by the parent so the text survives closing the panel. */
+  draft: TripDraft
   gpsBlocked?: boolean
   focusFrom?: boolean
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
-  const draft = useTripDraft(!!focusFrom)
   const [req, setReq] = useState<TripRequest | null>(null)
 
   async function find(r: TripRequest) {
@@ -39,7 +41,11 @@ export function AddTripPanel({
     try {
       setState({ kind: "summary", route: await service.findRoute(r) })
     } catch (e) {
-      setState({ kind: e instanceof NoRouteError ? "no-route" : "error" })
+      setState(
+        e instanceof NoRouteError
+          ? { kind: "no-route" }
+          : { kind: "error", retry: () => void find(r) }
+      )
     }
   }
 
@@ -47,9 +53,9 @@ export function AddTripPanel({
     if (!req) return
     setState({ kind: "loading" })
     try {
-      onStartTrip(await service.getDrivingRoute(req))
+      onStartTrip(await service.getDrivingRoute(req), req.from)
     } catch {
-      setState({ kind: "error" })
+      setState({ kind: "error", retry: () => void start() })
     }
   }
 
@@ -70,7 +76,7 @@ export function AddTripPanel({
         <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} onStart={start} />
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
-      {state.kind === "error" && <RouteError onRetry={() => req && find(req)} />}
+      {state.kind === "error" && <RouteError onRetry={state.retry} />}
     </div>
     </Panel>
   )
