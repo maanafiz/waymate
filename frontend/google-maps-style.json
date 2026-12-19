@@ -3,7 +3,7 @@
   "backgroundColor": "#f1ead3",
   "styles": [
     { "id": "natural.land", "geometry": { "fillColor": "#f1ead3" } },
-    { "id": "natural.land.landCover", "geometry": { "fillColor": "#ece3c9" } },
+    { "id": "natural.land.landCover", "geometry": { "fillColor": "#e3e9cd" } },
     { "id": "infrastructure.urbanArea", "geometry": { "fillColor": "#f1ead3" } },
     { "id": "infrastructure.building", "geometry": { "fillColor": "#ebe2c8", "strokeColor": "#e2d8bc" } },
 
@@ -14,28 +14,30 @@
     },
 
     { "id": "pointOfInterest", "label": { "visible": false } },
-    { "id": "pointOfInterest.recreation.park", "geometry": { "fillColor": "#d4e2c3" } },
-    { "id": "pointOfInterest.recreation.natureReserve", "geometry": { "fillColor": "#d4e2c3" } },
+    { "id": "pointOfInterest.recreation.park", "geometry": { "fillColor": "#cfe0bd" } },
+    { "id": "pointOfInterest.recreation.natureReserve", "geometry": { "fillColor": "#cfe0bd" } },
 
     {
       "id": "infrastructure.roadNetwork.road",
-      "geometry": { "fillColor": "#fcf7e6", "strokeColor": "#e4dcc2" },
-      "label": { "textFillColor": "#9a907b", "textStrokeColor": "#f1ead3" }
+      "geometry": { "fillColor": "#fffbf0", "strokeColor": "#d9cca5" },
+      "label": { "textFillColor": "#a39a84", "textStrokeColor": "#f1ead3" }
     },
-    { "id": "infrastructure.roadNetwork.road.arterial", "geometry": { "fillColor": "#fdf5df" } },
+    { "id": "infrastructure.roadNetwork.road.local", "label": { "visible": false } },
     {
       "id": "infrastructure.roadNetwork.road.highway",
-      "geometry": { "fillColor": "#f8e3ab", "strokeColor": "#e9cf86" },
-      "label": { "textFillColor": "#8a6d2c" }
+      "geometry": { "fillColor": "#f6d88e", "strokeColor": "#e2bf66" },
+      "label": { "visible": false }
     },
+    { "id": "infrastructure.roadNetwork.roadShield", "label": { "visible": false } },
 
     { "id": "infrastructure.railwayTrack", "geometry": { "visible": false } },
     { "id": "infrastructure.transitStation", "label": { "visible": false } },
 
     {
       "id": "political",
-      "label": { "textFillColor": "#5f6656", "textStrokeColor": "#f1ead3" }
+      "label": { "textFillColor": "#6f6a5a", "textStrokeColor": "#f1ead3" }
     },
-    { "id": "political.border", "geometry": { "visible": false } }
+    { "id": "political.border", "geometry": { "visible": false } },
+    { "id": "political.city", "label": { "visible": false } }
   ]
 }
