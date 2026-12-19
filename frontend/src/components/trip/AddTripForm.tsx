@@ -1,14 +1,15 @@
 import { useRef, useState } from "react"
 import { ChevronDown, ChevronRight, ChevronUp, Clock, Crosshair, MapPin, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { PlaceInput, type PlaceValue } from "./PlaceInput"
+import { usePlaces } from "./use-places"
 import type { TripRequest } from "./types"
 
 const field =
   "flex h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 text-base"
 
-interface StopItem {
+interface StopItem extends PlaceValue {
   id: number
-  text: string
 }
 
 const moveBtn =
@@ -21,7 +22,9 @@ export function AddTripForm({
   onSubmit: (req: TripRequest) => void
   disabled?: boolean
 }) {
-  const [to, setTo] = useState("")
+  const places = usePlaces()
+  const [to, setTo] = useState<PlaceValue>({ text: "" })
+  const [tried, setTried] = useState(false)
   const [stops, setStops] = useState<StopItem[]>([])
   const nextId = useRef(0)
   function move(i: number, dir: -1 | 1) {
@@ -33,17 +36,24 @@ export function AddTripForm({
   }
   const [arriveBy, setArriveBy] = useState("")
 
-  const canSubmit = to.trim().length > 0 && stops.every((s) => s.text.trim()) && !disabled
+  // With live suggestions a place counts only when picked from the list; the app never guesses.
+  // If suggestions are unavailable, typed text is accepted so the app stays usable.
+  const needsPick = places.status === "ready"
+  const ok = (p: PlaceValue) => p.text.trim().length > 0 && (!needsPick || !!p.placeId)
+  const canSubmit = ok(to) && stops.every(ok) && !disabled
+  const pickError = (p: PlaceValue) =>
+    tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : undefined
 
   return (
     <form
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault()
+        setTried(true)
         if (!canSubmit) return
         onSubmit({
           from: null,
-          to: to.trim(),
+          to: to.text.trim(),
           stops: stops.map((s) => s.text.trim()),
           arriveBy: arriveBy || undefined,
         })
@@ -61,57 +71,63 @@ export function AddTripForm({
         </div>
       </label>
 
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        To
-        <div className={field}>
-          <MapPin className="size-4 text-primary" />
-          <input
-            className="flex-1 bg-transparent text-base font-normal outline-none placeholder:text-muted-foreground"
-            placeholder="Enter destination"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </div>
-      </label>
+      <div className="flex flex-col gap-2 text-sm font-semibold">
+        <span>To</span>
+        <PlaceInput
+          className={field}
+          inputClassName="flex-1 bg-transparent text-base font-normal outline-none placeholder:text-muted-foreground"
+          icon={<MapPin className="size-4 text-primary" />}
+          placeholder="Enter destination"
+          ariaLabel="To"
+          places={places}
+          value={to}
+          onChange={setTo}
+          error={pickError(to)}
+        />
+      </div>
 
       {stops.map((stop, i) => (
-        <div key={stop.id} className={field}>
-          <MapPin className="size-4 text-brand-amber" />
-          <input
-            className="flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-            placeholder={`Stop ${i + 1}`}
-            aria-label={`Stop ${i + 1}`}
-            value={stop.text}
-            onChange={(e) =>
-              setStops(stops.map((s) => (s.id === stop.id ? { ...s, text: e.target.value } : s)))
-            }
-          />
-          {stops.length > 1 && (
-            <div className="flex flex-col">
-              {([-1, 1] as const).map((dir) => {
-                const edge = dir === -1 ? i === 0 : i === stops.length - 1
-                return (
-                  <button
-                    key={dir}
-                    type="button"
-                    className={moveBtn}
-                    disabled={edge}
-                    onClick={() => move(i, dir)}
-                  >
-                    {dir === -1 ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          <button
-            type="button"
-            aria-label={`Remove stop ${i + 1}`}
-            onClick={() => setStops(stops.filter((s) => s.id !== stop.id))}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+        <PlaceInput
+          key={stop.id}
+          className={field}
+          inputClassName="flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+          icon={<MapPin className="size-4 text-brand-amber" />}
+          placeholder={`Stop ${i + 1}`}
+          ariaLabel={`Stop ${i + 1}`}
+          places={places}
+          value={stop}
+          onChange={(v) => setStops(stops.map((s) => (s.id === stop.id ? { ...s, ...v, placeId: v.placeId } : s)))}
+          error={pickError(stop)}
+          trailing={
+            <>
+              {stops.length > 1 && (
+                <div className="flex flex-col">
+                  {([-1, 1] as const).map((dir) => {
+                    const edge = dir === -1 ? i === 0 : i === stops.length - 1
+                    return (
+                      <button
+                        key={dir}
+                        type="button"
+                        className={moveBtn}
+                        disabled={edge}
+                        onClick={() => move(i, dir)}
+                      >
+                        {dir === -1 ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label={`Remove stop ${i + 1}`}
+                onClick={() => setStops(stops.filter((s) => s.id !== stop.id))}
+              >
+                <X className="size-4" />
+              </button>
+            </>
+          }
+        />
       ))}
 
       <button
