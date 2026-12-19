@@ -4,6 +4,7 @@ import { SparklesIcon } from "lucide-react"
 import { MateChat } from "@/components/chat/MateChat"
 import { LocationControls } from "@/components/LocationControls"
 import { MapControls } from "@/components/MapControls"
+import { ZoomButtons } from "@/components/ZoomButtons"
 import { UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { useCurrentLocation } from "@/hooks/useCurrentLocation"
@@ -22,15 +23,17 @@ function App() {
       <WaymateMap
         overlay={
           <>
-            <LocationControls {...location}>
-              {view === null && (
-                <Button
-                  className="h-11 rounded-full px-4 shadow-lg"
-                  onClick={() => setView("chat")}
-                >
-                  <SparklesIcon /> Ask Mate
-                </Button>
-              )}
+            <LocationControls
+              {...location}
+              hidden={view !== null}
+              above={<ZoomButtons />}
+            >
+              <Button
+                className="h-11 rounded-full px-4 shadow-lg"
+                onClick={() => setView("chat")}
+              >
+                <SparklesIcon /> Ask Mate
+              </Button>
             </LocationControls>
             <MapControls
               hidden={view !== null}
