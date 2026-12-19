@@ -17,9 +17,13 @@ type State =
 export function AddTripPanel({
   service,
   onClose,
+  gpsBlocked,
+  focusFrom,
 }: {
   service: TripService
   onClose: () => void
+  gpsBlocked?: boolean
+  focusFrom?: boolean
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
   const [req, setReq] = useState<TripRequest | null>(null)
@@ -44,7 +48,7 @@ export function AddTripPanel({
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
-      {state.kind === "form" && <AddTripForm onSubmit={find} />}
+      {state.kind === "form" && <AddTripForm onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
         <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} />

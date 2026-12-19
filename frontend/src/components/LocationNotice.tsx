@@ -17,7 +17,14 @@ const MESSAGES: Partial<Record<LocationStatus, { title: string; body: string }>>
 }
 
 /** Inline banner shown when location can't be used. Renders nothing otherwise. */
-export function LocationNotice({ status }: { status: LocationStatus }) {
+export function LocationNotice({
+  status,
+  onEnterAddress,
+}: {
+  status: LocationStatus
+  /** Shown on the blocked notice so the user can still plan a trip by typing. */
+  onEnterAddress?: () => void
+}) {
   const message = MESSAGES[status]
   if (!message) return null
   return (
@@ -29,6 +36,15 @@ export function LocationNotice({ status }: { status: LocationStatus }) {
       <div>
         <p className="font-medium">{message.title}</p>
         <p className="text-muted-foreground">{message.body}</p>
+        {status === "denied" && onEnterAddress && (
+          <button
+            type="button"
+            onClick={onEnterAddress}
+            className="mt-2 text-sm font-semibold text-primary"
+          >
+            Enter an address instead
+          </button>
+        )}
       </div>
     </div>
   )

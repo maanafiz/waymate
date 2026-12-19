@@ -17,9 +17,11 @@ type Props = CurrentLocation & {
   children?: ReactNode
   /** Hide the stack (e.g. while a panel covers the corner) without unmounting. */
   hidden?: boolean
+  /** Called from the blocked-location notice. */
+  onEnterAddress?: () => void
 }
 
-export function LocationControls({ status, position, request, children, hidden }: Props) {
+export function LocationControls({ status, position, request, children, hidden, onEnterAddress }: Props) {
   const panTo = usePanTo()
   const map = useMap()
   const centeredOnce = useRef(false)
@@ -60,7 +62,7 @@ export function LocationControls({ status, position, request, children, hidden }
 
   return (
     <div className={`pointer-events-none absolute bottom-10 right-4 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto${hidden ? " hidden" : ""}`}>
-      <LocationNotice status={status} />
+      <LocationNotice status={status} onEnterAddress={onEnterAddress} />
       <LocateMeButton status={status} centered={centered} onClick={onClick} className="shadow-lg" />
       {children}
     </div>

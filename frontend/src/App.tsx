@@ -19,6 +19,9 @@ function App() {
   const [view, setView] = useState<View>(null)
   const close = () => setView(null)
   const location = useCurrentLocation()
+  // Set when the location banner sends the user to type a starting address.
+  const [focusFrom, setFocusFrom] = useState(false)
+  const gpsBlocked = location.status === "denied" || location.status === "unavailable"
   // The route Mate last suggested. It stays on the map until replaced or cleared.
   const [route, setRoute] = useState<Route | null>(null)
   // The route being driven, or null when not on a trip.
@@ -47,7 +50,14 @@ function App() {
           ) : (
           <>
             <ZoomButtons />
-            <LocationControls {...location} hidden={view !== null}>
+            <LocationControls
+              {...location}
+              hidden={view !== null}
+              onEnterAddress={() => {
+                setFocusFrom(true)
+                setView("add")
+              }}
+            >
               <Button
                 className="h-11 rounded-full px-4 shadow-lg"
                 onClick={() => setView("chat")}
@@ -67,7 +77,10 @@ function App() {
             <MapControls
               hidden={view !== null && view !== "chat"}
               onHistory={() => setView("history")}
-              onAddTrip={() => setView("add")}
+              onAddTrip={() => {
+                setFocusFrom(false)
+                setView("add")
+              }}
             />
           </>
           )
@@ -92,7 +105,7 @@ function App() {
           }}
         />
       )}
-      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} />}
+      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory service={mockTripService} onClose={close} />}
     </main>
   )

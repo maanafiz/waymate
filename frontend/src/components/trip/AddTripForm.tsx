@@ -18,11 +18,22 @@ const moveBtn =
 export function AddTripForm({
   onSubmit,
   disabled,
+  gpsBlocked,
+  focusFrom,
 }: {
   onSubmit: (req: TripRequest) => void
   disabled?: boolean
+  /** Location is denied or unavailable, so From must be typed. */
+  gpsBlocked?: boolean
+  /** Start with From open for typing and focused (e.g. from the location banner). */
+  focusFrom?: boolean
 }) {
   const places = usePlaces()
+  const [from, setFrom] = useState<PlaceValue>({ text: "" })
+  // GPS is the default. Tapping From switches to a typed address; "Use current location" switches back.
+  const [typedFrom, setTypedFrom] = useState(!!focusFrom)
+  const [focusNow, setFocusNow] = useState(!!focusFrom)
+  const useGps = !typedFrom && !gpsBlocked
   const [to, setTo] = useState<PlaceValue>({ text: "" })
   const [tried, setTried] = useState(false)
   const [stops, setStops] = useState<StopItem[]>([])
@@ -41,7 +52,7 @@ export function AddTripForm({
   // If suggestions are unavailable, typed text is accepted so the app stays usable.
   const needsPick = places.status === "ready"
   const ok = (p: PlaceValue) => p.text.trim().length > 0 && (!needsPick || !!p.placeId)
-  const canSubmit = ok(to) && stops.every(ok) && !disabled
+  const canSubmit = (useGps || ok(from)) && ok(to) && stops.every(ok) && !disabled
   const pickError = (p: PlaceValue) =>
     tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : undefined
 
@@ -53,24 +64,60 @@ export function AddTripForm({
         setTried(true)
         if (!canSubmit) return
         onSubmit({
-          from: null,
+          from: useGps ? null : from.text.trim(),
           to: to.text.trim(),
           stops: stops.map((s) => s.text.trim()),
           arriveBy: arriveBy || undefined,
         })
       }}
     >
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        From
-        {/* MOCK: real GPS arrives with feature/location */}
-        <div className={`${field} font-normal text-base`}>
-          <Crosshair className="size-4 text-primary" />
-          <span className="flex-1">Current location</span>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-primary">
-            GPS
-          </span>
-        </div>
-      </label>
+      <div className="flex flex-col gap-2 text-sm font-semibold">
+        <span>From</span>
+        {useGps ? (
+          <button
+            type="button"
+            aria-label="From: current location. Tap to type an address"
+            className={`${field} w-full text-left font-normal`}
+            onClick={() => {
+              setFocusNow(true)
+              setTypedFrom(true)
+            }}
+          >
+            <Crosshair className="size-4 text-primary" />
+            <span className="flex-1">Current location</span>
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-primary">
+              GPS
+            </span>
+          </button>
+        ) : (
+          <>
+            <PlaceInput
+              className={field}
+              inputClassName="flex-1 bg-transparent text-base font-normal outline-none placeholder:text-muted-foreground"
+              icon={<Crosshair className="size-4 text-primary" />}
+              placeholder="Enter starting address"
+              ariaLabel="From"
+              places={places}
+              value={from}
+              onChange={setFrom}
+              error={pickError(from)}
+              autoFocus={focusNow}
+            />
+            {!gpsBlocked && (
+              <button
+                type="button"
+                className="self-start px-1 text-xs font-semibold text-primary"
+                onClick={() => {
+                  setTypedFrom(false)
+                  setFrom({ text: "" })
+                }}
+              >
+                Use current location
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       <div className="flex flex-col gap-2 text-sm font-semibold">
         <span>To</span>
