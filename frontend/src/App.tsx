@@ -2,8 +2,10 @@ import { useState } from "react"
 import { HistoryIcon, RouteIcon, SparklesIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
-import { WaymateMap } from "@/components/map"
+import { LocationControls } from "@/components/LocationControls"
+import { UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
+import { useCurrentLocation } from "@/hooks/useCurrentLocation"
 import { AddTripPanel, TripHistory, mockTripService } from "@/components/trip"
 
 type View = "chat" | "add" | "history" | null
@@ -12,10 +14,18 @@ function App() {
   // One panel at a time, as in the design.
   const [view, setView] = useState<View>("chat")
   const close = () => setView(null)
+  const location = useCurrentLocation()
 
   return (
     <main className="h-svh w-full">
-      <WaymateMap />
+      <WaymateMap overlay={<LocationControls {...location} />}>
+        {location.position && (
+          <UserLocationMarker
+            position={location.position}
+            accuracyMeters={location.accuracy ?? undefined}
+          />
+        )}
+      </WaymateMap>
       {view === null && (
         <div className="fixed right-4 bottom-4 z-10 flex gap-2">
           <Button
