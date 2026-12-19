@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { ChevronDown, ChevronRight, ChevronUp, Clock, Crosshair, MapPin, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { TripRequest } from "./types"
@@ -24,23 +24,12 @@ export function AddTripForm({
   const [to, setTo] = useState("")
   const [stops, setStops] = useState<StopItem[]>([])
   const nextId = useRef(0)
-  const btnRefs = useRef(new Map<string, HTMLButtonElement>())
-  const [focusKey, setFocusKey] = useState<string | null>(null)
-  const [announce, setAnnounce] = useState("")
-
-  // Keep focus on the button that was pressed after the row moves.
-  useEffect(() => {
-    if (focusKey) btnRefs.current.get(focusKey)?.focus()
-  }, [focusKey, stops])
-
-  function move(i: number, dir: -1 | 1, key?: string) {
+  function move(i: number, dir: -1 | 1) {
     const j = i + dir
     if (j < 0 || j >= stops.length) return
     const next = [...stops]
     ;[next[i], next[j]] = [next[j], next[i]]
     setStops(next)
-    setFocusKey(key ?? null)
-    setAnnounce(`Stop ${i + 1} moved to position ${j + 1} of ${stops.length}`)
   }
   const [arriveBy, setArriveBy] = useState("")
 
@@ -100,20 +89,14 @@ export function AddTripForm({
           {stops.length > 1 && (
             <div className="flex flex-col">
               {([-1, 1] as const).map((dir) => {
-                const key = `${stop.id}:${dir}`
                 const edge = dir === -1 ? i === 0 : i === stops.length - 1
                 return (
                   <button
                     key={dir}
                     type="button"
-                    ref={(el) => {
-                      if (el) btnRefs.current.set(key, el)
-                      else btnRefs.current.delete(key)
-                    }}
                     className={moveBtn}
-                    aria-label={`Move stop ${i + 1} ${dir === -1 ? "up" : "down"}`}
                     disabled={edge}
-                    onClick={() => move(i, dir, key)}
+                    onClick={() => move(i, dir)}
                   >
                     {dir === -1 ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                   </button>
@@ -130,10 +113,6 @@ export function AddTripForm({
           </button>
         </div>
       ))}
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {announce}
-      </p>
 
       <button
         type="button"
