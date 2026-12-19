@@ -1,0 +1,36 @@
+export interface TripRequest {
+  /** null means "use current location" */
+  from: string | null
+  to: string
+  stops: string[]
+  /** "HH:mm" in local time, optional */
+  arriveBy?: string
+}
+
+export interface RouteLeg {
+  label: string
+  distanceKm: number
+  minutes: number
+}
+
+export interface RouteResult {
+  legs: RouteLeg[]
+  totalKm: number
+  totalMinutes: number
+}
+
+export interface Trip {
+  id: string
+  name: string
+  /** ISO date */
+  date: string
+  km: number
+}
+
+/** Thrown by TripService.findRoute when no driving route exists. */
+export class NoRouteError extends Error {
+  constructor() {
+    super("No route found")
+    this.name = "NoRouteError"
+  }
+}
