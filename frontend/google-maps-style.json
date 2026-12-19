@@ -18,8 +18,8 @@
 
     {"id": "infrastructure.roadNetwork", "label": {"visible": false}},
     {"id": "infrastructure.roadNetwork.road", "geometry": {"fillColor": "#fffaee", "strokeColor": "#e6dbbb"}},
-    {"id": "infrastructure.roadNetwork.road.local", "geometry": {"fillColor": "#fbf5e4", "strokeOpacity": 0}},
-    {"id": "infrastructure.roadNetwork.road.noOutlet", "geometry": {"visible": {"z00": false, "z16": true}, "fillColor": "#fbf5e4", "strokeOpacity": 0}},
+    {"id": "infrastructure.roadNetwork.road.local", "geometry": {"fillColor": "#fbf5e4", "strokeColor": "#fbf5e4"}},
+    {"id": "infrastructure.roadNetwork.road.noOutlet", "geometry": {"visible": {"z00": false, "z16": true}, "fillColor": "#fbf5e4", "strokeColor": "#fbf5e4"}},
     {"id": "infrastructure.roadNetwork.noTraffic", "geometry": {"visible": {"z00": false, "z16": true}}},
     {"id": "infrastructure.roadNetwork.parkingAisle", "geometry": {"visible": false}},
     {"id": "infrastructure.roadNetwork.roadDetail", "geometry": {"visible": false}},
