@@ -1,4 +1,4 @@
-import { Circle, LoaderCircle, Locate } from "lucide-react"
+import { Circle, LoaderCircle, LocateFixed } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { LocationStatus } from "@/hooks/useCurrentLocation"
@@ -32,7 +32,7 @@ export function LocateMeButton({ status, centered, onClick, className }: Props) 
       ) : centered ? (
         <Circle className="size-4 fill-primary text-primary" />
       ) : (
-        <Locate />
+        <LocateFixed />
       )}
     </Button>
   )
