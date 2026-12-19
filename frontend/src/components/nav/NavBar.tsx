@@ -36,12 +36,31 @@ export function NavBar({
     <section
       aria-label="Trip progress"
       className={cn(
-        "flex w-full flex-col gap-2 rounded-3xl bg-card px-4 py-3 text-card-foreground shadow-xl ring-1 ring-border md:max-w-[420px]",
+        "flex w-full flex-col gap-3 rounded-3xl bg-card p-4 text-card-foreground shadow-xl ring-1 ring-border md:max-w-[420px]",
         className
       )}
     >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold tracking-wider text-brand-amber uppercase">
+            On your way
+          </p>
+          <p className="text-lg leading-tight font-bold tabular-nums">
+            {formatDuration(remaining.minutes)} · {remaining.km} km
+          </p>
+        </div>
+        <span
+          className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground tabular-nums"
+          title="Estimated arrival"
+        >
+          <Flag className="size-4" aria-hidden />
+          <span className="sr-only">Arrive about </span>
+          {formatClock(eta)}
+        </span>
+      </div>
+
       {showSteps && (
-        <ol className="max-h-[30svh] overflow-y-auto border-b border-border pb-2 text-sm">
+        <ol className="max-h-[30svh] overflow-y-auto rounded-2xl bg-background px-3 py-3 text-sm ring-1 ring-border">
           {steps.map((s, i) => {
             const done = i < currentIndex
             const current = i === currentIndex
@@ -57,16 +76,17 @@ export function NavBar({
                     aria-hidden
                     className={cn(
                       "absolute top-[18px] -bottom-0.5 left-[7px] w-0.5",
-                      done ? "bg-primary" : "bg-muted-foreground/40"
+                      done ? "bg-brand-amber" : "bg-brand-amber/30"
                     )}
                   />
                 )}
                 <span
                   aria-hidden
                   className={cn(
-                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2 border-primary",
-                    done ? "bg-primary" : "bg-card",
-                    current && "ring-2 ring-primary/40 ring-offset-2 ring-offset-card"
+                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2 border-brand-amber",
+                    done ? "bg-brand-amber" : "bg-background",
+                    current &&
+                      "ring-2 ring-brand-amber/40 ring-offset-2 ring-offset-background"
                   )}
                 />
                 <span
@@ -89,28 +109,24 @@ export function NavBar({
         </ol>
       )}
 
-      <p className="text-base font-semibold tabular-nums">
-        {formatDuration(remaining.minutes)} · {remaining.km} km ·{" "}
-        <span className="font-medium">Arrive about {formatClock(eta)}</span>
-      </p>
-
-
       {confirming ? (
-        <div className="flex flex-col gap-2 pt-1">
-          <p className="text-sm font-medium">
-            End this trip? Your progress won't be saved.
+        <div className="flex flex-col gap-2 rounded-2xl bg-red-50 p-3">
+          <p className="text-sm font-semibold text-destructive">
+            End this trip?
           </p>
-          <div className="flex gap-2">
+          <p className="text-xs text-muted-foreground">
+            Your progress won't be saved.
+          </p>
+          <div className="mt-1 flex gap-2">
             <Button
               variant="outline"
-              className="h-11 flex-1 rounded-2xl"
+              className="h-11 flex-1 rounded-2xl bg-card"
               onClick={() => setConfirming(false)}
             >
               Keep driving
             </Button>
             <Button
-              variant="destructive"
-              className="h-11 flex-1 rounded-2xl"
+              className="h-11 flex-1 rounded-2xl bg-destructive text-white hover:bg-destructive/90"
               onClick={onEnd}
             >
               End trip
@@ -118,7 +134,7 @@ export function NavBar({
           </div>
         </div>
       ) : (
-        <div className="flex gap-2 pt-1">
+        <div className="flex gap-2">
           <Button
             variant="outline"
             className="h-11 flex-1 rounded-2xl"
@@ -126,13 +142,13 @@ export function NavBar({
             onClick={() => setShowSteps((v) => !v)}
           >
             <ChevronUp
-              className={cn("transition-transform", showSteps && "rotate-180")}
+              className={cn("transition-transform", !showSteps && "rotate-180")}
             />
             Steps
           </Button>
           <Button
-            variant="destructive"
-            className="h-11 flex-1 rounded-2xl"
+            variant="outline"
+            className="h-11 flex-1 rounded-2xl border-destructive/30 text-destructive hover:bg-red-50 hover:text-destructive"
             onClick={() => setConfirming(true)}
           >
             <Flag /> End trip
