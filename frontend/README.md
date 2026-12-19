@@ -29,8 +29,9 @@ Both go in `frontend/.env`, which git ignores. Never commit them.
 4. Under **Google Maps Platform → Keys & Credentials**, create an API key, then restrict it:
    - Application restriction: **Websites**, add `http://localhost:5173/*`
    - API restriction: **Maps JavaScript API**
-5. Under **Google Maps Platform → Map Styles**, create a style, choose **Import JSON**,
-   paste the contents of [`google-maps-style.json`](google-maps-style.json), and save it as "Waymate".
+5. Under **Google Maps Platform → Map Styles**, click **Create style**, open the **JSON** tab,
+   click **Upload JSON File** and pick [`google-maps-style.json`](google-maps-style.json)
+   (or paste its contents). Click **Customize**, then **Save**, and name it "Waymate".
 6. Under **Google Maps Platform → Map Management**, create a Map ID:
    name "Waymate web", type **JavaScript**, **Vector**. Open it and set its light-mode style to "Waymate".
 7. Copy `.env.example` to `.env` and fill in `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`,
