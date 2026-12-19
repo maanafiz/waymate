@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import type { Route } from "@/lib/route"
-import { NavBanner } from "./NavBanner"
+import { NavBanner, type NavStatus } from "./NavBanner"
 import { NavBar } from "./NavBar"
+import { SimulateAlerts } from "./SimulateAlerts"
 import { flattenSteps, remainingFrom } from "./tripProgress"
 
 export interface DrivingScreenProps {
@@ -20,6 +21,18 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
   const [index, setIndex] = useState(0)
   // Frozen at the start of the trip so the clock doesn't make the ETA wobble.
   const [startedAt] = useState(() => new Date())
+  // Mock: alert state forced by the Simulation buttons.
+  const [status, setStatus] = useState<NavStatus>("ok")
+
+  // Mock flow: off route -> rerouting -> normal, about 2s each.
+  useEffect(() => {
+    if (status !== "off-route" && status !== "rerouting") return
+    const t = setTimeout(
+      () => setStatus(status === "off-route" ? "rerouting" : "ok"),
+      2000
+    )
+    return () => clearTimeout(t)
+  }, [status])
 
   const step = steps[Math.min(index, steps.length - 1)]
   const remaining = remainingFrom(steps, index)
@@ -35,18 +48,23 @@ export function DrivingScreen({ route, onEnd }: DrivingScreenProps) {
           maneuver={step.maneuver}
           street={step.street}
           distanceM={step.distanceM}
+          status={status}
         />
         {nextStep && (
           // Mock: tapping "Then" advances, until real movement drives the steps.
           <button
             type="button"
-            onClick={() => setIndex((i) => i + 1)}
+            onClick={() => {
+              setIndex((i) => i + 1)
+              setStatus("ok")
+            }}
             className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-lg ring-1 ring-border"
           >
             Then {nextStep.instruction.charAt(0).toLowerCase()}
             {nextStep.instruction.slice(1)}
           </button>
         )}
+        <SimulateAlerts status={status} onChange={setStatus} />
       </div>
       <NavBar
         className="md:self-center"
