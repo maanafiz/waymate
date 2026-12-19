@@ -69,7 +69,6 @@ export function MateChat({
   return (
     <Panel
       title="Mate"
-      subtitle="AI trip planner"
       icon={<SparklesIcon className="size-4" />}
       onClose={onClose}
       footer={
