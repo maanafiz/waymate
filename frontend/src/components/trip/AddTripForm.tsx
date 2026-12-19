@@ -35,6 +35,7 @@ export function AddTripForm({
     setStops(next)
   }
   const [arriveBy, setArriveBy] = useState("")
+  const arriveRef = useRef<HTMLInputElement>(null)
 
   // With live suggestions a place counts only when picked from the list; the app never guesses.
   // If suggestions are unavailable, typed text is accepted so the app stays usable.
@@ -140,15 +141,40 @@ export function AddTripForm({
 
       <label className="flex flex-col gap-2 text-sm font-semibold">
         Arrive by
-        <div className={`${field} relative`}>
+        <div
+          className={`${field} relative cursor-pointer`}
+          onClick={() => {
+            try {
+              arriveRef.current?.showPicker()
+            } catch {
+              arriveRef.current?.focus() // picker already open or unsupported: typing still works
+            }
+          }}
+        >
           <Clock className="size-4 text-primary" />
           <input
+            ref={arriveRef}
             type="time"
+            aria-label="Arrive by"
             className="flex-1 bg-transparent text-base font-normal outline-none [&::-webkit-calendar-picker-indicator]:hidden"
             value={arriveBy}
             onChange={(e) => setArriveBy(e.target.value)}
           />
-          <ChevronRight className="size-4" />
+          {arriveBy ? (
+            <button
+              type="button"
+              aria-label="Clear arrive by time"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setArriveBy("")
+              }}
+            >
+              <X className="size-4" />
+            </button>
+          ) : (
+            <ChevronRight className="size-4" />
+          )}
         </div>
       </label>
 
