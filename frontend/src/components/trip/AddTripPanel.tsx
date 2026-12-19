@@ -4,6 +4,7 @@ import type { Route } from "@/lib/route"
 import { NoRouteError, type RouteResult, type TripRequest } from "./types"
 import type { TripService } from "./tripService"
 import { Panel } from "@/components/panel/Panel"
+import { useTripDraft } from "./use-trip-draft"
 import { AddTripForm } from "./AddTripForm"
 import { RouteSummary } from "./RouteSummary"
 import { NoRoute, RouteError, RouteLoading } from "./TripStates"
@@ -29,6 +30,7 @@ export function AddTripPanel({
   focusFrom?: boolean
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
+  const draft = useTripDraft(!!focusFrom)
   const [req, setReq] = useState<TripRequest | null>(null)
 
   async function find(r: TripRequest) {
@@ -60,10 +62,9 @@ export function AddTripPanel({
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
-      {/* Stays mounted (just hidden) so typed values survive Change / Edit trip / errors */}
-      <div hidden={state.kind !== "form"}>
-        <AddTripForm onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
-      </div>
+      {state.kind === "form" && (
+        <AddTripForm draft={draft} onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
+      )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
         <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} onStart={start} />

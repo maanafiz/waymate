@@ -1,27 +1,26 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { ChevronDown, ChevronUp, LocateFixed, MapPin, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TimePicker } from "./TimePicker"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { usePlaces } from "./use-places"
 import type { TripRequest } from "./types"
+import type { TripDraft } from "./use-trip-draft"
 
 const field =
   "flex h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 text-base"
-
-interface StopItem extends PlaceValue {
-  id: number
-}
 
 const moveBtn =
   "flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary disabled:pointer-events-none disabled:opacity-30"
 
 export function AddTripForm({
+  draft,
   onSubmit,
   disabled,
   gpsBlocked,
   focusFrom,
 }: {
+  draft: TripDraft
   onSubmit: (req: TripRequest) => void
   disabled?: boolean
   /** Location is denied or unavailable, so From must be typed. */
@@ -30,15 +29,10 @@ export function AddTripForm({
   focusFrom?: boolean
 }) {
   const places = usePlaces()
-  const [from, setFrom] = useState<PlaceValue>({ text: "" })
-  // GPS is the default. Tapping From switches to a typed address; "Use current location" switches back.
-  const [typedFrom, setTypedFrom] = useState(!!focusFrom)
-  const [focusNow, setFocusNow] = useState(!!focusFrom)
+  const { from, setFrom, typedFrom, setTypedFrom, to, setTo, stops, setStops, arriveBy, setArriveBy, newStopId } = draft
+  const [focusNow, setFocusNow] = useState(!!focusFrom && !from.text)
   const useGps = !typedFrom && !gpsBlocked
-  const [to, setTo] = useState<PlaceValue>({ text: "" })
   const [tried, setTried] = useState(false)
-  const [stops, setStops] = useState<StopItem[]>([])
-  const nextId = useRef(0)
   function move(i: number, dir: -1 | 1) {
     const j = i + dir
     if (j < 0 || j >= stops.length) return
@@ -46,7 +40,6 @@ export function AddTripForm({
     ;[next[i], next[j]] = [next[j], next[i]]
     setStops(next)
   }
-  const [arriveBy, setArriveBy] = useState("")
 
   // With live suggestions a place counts only when picked from the list; the app never guesses.
   // If suggestions are unavailable, typed text is accepted so the app stays usable.
@@ -180,7 +173,7 @@ export function AddTripForm({
 
       <button
         type="button"
-        onClick={() => setStops([...stops, { id: nextId.current++, text: "" }])}
+        onClick={() => setStops([...stops, { id: newStopId(), text: "" }])}
         className="flex h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-200 bg-accent px-4 text-sm font-semibold text-primary"
       >
         <Plus className="size-4" /> Add stop
