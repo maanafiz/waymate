@@ -42,9 +42,6 @@ export function NavBar({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold tracking-wider text-brand-amber uppercase">
-            On your way
-          </p>
           <p className="text-lg leading-tight font-bold tabular-nums">
             {formatDuration(remaining.minutes)} · {remaining.km} km
           </p>
