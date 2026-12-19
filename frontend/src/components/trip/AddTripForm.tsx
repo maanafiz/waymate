@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { ChevronDown, ChevronRight, ChevronUp, Clock, Crosshair, MapPin, Plus, X } from "lucide-react"
+import { ChevronDown, ChevronRight, ChevronUp, Clock, LocateFixed, MapPin, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { usePlaces } from "./use-places"
@@ -83,7 +83,7 @@ export function AddTripForm({
               setTypedFrom(true)
             }}
           >
-            <Crosshair className="size-4 text-primary" />
+            <LocateFixed className="size-4 text-primary" />
             <span className="flex-1">Current location</span>
             <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-primary">
               GPS
@@ -94,7 +94,7 @@ export function AddTripForm({
             <PlaceInput
               className={field}
               inputClassName="flex-1 bg-transparent text-base font-normal outline-none placeholder:text-muted-foreground"
-              icon={<Crosshair className="size-4 text-primary" />}
+              icon={<LocateFixed className="size-4 text-primary" />}
               placeholder="Enter starting address"
               ariaLabel="From"
               places={places}
