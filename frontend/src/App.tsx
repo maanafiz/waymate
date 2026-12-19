@@ -50,7 +50,7 @@ function App() {
               </Button>
             )}
             <MapControls
-              hidden={view !== null}
+              hidden={view !== null && view !== "chat"}
               onHistory={() => setView("history")}
               onAddTrip={() => setView("add")}
             />
