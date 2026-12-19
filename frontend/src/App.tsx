@@ -23,11 +23,8 @@ function App() {
       <WaymateMap
         overlay={
           <>
-            <LocationControls
-              {...location}
-              hidden={view !== null}
-              above={<ZoomButtons />}
-            >
+            <ZoomButtons />
+            <LocationControls {...location} hidden={view !== null}>
               <Button
                 className="h-11 rounded-full px-4 shadow-lg"
                 onClick={() => setView("chat")}
