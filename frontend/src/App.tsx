@@ -27,7 +27,7 @@ function App() {
         )}
       </WaymateMap>
       {view === null && (
-        <div className="fixed right-4 bottom-4 z-10 flex gap-2">
+        <div className="fixed right-4 bottom-4 z-10 flex flex-col items-end gap-2">
           <Button
             variant="outline"
             className="h-11 rounded-full bg-card px-4 shadow-lg"
