@@ -44,7 +44,6 @@ export function AddTripPanel({
     <Panel
       icon={<Route className="size-4" />}
       title="Add Trip"
-      subtitle="Plan your route and stops"
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
