@@ -60,7 +60,10 @@ export function AddTripPanel({
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
-      {state.kind === "form" && <AddTripForm onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
+      {/* Stays mounted (just hidden) so typed values survive Change / Edit trip / errors */}
+      <div hidden={state.kind !== "form"}>
+        <AddTripForm onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
+      </div>
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
         <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} onStart={start} />
