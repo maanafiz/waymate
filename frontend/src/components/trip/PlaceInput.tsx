@@ -23,6 +23,7 @@ export function PlaceInput({
   inputClassName,
   trailing,
   error,
+  autoFocus,
 }: {
   value: PlaceValue
   onChange: (v: PlaceValue) => void
@@ -34,6 +35,7 @@ export function PlaceInput({
   inputClassName: string
   trailing?: ReactNode
   error?: string
+  autoFocus?: boolean
 }) {
   const listId = useId()
   const [open, setOpen] = useState(false)
@@ -93,6 +95,7 @@ export function PlaceInput({
               aria-autocomplete={live ? "list" : undefined}
               aria-invalid={error ? true : undefined}
               autoComplete="off"
+              autoFocus={autoFocus}
               value={value.text}
               onChange={(e) => {
                 setOpen(true)
