@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useMap } from "@vis.gl/react-google-maps"
 
 import { usePanTo } from "@/components/map"
 import type { CurrentLocation } from "@/hooks/useCurrentLocation"
@@ -20,12 +21,34 @@ type Props = CurrentLocation & {
 
 export function LocationControls({ status, position, request, children, hidden }: Props) {
   const panTo = usePanTo()
-  const centered = useRef(false)
+  const map = useMap()
+  const centeredOnce = useRef(false)
+  const [mapCentered, setMapCentered] = useState(false)
+  const centered = mapCentered && position !== null
+
+  // The filled icon shows only while the map is centered on the user.
+  // Moving the map away sets it back to the default icon.
+  useEffect(() => {
+    if (!map || !position) return
+    const update = () => {
+      const bounds = map.getBounds()
+      const center = map.getCenter()
+      if (!bounds || !center) return
+      const span = bounds.toSpan()
+      setMapCentered(
+        Math.abs(center.lat() - position.lat) < span.lat() * 0.05 &&
+          Math.abs(center.lng() - position.lng) < span.lng() * 0.05,
+      )
+    }
+    update()
+    const listener = map.addListener("idle", update)
+    return () => listener.remove()
+  }, [map, position])
 
   // Center once on the first fix, then leave the map to the user.
   useEffect(() => {
-    if (position && !centered.current) {
-      centered.current = true
+    if (position && !centeredOnce.current) {
+      centeredOnce.current = true
       panTo(position, LOCATE_ZOOM)
     }
   }, [position, panTo])
@@ -38,7 +61,7 @@ export function LocationControls({ status, position, request, children, hidden }
   return (
     <div className={`pointer-events-none absolute bottom-10 right-4 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto${hidden ? " hidden" : ""}`}>
       <LocationNotice status={status} />
-      <LocateMeButton status={status} onClick={onClick} className="shadow-lg" />
+      <LocateMeButton status={status} centered={centered} onClick={onClick} className="shadow-lg" />
       {children}
     </div>
   )
