@@ -2,6 +2,8 @@ import { useState } from "react"
 import { SparklesIcon, XIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
+import { mockAgent } from "@/components/chat/mockAgent"
+import { useChat } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/LocationControls"
 import { MapControls } from "@/components/MapControls"
 import { OfflineNotice } from "@/components/OfflineNotice"
@@ -9,9 +11,10 @@ import { ZoomButtons } from "@/components/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { useCurrentLocation } from "@/hooks/useCurrentLocation"
+import { useViewport } from "@/hooks/useViewport"
 import type { Route } from "@/lib/route"
 import { DrivingScreen } from "@/components/nav"
-import { AddTripPanel, TripHistory, mockTripService } from "@/components/trip"
+import { AddTripPanel, TripHistory, mockTripService, useTripDraft } from "@/components/trip"
 
 type View = "chat" | "add" | "history" | null
 
@@ -25,13 +28,24 @@ function App() {
   const gpsBlocked = location.status === "denied" || location.status === "unavailable"
   // The route Mate last suggested. It stays on the map until replaced or cleared.
   const [route, setRoute] = useState<Route | null>(null)
-  // The route being driven, or null when not on a trip.
-  const [driving, setDriving] = useState<Route | null>(null)
+  // The trip being driven (and where it started, null = current location), or null when not on a trip.
+  const [driving, setDriving] = useState<{ route: Route; from: string | null } | null>(null)
+  // Owned here so the Mate chat and the Add Trip form keep their text when their panels close.
+  const chat = useChat(mockAgent, setRoute)
+  const tripDraft = useTripDraft()
+
+  function startTrip(r: Route, from: string | null) {
+    close()
+    setRoute(r)
+    setDriving({ route: r, from })
+    tripDraft.reset()
+  }
+
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
-  const desktop = window.matchMedia("(min-width: 768px)").matches
+  const { desktop, height } = useViewport()
   const routePadding = desktop
     ? { top: 80, right: 420, bottom: 80, left: 80 }
-    : { top: 80, right: 40, bottom: Math.round(window.innerHeight * 0.55), left: 40 }
+    : { top: 80, right: 40, bottom: Math.round(height * 0.55), left: 40 }
 
   // While driving, keep the route clear of the top banner and bottom bar.
   const drivingPadding = { top: 210, right: 40, bottom: 260, left: 40 }
@@ -43,16 +57,16 @@ function App() {
         overlay={
           driving ? (
             <DrivingScreen
-              route={driving}
+              route={driving.route}
               location={location}
               onSave={(startedAt) => {
-                const d = driving
+                const { route: d, from } = driving
                 void mockTripService.saveTrip({
                   id: crypto.randomUUID(),
                   name: d.destination.label,
                   date: startedAt.toLocaleDateString("en-CA"),
                   km: d.totalKm,
-                  from: null,
+                  from,
                   to: d.destination.label,
                   legs: d.legs,
                   departedAt: startedAt.toLocaleTimeString("en-GB", {
@@ -74,6 +88,7 @@ function App() {
               hidden={view !== null}
               onEnterAddress={() => {
                 setFocusFrom(true)
+                tripDraft.setTypedFrom(true)
                 setView("add")
               }}
             >
@@ -114,17 +129,9 @@ function App() {
         )}
       </WaymateMap>
       {view === "chat" && (
-        <MateChat
-          onClose={close}
-          onRoute={setRoute}
-          onStartTrip={(r) => {
-            close()
-            setRoute(r)
-            setDriving(r)
-          }}
-        />
+        <MateChat chat={chat} onClose={close} onStartTrip={(r) => startTrip(r, null)} />
       )}
-      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={(r) => { close(); setRoute(r); setDriving(r) }} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
+      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory service={mockTripService} onClose={close} />}
     </main>
   )
