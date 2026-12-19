@@ -4,6 +4,7 @@ import { SendIcon, SparklesIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/panel/Panel"
 import { cn } from "@/lib/utils"
+import type { Route } from "@/lib/route"
 import { TripPlanCard } from "./TripPlanCard"
 import { mockAgent } from "./mockAgent"
 import type { ChatAgent, ChatMessage } from "./types"
@@ -11,9 +12,18 @@ import type { ChatAgent, ChatMessage } from "./types"
 interface MateChatProps {
   onClose: () => void
   agent?: ChatAgent
+  /** Called when Mate suggests a plan, so the main map can draw its route. */
+  onRoute?: (route: Route) => void
+  /** Called when the user taps Start trip on a plan. */
+  onStartTrip?: (route: Route) => void
 }
 
-export function MateChat({ onClose, agent = mockAgent }: MateChatProps) {
+export function MateChat({
+  onClose,
+  agent = mockAgent,
+  onRoute,
+  onStartTrip,
+}: MateChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     { id: "greeting", role: "mate", text: agent.greeting },
   ])
@@ -39,6 +49,7 @@ export function MateChat({ onClose, agent = mockAgent }: MateChatProps) {
     setPending(true)
     try {
       const reply = await agent.send(trimmed)
+      if (reply.tripPlan) onRoute?.(reply.tripPlan.route)
       setMessages((m) => [
         ...m,
         { id: `m${nextId.current++}`, role: "mate", ...reply },
@@ -115,7 +126,10 @@ export function MateChat({ onClose, agent = mockAgent }: MateChatProps) {
             </p>
             {m.tripPlan && (
               <div className="w-full">
-                <TripPlanCard plan={m.tripPlan} />
+                <TripPlanCard
+                  plan={m.tripPlan}
+                  onStartTrip={(plan) => onStartTrip?.(plan.route)}
+                />
               </div>
             )}
           </div>

@@ -1,14 +1,11 @@
-export interface TripStop {
-  name: string
-  /** Minutes from the previous point. Omitted for the final destination. */
-  minutes?: number
-}
+import type { Route } from "@/lib/route"
 
 export interface TripPlan {
   destination: string
   /** Display string, e.g. "4:22 PM". */
   arriveAt: string
-  stops: TripStop[]
+  /** Drawn on the main map when Mate suggests it; the card itself shows no map. */
+  route: Route
 }
 
 export interface ChatMessage {

@@ -1,3 +1,5 @@
+import type { RoutePoint, RouteStep } from "@/lib/route"
+
 export interface TripRequest {
   /** null means "use current location" */
   from: string | null
@@ -11,6 +13,10 @@ export interface RouteLeg {
   label: string
   distanceKm: number
   minutes: number
+  /** Where this leg ends. Missing for legs that have no coordinates yet. */
+  stop?: RoutePoint
+  /** Turn-by-turn steps. May be empty. */
+  steps: RouteStep[]
 }
 
 export interface RouteResult {
