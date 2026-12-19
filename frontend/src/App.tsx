@@ -44,6 +44,7 @@ function App() {
           driving ? (
             <DrivingScreen
               route={driving}
+              location={location}
               onSave={(startedAt) => {
                 const d = driving
                 void mockTripService.saveTrip({
