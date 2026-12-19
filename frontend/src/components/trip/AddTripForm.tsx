@@ -96,12 +96,6 @@ export function AddTripForm({
             onChange={(e) =>
               setStops(stops.map((s) => (s.id === stop.id ? { ...s, text: e.target.value } : s)))
             }
-            onKeyDown={(e) => {
-              if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-                e.preventDefault()
-                move(i, e.key === "ArrowUp" ? -1 : 1)
-              }
-            }}
           />
           {stops.length > 1 && (
             <div className="flex flex-col">
