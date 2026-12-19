@@ -12,7 +12,7 @@ type View = "chat" | "add" | "history" | null
 
 function App() {
   // One panel at a time, as in the design.
-  const [view, setView] = useState<View>("chat")
+  const [view, setView] = useState<View>(null)
   const close = () => setView(null)
   const location = useCurrentLocation()
 

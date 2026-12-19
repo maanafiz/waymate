@@ -5,7 +5,7 @@ import type { TripPlan } from "./types"
 
 interface TripPlanCardProps {
   plan: TripPlan
-  /** Not wired yet: the trip flow is undecided. Buttons render but do nothing. */
+  /** Not wired yet: the trip flow is undecided. The button renders but does nothing. */
   onStartTrip?: (plan: TripPlan) => void
   onChange?: (plan: TripPlan) => void
 }
@@ -39,7 +39,7 @@ function MiniMapPlaceholder() {
   )
 }
 
-export function TripPlanCard({ plan, onStartTrip, onChange }: TripPlanCardProps) {
+export function TripPlanCard({ plan, onStartTrip }: TripPlanCardProps) {
   return (
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-start justify-between gap-2">
@@ -89,13 +89,6 @@ export function TripPlanCard({ plan, onStartTrip, onChange }: TripPlanCardProps)
           onClick={() => onStartTrip?.(plan)}
         >
           Start trip
-        </Button>
-        <Button
-          variant="outline"
-          className="h-9 rounded-xl px-4"
-          onClick={() => onChange?.(plan)}
-        >
-          Change
         </Button>
       </div>
     </div>
