@@ -1,5 +1,6 @@
 export { DrivingScreen } from "./DrivingScreen"
 export { NavBanner } from "./NavBanner"
 export type { Maneuver, NavBannerProps, NavStatus } from "./NavBanner"
+export { ArrivedCard } from "./ArrivedCard"
 export { NavBar } from "./NavBar"
 export { formatDistance } from "./format"

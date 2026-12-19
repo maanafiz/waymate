@@ -42,7 +42,23 @@ function App() {
           driving ? (
             <DrivingScreen
               route={driving}
-              onEnd={() => {
+              onSave={(startedAt) => {
+                const d = driving
+                void mockTripService.saveTrip({
+                  id: crypto.randomUUID(),
+                  name: d.destination.label,
+                  date: startedAt.toLocaleDateString("en-CA"),
+                  km: d.totalKm,
+                  from: null,
+                  to: d.destination.label,
+                  legs: d.legs,
+                  departedAt: startedAt.toLocaleTimeString("en-GB", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                })
+              }}
+              onClose={() => {
                 setDriving(null)
                 setRoute(null)
               }}
