@@ -32,6 +32,26 @@ let trips: Trip[] = [
   },
 ]
 
+// MOCK: older fake trips so infinite scroll has something to page through.
+const places = [
+  "Cape Spear", "Bannerman Park", "Signal Hill", "Torbay Beach", "Petty Harbour",
+  "Memorial University", "Churchill Square", "Quidi Vidi Village", "Topsail Beach",
+  "Bowring Park", "Logy Bay", "Paradise Superstore", "Mount Pearl Frosty Fest",
+]
+const older: Trip[] = Array.from({ length: 40 }, (_, i) => {
+  const to = places[i % places.length]
+  const d = new Date("2026-12-08T12:00:00")
+  d.setDate(d.getDate() - i * 2)
+  const km = Math.round((3 + ((i * 17) % 90) / 10) * 10) / 10
+  return {
+    id: `old-${i}`, name: to, date: d.toISOString().slice(0, 10), km,
+    from: i % 3 === 0 ? null : places[(i + 5) % places.length], to,
+    departedAt: `${String(8 + (i % 10)).padStart(2, "0")}:${i % 2 ? "30" : "10"}`,
+    legs: [{ label: to, distanceKm: km, minutes: Math.round(km * 2.5), steps: [] }],
+  }
+})
+trips = [...trips, ...older]
+
 export const mockTripService: TripService = {
   async findRoute(req: TripRequest) {
     await wait(900)
@@ -56,9 +76,15 @@ export const mockTripService: TripService = {
     await wait(900)
     return mockRoute
   },
-  async listTrips() {
+  // MOCK paging: the cursor is just an index into the array.
+  async listTrips({ cursor, limit }) {
     await wait(400)
-    return [...trips]
+    const start = cursor ? Number(cursor) : 0
+    const end = start + limit
+    return {
+      trips: trips.slice(start, end),
+      nextCursor: end < trips.length ? String(end) : null,
+    }
   },
   async saveTrip(trip) {
     trips = [trip, ...trips]
