@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/shared/StepTimeline"
 import { CURRENT_LOCATION } from "./place"
 import { fmtTime } from "./time"
-import type { RouteLeg } from "./types"
+import type { RouteLeg } from "@/domain/trip"
 import { useHasPassed } from "./use-has-passed"
 
 export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">

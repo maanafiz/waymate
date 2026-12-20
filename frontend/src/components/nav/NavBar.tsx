@@ -2,7 +2,7 @@ import { useState } from "react"
 import { ChevronUp, Flag } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import type { RouteStep } from "@/lib/route"
+import type { RouteStep } from "@/domain/route"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "./format"
 import { Badge } from "@/components/ui/badge"

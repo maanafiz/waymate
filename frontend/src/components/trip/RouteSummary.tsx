@@ -2,7 +2,7 @@ import { useState } from "react"
 import { atClock } from "./time"
 import { routeTitle } from "./place"
 import { TripCard, TripCardAction, type TripTiming } from "./TripCard"
-import type { RouteResult } from "./types"
+import type { RouteResult } from "@/domain/trip"
 
 /** The next time it is `hhmm` on the clock: a time that already passed today means tomorrow. */
 function nextClock(hhmm: string, base: Date) {

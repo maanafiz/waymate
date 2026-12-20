@@ -1,4 +1,4 @@
-import { NoRouteError, type Trip, type TripRequest } from "./types"
+import { NoRouteError, type Trip, type TripRequest } from "@/domain/trip"
 import { mockRoute } from "@/lib/mockRoute"
 import type { TripService } from "./tripService"
 

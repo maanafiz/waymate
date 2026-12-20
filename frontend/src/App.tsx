@@ -13,10 +13,10 @@ import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
 import { useCurrentLocation } from "@/hooks/useCurrentLocation"
 import { useViewport } from "@/hooks/useViewport"
-import type { Route } from "@/lib/route"
+import type { Route } from "@/domain/route"
 import { DrivingScreen } from "@/components/nav"
 import { AddTripPanel, TripHistory, mockTripService, useTripDraft } from "@/components/trip"
-import type { Trip } from "@/components/trip/types"
+import type { Trip } from "@/domain/trip"
 
 type View = "chat" | "add" | "history" | null
 

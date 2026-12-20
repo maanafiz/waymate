@@ -3,7 +3,7 @@ import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { atClock, fmtDate } from "./time"
 import { TripCard, TripCardAction } from "./TripCard"
-import type { Trip } from "./types"
+import type { Trip } from "@/domain/trip"
 
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
 export function TripDetail({

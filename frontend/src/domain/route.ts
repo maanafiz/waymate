@@ -1,4 +1,4 @@
-import type { RouteLeg } from "@/components/trip/types"
+import type { RouteLeg } from "@/domain/trip"
 
 /** A named place on a route. */
 export interface RoutePoint {
@@ -19,7 +19,7 @@ export interface RouteStep {
 
 /**
  * The one route shape shared by Mate chat, the main map, Add Trip and the
- * driving screen. `legs` is defined in trip/types.ts; each leg carries its own
+ * driving screen. `legs` is defined in domain/trip.ts; each leg carries its own
  * stop (the last leg's stop is the destination) and its turn-by-turn steps.
  */
 export interface Route {

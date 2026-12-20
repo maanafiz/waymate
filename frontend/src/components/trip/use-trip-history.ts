@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { TripService } from "./tripService"
-import type { Trip } from "./types"
+import type { Trip } from "@/domain/trip"
 
 const PAGE = 10
 

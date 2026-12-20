@@ -11,7 +11,7 @@ import {
   Undo2,
 } from "lucide-react"
 
-import type { RouteStep } from "@/lib/route"
+import type { RouteStep } from "@/domain/route"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "./format"
 

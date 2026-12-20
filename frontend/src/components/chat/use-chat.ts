@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react"
-import type { Route } from "@/lib/route"
+import type { Route } from "@/domain/route"
 import type { ChatAgent, ChatMessage } from "./types"
 
 /**

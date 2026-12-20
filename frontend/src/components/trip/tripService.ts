@@ -1,5 +1,5 @@
-import type { Route } from "@/lib/route"
-import type { RouteResult, Trip, TripRequest } from "./types"
+import type { Route } from "@/domain/route"
+import type { RouteResult, Trip, TripRequest } from "@/domain/trip"
 
 /** Backend contract. The real implementation replaces the mock. */
 export interface TripPage {

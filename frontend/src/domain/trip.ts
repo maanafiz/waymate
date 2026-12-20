@@ -1,4 +1,4 @@
-import type { RoutePoint, RouteStep } from "@/lib/route"
+import type { RoutePoint, RouteStep } from "@/domain/route"
 
 export interface TripRequest {
   /** null means "use current location" */

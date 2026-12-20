@@ -1,4 +1,4 @@
-import type { Route, RouteStep } from "@/lib/route"
+import type { Route, RouteStep } from "@/domain/route"
 
 /**
  * The steps to drive, in order. Real steps are used when a leg has them.
