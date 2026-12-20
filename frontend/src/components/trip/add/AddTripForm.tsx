@@ -10,6 +10,7 @@ import { StopsEditor } from "./StopsEditor"
 import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
 import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
+import type { FieldErrors } from "@/api/client"
 import type { LatLng } from "@/lib/geo"
 import type { TripDraft } from "./use-trip-draft"
 
@@ -19,6 +20,7 @@ export function AddTripForm({
   position,
   gpsBlocked,
   focusFrom,
+  serverErrors,
 }: {
   draft: TripDraft
   onSubmit: (req: TripRequest) => void
@@ -28,16 +30,21 @@ export function AddTripForm({
   gpsBlocked?: boolean
   /** Start with From open for typing and focused (e.g. from the location banner). */
   focusFrom?: boolean
+  /** What the server rejected last time, by field. Cleared per field as the person edits it. */
+  serverErrors?: FieldErrors
 }) {
   const places = usePlaces()
   const { from, setFrom, typedFrom, setTypedFrom, to, setTo, stops, setStops, arriveBy, setArriveBy, newStopId } = draft
   const [tried, setTried] = useState(false)
+  const [rejected, setRejected] = useState<FieldErrors>(serverErrors ?? {})
+  const clear = (match: (key: string) => boolean) =>
+    setRejected((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !match(k) && k !== "form")))
   const useGps = !typedFrom && !gpsBlocked
 
   const ok = (p: PlaceValue) => isPlaceChosen(p)
   const canSubmit = (useGps ? !!position : ok(from)) && ok(to) && stops.every(ok)
-  const pickError = (p: PlaceValue) =>
-    tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : undefined
+  const pickError = (p: PlaceValue, key: string) =>
+    tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : rejected[key]
 
   return (
     <form
@@ -59,8 +66,11 @@ export function AddTripForm({
       <FromField
         places={places}
         value={from}
-        onChange={setFrom}
-        error={pickError(from)}
+        onChange={(v) => {
+          clear((k) => k === "from")
+          setFrom(v)
+        }}
+        error={pickError(from, "from")}
         useGps={useGps}
         locating={!position}
         gpsBlocked={gpsBlocked}
@@ -81,22 +91,47 @@ export function AddTripForm({
           ariaLabel="To"
           places={places}
           value={to}
-          onChange={setTo}
-          error={pickError(to)}
+          onChange={(v) => {
+            clear((k) => k === "to")
+            setTo(v)
+          }}
+          error={pickError(to, "to")}
         />
       </Field>
 
       <StopsEditor
         places={places}
         stops={stops}
-        onChange={setStops}
+        onChange={(next) => {
+          clear((k) => k.startsWith("stops."))
+          setStops(next)
+        }}
         newStopId={newStopId}
         pickError={pickError}
       />
 
       <Field label="Arrive by">
-        <TimePicker value={arriveBy} onChange={setArriveBy} label="Arrive by" className={fieldClass} />
+        <TimePicker
+          value={arriveBy}
+          onChange={(v) => {
+            clear((k) => k === "arriveBy")
+            setArriveBy(v)
+          }}
+          label="Arrive by"
+          className={fieldClass}
+        />
+        {rejected.arriveBy && (
+          <p className="px-1 text-xs text-destructive" role="alert">
+            {rejected.arriveBy}
+          </p>
+        )}
       </Field>
+
+      {rejected.form && (
+        <p className="text-sm text-destructive" role="alert">
+          {rejected.form}
+        </p>
+      )}
 
       <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl text-base" disabled={!canSubmit}>
         Find route

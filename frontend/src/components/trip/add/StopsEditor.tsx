@@ -21,7 +21,7 @@ export function StopsEditor({
   stops: StopItem[]
   onChange: (stops: StopItem[]) => void
   newStopId: () => number
-  pickError: (place: PlaceValue) => string | undefined
+  pickError: (place: PlaceValue, key: string) => string | undefined
 }) {
   function move(i: number, dir: -1 | 1) {
     const j = i + dir
@@ -46,7 +46,7 @@ export function StopsEditor({
           onChange={(v) =>
             onChange(stops.map((s) => (s.id === stop.id ? { id: s.id, ...v } : s)))
           }
-          error={pickError(stop)}
+          error={pickError(stop, `stops.${i}`)}
           trailing={
             <>
               {stops.length > 1 && (
