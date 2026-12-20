@@ -128,7 +128,7 @@ export function TripHistory({
   return (
     <Panel
       icon={<History className="size-4" />}
-      title={selected ? selected.name : "Trip History"}
+      title={selected ? tripTitle(selected) : "Trip History"}
       subtitle={selected ? "Trip details" : undefined}
       onClose={onClose}
     >
