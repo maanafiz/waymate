@@ -3,6 +3,7 @@ import { env } from '../../config/env.js'
 import { UpstreamError } from '../../errors.js'
 import { distanceM } from '../../lib/geo.js'
 import type { PlaceResult, PlaceSearchRequest } from '../../schemas/placeSearch.js'
+import type { PlaceProvider } from '../placeProvider.js'
 import { PLACES_SERVICE, postJson } from './http.js'
 
 // Text Search (New): handles both a name ("Avalon Mall") and a category ("cafe"), so nothing classifies the text.
@@ -57,23 +58,25 @@ export function mapSearchResults(
 }
 
 /**
- * Turn typed text into real Google places with coordinates, favouring places near `near`.
- * Shared by the Add Trip form (through POST /api/places/search) and, later, the chatbot.
- * An empty list means no results. Throws UpstreamError if Google fails.
+ * Google Text Search (New) behind the PlaceProvider adapter. Shared by the Add Trip form
+ * (through POST /api/places/search) and, later, the chatbot.
  */
-export async function searchPlaces(query: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceResult[]> {
-  const raw = await postJson(
-    URL,
-    env.GOOGLE_MAPS_API_KEY,
-    { 'X-Goog-FieldMask': FIELD_MASK },
-    searchBody(query),
-    signal,
-    PLACES_SERVICE,
-  )
-  const parsed = googleSearchResponse.safeParse(raw)
-  if (!parsed.success) {
-    console.error(JSON.stringify({ upstream: PLACES_SERVICE.log, problem: 'unexpected response shape' }))
-    throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, 'The place search gave an unexpected answer')
-  }
-  return mapSearchResults(parsed.data, query.near)
+export const googlePlaceProvider: PlaceProvider = {
+  source: 'google',
+  async searchPlaces(query: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceResult[]> {
+    const raw = await postJson(
+      URL,
+      env.GOOGLE_MAPS_API_KEY,
+      { 'X-Goog-FieldMask': FIELD_MASK },
+      searchBody(query),
+      signal,
+      PLACES_SERVICE,
+    )
+    const parsed = googleSearchResponse.safeParse(raw)
+    if (!parsed.success) {
+      console.error(JSON.stringify({ upstream: PLACES_SERVICE.log, problem: 'unexpected response shape' }))
+      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, 'The place search gave an unexpected answer')
+    }
+    return mapSearchResults(parsed.data, query.near)
+  },
 }

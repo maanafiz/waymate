@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it, mock } from 'node:test'
 import express from 'express'
 
 // env.ts exits without these; set them before the modules load. Bad input fails before any Google call.
@@ -8,6 +8,8 @@ process.env.DATABASE_URL ||= 'postgres://test'
 process.env.GOOGLE_MAPS_API_KEY ||= 'test-key'
 const { placesRouter } = await import('./places.js')
 const { errorHandler } = await import('../middleware/errorHandler.js')
+const { placeProvider } = await import('../services/currentProvider.js')
+const { UpstreamError } = await import('../errors.js')
 
 // Only the places router and the error handler: the full app needs the database for the demo user.
 const app = express()
@@ -46,4 +48,36 @@ describe('POST /api/places/search: bad input is a 400', () => {
       assert.equal(json.error.code, 'VALIDATION_ERROR')
     })
   }
+})
+
+describe('POST /api/places/search: through the place provider', () => {
+  afterEach(() => mock.restoreAll())
+  const place = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75, distanceM: 3000 }
+
+  it('returns { places, source } from the provider', async () => {
+    const stub = mock.method(placeProvider, 'searchPlaces', async () => [place])
+    const res = await search({ text: '  avalon mall ', near: { lat: 47.56, lng: -52.71 } })
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { places: [place], source: 'google' })
+    // The provider gets the checked input: text trimmed.
+    assert.equal((stub.mock.calls[0].arguments[0] as { text: string }).text, 'avalon mall')
+  })
+
+  it('returns an empty list when nothing matches', async () => {
+    mock.method(placeProvider, 'searchPlaces', async () => [])
+    const res = await search({ text: 'zzzz' })
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { places: [], source: 'google' })
+  })
+
+  it('passes a provider outage through as 503 with the usual error shape', async () => {
+    mock.method(placeProvider, 'searchPlaces', async () => {
+      throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'The place search is not available right now')
+    })
+    const res = await search({ text: 'cafe' })
+    assert.equal(res.status, 503)
+    assert.deepEqual(await res.json(), {
+      error: { code: 'PROVIDER_UNAVAILABLE', message: 'The place search is not available right now', details: { retryable: true } },
+    })
+  })
 })
