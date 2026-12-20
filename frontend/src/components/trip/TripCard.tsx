@@ -7,7 +7,8 @@ import { StepTimeline, type TimelineItem } from "@/components/nav/StepTimeline"
 export interface TripCardProps {
   /** Small amber label above the title (optional), e.g. a date. */
   eyebrow?: string
-  title: string
+  /** Omit when the surrounding screen already shows the title (e.g. a panel header). */
+  title?: string
   distanceKm: number
   items: TimelineItem[]
   /** Timeline progress: -1 = planned (all hollow), items.length = finished (all filled). */
@@ -51,7 +52,7 @@ export function TripCard({
               {eyebrow}
             </p>
           )}
-          <h3 className="text-base font-semibold">{title}</h3>
+          {title && <h3 className="text-base font-semibold">{title}</h3>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="flex items-center gap-1 rounded-full bg-accent px-2 py-1 text-[11px] font-medium text-accent-foreground">

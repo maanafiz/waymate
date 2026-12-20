@@ -52,7 +52,6 @@ export function TripDetail({
   return (
     <TripCard
       eyebrow={fmtDate(trip.date)}
-      title={`${trip.from ?? "Current location"} to ${trip.to}`}
       distanceKm={trip.km}
       currentIndex={trip.legs.length + 1}
       items={[
