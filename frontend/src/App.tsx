@@ -2,7 +2,7 @@ import { useState } from "react"
 import { SparklesIcon, XIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
-import { mockAgent } from "@/components/chat/mockAgent"
+import { mockAgent } from "@/components/chat/agent/mock-agent"
 import { useChat } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
@@ -34,7 +34,7 @@ function App() {
     tripDraft.reset()
   })
   const { route, driving } = session
-  const chat = useChat(mockAgent, session.setRoute)
+  const chat = useChat(mockAgent)
 
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
   const { desktop, height } = useViewport()
@@ -107,7 +107,7 @@ function App() {
         )}
       </WaymateMap>
       {view === "chat" && (
-        <MateChat chat={chat} onClose={close} onStartTrip={(r) => session.startTrip(r, null)} />
+        <MateChat chat={chat} onClose={close} service={mockTripService} onPreview={session.setRoute} onStartTrip={(r) => session.startTrip(r, null)} />
       )}
       {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory
