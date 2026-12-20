@@ -74,6 +74,7 @@ export function AddTripPanel({
 
   return (
     <Panel
+      side="left"
       icon={<RouteIcon className="size-4" />}
       title="Add Trip"
       onClose={onClose}
