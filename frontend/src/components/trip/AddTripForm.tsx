@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { ChevronDown, ChevronUp, LocateFixed, MapPin, Plus, X } from "lucide-react"
+import { ChevronDown, ChevronUp, LocateFixed, MapPin, Plus } from "lucide-react"
+import { DeleteButton } from "@/components/ui/delete-button"
 import { Button } from "@/components/ui/button"
 import { TimePicker } from "./TimePicker"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
@@ -159,13 +160,7 @@ export function AddTripForm({
                   })}
                 </div>
               )}
-              <button
-                type="button"
-                aria-label={`Remove stop ${i + 1}`}
-                onClick={() => setStops(stops.filter((s) => s.id !== stop.id))}
-              >
-                <X className="size-4" />
-              </button>
+              <DeleteButton size="icon-round" icon="x" aria-label={`Remove stop ${i + 1}`} onClick={() => setStops(stops.filter((s) => s.id !== stop.id))} />
             </>
           }
         />
