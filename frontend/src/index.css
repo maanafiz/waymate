@@ -167,7 +167,7 @@
 }
 
 /* Slim, soft scrollbars in the app's green, applied everywhere. */
-* {
+:root {
   --sb-thumb: color-mix(in srgb, var(--primary) 30%, transparent);
   --sb-thumb-hover: color-mix(in srgb, var(--primary) 55%, transparent);
 }
