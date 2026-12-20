@@ -133,10 +133,12 @@ export function TripHistory({
       icon={<History className="size-4" />}
       title={selected ? tripTitle(selected) : "Trip History"}
       onClose={onClose}
+      onBack={selected ? () => setSelected(null) : undefined}
+      backLabel="Back to all trips"
     >
       <div className="flex flex-col gap-4 p-4">
       {selected ? (
-        <TripDetail trip={selected} onBack={() => setSelected(null)} onDelete={remove} onRepeat={onRepeat} />
+        <TripDetail trip={selected} onDelete={remove} onRepeat={onRepeat} />
       ) : failed ? (
         <RouteError
           onRetry={() => {

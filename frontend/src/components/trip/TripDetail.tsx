@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeft, MoreHorizontal, Repeat, Trash2 } from "lucide-react"
+import { MoreHorizontal, Repeat, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { StepTimeline } from "@/components/nav/StepTimeline"
@@ -22,12 +22,10 @@ const dur = (min: number) =>
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
 export function TripDetail({
   trip,
-  onBack,
   onDelete,
   onRepeat,
 }: {
   trip: Trip
-  onBack: () => void
   onDelete: (trip: Trip) => void
   /** Plans the same trip again and starts it. Rejects if no route can be found. */
   onRepeat: (trip: Trip) => Promise<void>
@@ -60,18 +58,10 @@ export function TripDetail({
   const stats = [
     { label: "Distance", value: `${trip.km} km` },
     { label: "Duration", value: dur(totalMin) },
-    { label: "Arrived", value: fmtTime(arrivals.at(-1) ?? start) },
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <button
-        onClick={onBack}
-        className="flex w-fit items-center gap-1 text-sm font-semibold text-primary"
-      >
-        <ArrowLeft className="size-4" /> All trips
-      </button>
-
       <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-bold tracking-wider text-brand-amber">
@@ -97,7 +87,7 @@ export function TripDetail({
           </Popover>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl bg-background px-2 py-2 text-center">
               <p className="text-base font-bold tabular-nums">{s.value}</p>
