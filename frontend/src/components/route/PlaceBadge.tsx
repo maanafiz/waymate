@@ -5,10 +5,13 @@ import { cn } from "@/lib/utils"
 export type PlaceKind = "start" | "stop" | "destination"
 
 /** Guesses what kind of stop this is from its name. Falls back to a plain pin. */
-function stopIcon(label: string) {
-  if (/fuel|gas|petro|esso|irving|shell/i.test(label)) return FuelIcon
-  if (/coffee|cafe|café|tim hortons|starbucks/i.test(label)) return CoffeeIcon
-  return MapPinIcon
+function StopIcon({ label }: { label: string }) {
+  const className = "size-3.5"
+  if (/fuel|gas|petro|esso|irving|shell/i.test(label))
+    return <FuelIcon className={className} />
+  if (/coffee|cafe|café|tim hortons|starbucks/i.test(label))
+    return <CoffeeIcon className={className} />
+  return <MapPinIcon className={className} />
 }
 
 type PlaceBadgeProps = {
@@ -35,7 +38,6 @@ export function PlaceBadge({ kind, label = "", className }: PlaceBadgeProps) {
       />
     )
   }
-  const Icon = kind === "destination" ? FlagIcon : stopIcon(label)
   return (
     <span
       aria-hidden
@@ -45,7 +47,11 @@ export function PlaceBadge({ kind, label = "", className }: PlaceBadgeProps) {
         className,
       )}
     >
-      <Icon className="size-3.5" />
+      {kind === "destination" ? (
+        <FlagIcon className="size-3.5" />
+      ) : (
+        <StopIcon label={label} />
+      )}
     </span>
   )
 }

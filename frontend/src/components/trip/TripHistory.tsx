@@ -63,12 +63,9 @@ export function TripHistory({
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
-  // Reload from the first page (initial load, after delete/undo).
-  const load = useCallback(() => {
+  const fetchFirstPage = useCallback(() => {
     const g = ++gen.current
     busy.current = false
-    setLoadingMore(false)
-    setMoreFailed(false)
     return service.listTrips({ limit: PAGE }).then(
       (p) => {
         if (g !== gen.current) return
@@ -78,6 +75,13 @@ export function TripHistory({
       () => g === gen.current && setFailed(true),
     )
   }, [service])
+
+  // Reload from the first page (after delete/undo, retry).
+  const load = useCallback(() => {
+    setLoadingMore(false)
+    setMoreFailed(false)
+    return fetchFirstPage()
+  }, [fetchFirstPage])
 
   const loadMore = useCallback(() => {
     if (busy.current || !cursor) return
@@ -102,8 +106,8 @@ export function TripHistory({
     )
   }, [service, cursor])
   useEffect(() => {
-    load()
-  }, [load])
+    fetchFirstPage()
+  }, [fetchFirstPage])
 
   const hasList = !selected && trips !== null && trips.length > 0
   useEffect(() => {

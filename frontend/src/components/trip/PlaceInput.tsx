@@ -40,7 +40,8 @@ export function PlaceInput({
   const listId = useId()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<PlaceSuggestion[]>([])
-  const [busy, setBusy] = useState(false)
+  // The query whose suggestions last finished loading.
+  const [settled, setSettled] = useState<string | null>(null)
   const [active, setActive] = useState(0)
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null)
   const seq = useRef(0)
@@ -49,11 +50,11 @@ export function PlaceInput({
   const live = status === "ready"
   const query = value.text.trim()
   const searching = live && !value.placeId && query.length >= MIN_CHARS
+  const busy = searching && settled !== query
 
   useEffect(() => {
     if (!searching) return
     const mine = ++seq.current
-    setBusy(true)
     const t = window.setTimeout(async () => {
       token.current ??= newToken()
       try {
@@ -64,10 +65,13 @@ export function PlaceInput({
       } catch {
         // usePlaces has switched to plain text
       } finally {
-        if (mine === seq.current) setBusy(false)
+        if (mine === seq.current) setSettled(query)
       }
     }, DEBOUNCE_MS)
-    return () => window.clearTimeout(t)
+    return () => {
+      window.clearTimeout(t)
+      setSettled(null)
+    }
   }, [searching, query, suggest, newToken])
 
   function pick(s: PlaceSuggestion) {
