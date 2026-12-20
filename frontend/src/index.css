@@ -135,6 +135,23 @@
   html {
     @apply font-sans;
     }
+  /* Hand cursor on everything clickable (Tailwind v4 resets buttons to the arrow). */
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+    }
 }
 /* Slow, smooth "you are here" pulse for the location dot's halo. */
 @keyframes location-pulse {
