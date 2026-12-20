@@ -41,7 +41,7 @@ export function RouteSummary({
 
   return (
     <TripCard
-      title={route.legs.at(-1)?.label ?? ""}
+      title={`${from ?? "Current location"} to ${route.legs.at(-1)?.label ?? ""}`}
       distanceKm={route.totalKm}
       currentIndex={-1}
       items={[
