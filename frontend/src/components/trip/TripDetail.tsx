@@ -1,6 +1,5 @@
-import { ArrowLeft, Clock, Navigation } from "lucide-react"
+import { ArrowLeft, Clock } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
 import type { Trip } from "./types"
 
@@ -48,7 +47,8 @@ export function TripDetail({
       </button>
 
       <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
-        <div>
+        <div className="flex items-start justify-between gap-3">
+         <div>
           <p className="text-xs font-bold tracking-wider text-brand-amber">
             {fmtDate(trip.date).toUpperCase()}
           </p>
@@ -59,6 +59,8 @@ export function TripDetail({
             <Clock className="size-3.5" /> Left {fmtTime(start)}, arrived{" "}
             {fmtTime(arrivals.at(-1) ?? start)}
           </p>
+         </div>
+         <DeleteButton aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
         </div>
 
         <StepTimeline
@@ -76,14 +78,6 @@ export function TripDetail({
             })),
           ]}
         />
-      </div>
-
-      <div className="flex gap-2">
-        {/* MOCK: needs the map to draw a saved route. */}
-        <Button className="h-11 flex-1 rounded-2xl">
-          <Navigation className="size-4" /> Open on map
-        </Button>
-        <DeleteButton size="xl" label="Delete" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
       </div>
     </div>
   )
