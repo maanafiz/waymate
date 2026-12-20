@@ -1,6 +1,6 @@
 # Frontend architecture proposal
 
-Status: proposal, nothing here is implemented yet. Reviewed and re-scoped (see "Review notes" at the end).
+Status: implemented on `develop` (T1 to T4, A1 to A3 below), not pushed. Reviewed and re-scoped (see "Review notes" at the end). Differences from the plan are listed under "As built".
 Scope: what the frontend needs so the AI agent, the API and a generated "start trip" suggestion can be plugged in, and what to leave alone.
 
 ## 0. Constraints that drive the plan
@@ -202,4 +202,14 @@ Reviewed by an independent staff-level pass against the code on `develop`. What 
 - **Kept and promoted:** domain types, plan as `TripRequest` instead of a full route, one callback instead of two, `conversationId` and `AbortSignal`, retry, one mock-or-http switch.
 - **Added:** a security section (server-side validation as the real defense, light client guard, render text as text, the model only suggests, user presses Start) and a tests section. The draft said "no tests", which contradicts the rubric.
 - **Moved the agent to the backend explicitly,** with the frontend limited to one endpoint.
-- **Removed** the long "why now" justification table; it argued for the cleanup work that is now optional.
+- **Removed** the long "why now" justification table; the plan above replaces it.
+
+## As built
+
+- T1 to T4 and A1 to A3 are all done. Moves were checked with `tsc -b`, `oxlint`, `npm run build`; the app was **not** clicked through in the browser, so open Add Trip, History, a trip detail, Ask Mate, Start trip and the driving screen on `http://localhost:5173` before trusting it.
+- **Agents live in `services/`**, not `components/chat/agent/`: `services/chat-agent.ts` (interface), `mock-chat-agent.ts`, `http-chat-agent.ts`. That keeps `services/index.ts` the single mock-or-http switch without `services` importing from `components`. `VITE_USE_MOCK_AGENT=false` selects the real agent; the trip service stays mock.
+- **Trip-plan resolution** is in `chat/TripPlanBlock.tsx`: it calls `TripService.getDrivingRoute(request)`, shows the card, and only the Start button starts a trip. Lookups are cached per plan so closing and reopening the chat does not redraw the map.
+- **Trip session logic** is `hooks/use-trip-session.ts` (route on map, driving, history preview, repeat, save). `App.tsx` is about 125 lines.
+- **Guard** is `lib/message-parts.ts`; it also caps text length, limits stops and drops extra fields.
+- **Tests:** `npm test` runs 20 vitest tests (guard, `useChat`, format helpers).
+- **Not done:** the backend `/api/chat` does not exist yet, so the HTTP agent is untested against a real server. The reply shape it expects is `{ parts: MessagePart[] }`. `ApiError` is thrown for non-2xx; the chat UI shows one generic error.
