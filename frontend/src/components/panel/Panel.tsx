@@ -49,7 +49,7 @@ export function Panel({
       />
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
         {icon && (
-          <div className="flex size-9 items-center justify-center rounded-full bg-primary text-brand-amber">
+          <div className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
             {icon}
           </div>
         )}

@@ -1,48 +1,59 @@
-import { useEffect, useRef } from "react"
-import { SendIcon, SparklesIcon } from "lucide-react"
+import { useEffect, useRef } from "react";
+import { CompassIcon, SendIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/panel/Panel"
-import { cn } from "@/lib/utils"
-import type { Route } from "@/lib/route"
-import { TripPlanCard } from "./TripPlanCard"
-import type { Chat } from "./use-chat"
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/panel/Panel";
+import { cn } from "@/lib/utils";
+import type { Route } from "@/lib/route";
+import { TripPlanCard } from "./TripPlanCard";
+import type { Chat } from "./use-chat";
 
 interface MateChatProps {
-  chat: Chat
-  onClose: () => void
+  chat: Chat;
+  onClose: () => void;
   /** Called when the user taps Start trip on a plan. */
-  onStartTrip?: (route: Route) => void
+  onStartTrip?: (route: Route) => void;
 }
 
 export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
-  const { agent, messages, draft, setDraft, pending, error, send, submit: onSubmit } = chat
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const {
+    agent,
+    messages,
+    draft,
+    setDraft,
+    pending,
+    error,
+    send,
+    submit: onSubmit,
+  } = chat;
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" })
-  }, [messages, pending])
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, pending]);
 
   return (
     <Panel
       title="Mate"
-      icon={<SparklesIcon className="size-4" />}
+      icon={<CompassIcon className="size-4" />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-1.5">
-            {agent.suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={pending}
-                onClick={() => void send(s)}
-                className="rounded-2xl bg-background px-3 py-1.5 text-left text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
+          {!messages.some((m) => m.role === "user") && (
+            <div className="flex flex-wrap gap-1.5">
+              {agent.suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void send(s)}
+                  className="rounded-2xl bg-background px-3 py-1.5 text-left text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
               value={draft}
@@ -68,14 +79,17 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
         {messages.map((m) => (
           <div
             key={m.id}
-            className={cn("flex flex-col gap-2", m.role === "user" && "items-end")}
+            className={cn(
+              "flex flex-col gap-2",
+              m.role === "user" && "items-end",
+            )}
           >
             <p
               className={cn(
                 "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
                 m.role === "user"
                   ? "bg-primary text-primary-foreground"
-                  : "bg-background ring-1 ring-border"
+                  : "bg-background ring-1 ring-border",
               )}
             >
               {m.text}
@@ -103,5 +117,5 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
         <div ref={bottomRef} />
       </div>
     </Panel>
-  )
+  );
 }
