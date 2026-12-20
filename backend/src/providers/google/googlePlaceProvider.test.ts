@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, it, mock } from 'node:test'
 
 import { UpstreamError } from '../../core/errors.js'
+import { createLogger } from '../../core/logger.js'
 import { createGooglePlaceProvider, searchBody } from './googlePlaceProvider.js'
 
 // No real network: fetch is mocked per test.
-const googlePlaceProvider = createGooglePlaceProvider({ apiKey: 'test-key' })
+const googlePlaceProvider = createGooglePlaceProvider({ apiKey: 'test-key', log: createLogger({ level: 'silent' }) })
 
 const stJohns = { lat: 47.5615, lng: -52.7126 }
 const avalon = {

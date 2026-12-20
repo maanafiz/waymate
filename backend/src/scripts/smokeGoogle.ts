@@ -1,11 +1,15 @@
 import 'dotenv/config'
 import { loadConfig } from '../core/config/env.js'
+import { createLogger } from '../core/logger.js'
 import { createProviders } from '../providers/index.js'
 
 // Manual check: routes one St. John's trip with a stop through the real Google provider.
 // Needs GOOGLE_MAPS_API_KEY in backend/.env. Run: npm run smoke:google
 
-const { routeProvider } = createProviders(loadConfig({ DATABASE_URL: 'unused://smoke', ...process.env }))
+const { routeProvider } = createProviders(
+  loadConfig({ DATABASE_URL: 'postgres://unused/smoke', ...process.env }),
+  createLogger(),
+)
 
 const route = await routeProvider.computeRoute({
   from: { label: 'Memorial University', lat: 47.5727, lng: -52.7332, gps: false },

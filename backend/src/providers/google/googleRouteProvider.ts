@@ -1,7 +1,8 @@
 import { NoRouteError, UpstreamError } from '../../core/errors.js'
 import type { Place, TripRequest } from '../../shared/schemas.js'
 import type { ComputedRoute, RouteProvider } from '../routeProvider.js'
-import { postJson } from './http.js'
+import type { Logger } from '../../core/logger.js'
+import { postJson, ROUTES_SERVICE } from './http.js'
 import { googleResponse, mapRoute } from './routeMapping.js'
 
 const URL = 'https://routes.googleapis.com/directions/v2:computeRoutes'
@@ -18,9 +19,18 @@ const FIELD_MASK = [
 
 const waypoint = (p: Place) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })
 const round1 = (n: number) => Math.round(n * 10) / 10
+const BAD_ANSWER = 'The route service gave an unexpected answer'
 
 /** Google Routes API behind the RouteProvider adapter. `traffic` turns on traffic-aware (pricier) durations. */
-export const createGoogleRouteProvider = ({ apiKey, traffic }: { apiKey: string; traffic: boolean }): RouteProvider => ({
+export const createGoogleRouteProvider = ({
+  apiKey,
+  traffic,
+  log,
+}: {
+  apiKey: string
+  traffic: boolean
+  log: Logger
+}): RouteProvider => ({
   async computeRoute(req: TripRequest, signal?: AbortSignal): Promise<ComputedRoute> {
     const body = {
       origin: waypoint(req.from),
@@ -32,18 +42,27 @@ export const createGoogleRouteProvider = ({ apiKey, traffic }: { apiKey: string;
       languageCode: 'en-CA',
       units: 'METRIC',
     }
-    const raw = await postJson(URL, apiKey, { 'X-Goog-FieldMask': FIELD_MASK }, body, signal)
+    const raw = await postJson({
+      url: URL,
+      apiKey,
+      headers: { 'X-Goog-FieldMask': FIELD_MASK },
+      body,
+      service: ROUTES_SERVICE,
+      log,
+      signal,
+    })
     const parsed = googleResponse.safeParse(raw)
     if (!parsed.success) {
-      console.error(JSON.stringify({ upstream: 'google-routes', problem: 'unexpected response shape' }))
-      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false)
+      log.warn({ upstream: ROUTES_SERVICE.log }, 'Unexpected response shape')
+      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, BAD_ANSWER)
     }
     const route = parsed.data.routes[0]
     if (!route) throw new NoRouteError()
 
     const places = [...req.stops, req.to]
     if (route.legs.length !== places.length) {
-      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false)
+      log.warn({ upstream: ROUTES_SERVICE.log, legs: route.legs.length, expected: places.length }, 'Leg count mismatch')
+      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, BAD_ANSWER)
     }
     const { path, legs } = mapRoute(route, places.map((p) => p.label))
 

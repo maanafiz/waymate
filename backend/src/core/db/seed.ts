@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { DEMO_USER } from '../config/demoUser.js'
+import { DEMO_USER } from '../auth/demoUser.js'
 import { loadConfig } from '../config/env.js'
 import { createPool } from './pool.js'
 
