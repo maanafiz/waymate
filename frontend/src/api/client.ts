@@ -20,16 +20,28 @@ export class ApiError extends Error {
   }
 }
 
+/** Which form field the server rejected: "from", "to", "stops.1", "arriveBy", or "form" for anything else. */
+export type FieldErrors = Partial<Record<string, string>>
+
+const PLACE_REJECTED = "The route service didn't accept this place. Pick it again from the list."
+
 /**
- * The fields a 400 VALIDATION_ERROR complained about, as one readable line
- * ("to: Required"), or undefined for any other error.
+ * What a 400 VALIDATION_ERROR rejected, by form field, in words for the person
+ * (not the server's wording). Undefined for any other error.
  */
-export function validationMessage(e: unknown): string | undefined {
+export function fieldErrors(e: unknown): FieldErrors | undefined {
   if (!(e instanceof ApiError) || e.code !== "VALIDATION_ERROR") return undefined
-  const fields = (e.details as { fieldErrors?: Record<string, string[]> } | undefined)?.fieldErrors
-  if (!fields) return undefined
-  const lines = Object.entries(fields).map(([field, msgs]) => `${field}: ${msgs.join(", ")}`)
-  return lines.length > 0 ? lines.join("; ") : undefined
+  const issues = (e.details as { issues?: { field: string }[] } | undefined)?.issues
+  if (!issues?.length) return undefined
+  const out: FieldErrors = {}
+  for (const { field } of issues) {
+    const [head, index] = field.split(".")
+    if (head === "from" || head === "to") out[head] = PLACE_REJECTED
+    else if (head === "stops" && index !== undefined && /^\d+$/.test(index)) out[`stops.${index}`] = PLACE_REJECTED
+    else if (head === "arriveBy") out.arriveBy = "Enter a time like 18:30."
+    else out.form = "The route service rejected this trip. Check the details and try again."
+  }
+  return out
 }
 
 /** Empty means same origin; in dev Vite proxies /api to the backend. */
