@@ -39,6 +39,7 @@ interface ApiSummary {
 interface ApiListItem extends ApiSummary {
   origin?: ApiOrigin
   legs?: Omit<ApiLeg, "steps">[]
+  thumb?: Trip["thumb"]
 }
 interface ApiDetail extends ApiSummary {
   arriveBy: string | null
@@ -106,6 +107,7 @@ function listItemToTrip(s: ApiListItem): Trip {
     to: s.to,
     legs: (s.legs ?? []).map((l) => toLeg({ ...l, steps: [] })),
     departedAt: s.departedAt,
+    thumb: s.thumb,
   }
 }
 

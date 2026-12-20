@@ -93,7 +93,7 @@ export function TripHistory({
               <Route />
             </EmptyMedia>
             <EmptyTitle>No trips yet</EmptyTitle>
-            <EmptyDescription>Completed trips will appear here.</EmptyDescription>
+            <EmptyDescription>Trips you start will appear here.</EmptyDescription>
           </Empty>
         ) : (
           <TripList
