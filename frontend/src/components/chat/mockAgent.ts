@@ -7,7 +7,9 @@ import type { ChatAgent } from "./types"
  */
 export const mockAgent: ChatAgent = {
   greeting: "Where are we going today?",
-  suggestions: ["Quiet coffee nearby", "Fuel on my way", "Wheelchair parking"],
+  suggestions: [
+    "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
+  ],
   async send() {
     await new Promise((resolve) => setTimeout(resolve, 900))
     return {

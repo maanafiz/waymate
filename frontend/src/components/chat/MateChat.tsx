@@ -37,7 +37,7 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
                 type="button"
                 disabled={pending}
                 onClick={() => void send(s)}
-                className="rounded-full bg-background px-2.5 py-1 text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
+                className="rounded-2xl bg-background px-3 py-1.5 text-left text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
               >
                 {s}
               </button>
