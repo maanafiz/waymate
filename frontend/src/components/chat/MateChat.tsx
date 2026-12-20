@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/panel/Panel";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/lib/route";
-import { TripCard } from "@/components/trip/TripCard";
+import { TripCard, TripCardAction } from "@/components/trip/TripCard";
+import { routeTitle } from "@/components/trip/place";
 import type { Chat } from "./use-chat";
 
 interface MateChatProps {
@@ -76,7 +77,9 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
       }
     >
       <div className="space-y-3 p-4" aria-live="polite">
-        {messages.map((m) => (
+        {messages.map((m) => {
+          const plan = m.tripPlan;
+          return (
           <div
             key={m.id}
             className={cn(
@@ -94,23 +97,25 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
             >
               {m.text}
             </p>
-            {m.tripPlan && (
+            {plan && (
               <div className="w-full">
                 <TripCard
-                  from={m.tripPlan.route.origin.label}
-                  legs={m.tripPlan.route.legs}
-                  totalKm={m.tripPlan.route.totalKm}
-                  departAt={m.tripPlan.departAt}
-                  status="planned"
-                  action={{
-                    label: "Start trip",
-                    onClick: () => onStartTrip?.(m.tripPlan!.route),
-                  }}
+                  title={routeTitle(plan.route.origin.label, plan.route.legs)}
+                  from={plan.route.origin.label}
+                  legs={plan.route.legs}
+                  timing={{ kind: "scheduled", leaveAt: plan.departAt }}
+                  footer={
+                    <TripCardAction
+                      label="Start trip"
+                      onClick={() => onStartTrip?.(plan.route)}
+                    />
+                  }
                 />
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
         {pending && (
           <p className="w-fit rounded-2xl bg-background px-3 py-2 text-xs text-muted-foreground ring-1 ring-border">
             Mate is thinking…

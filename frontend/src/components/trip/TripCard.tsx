@@ -1,67 +1,64 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { RouteIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
-import { fmtTime, minuteOf } from "./time"
+import { CURRENT_LOCATION } from "./place"
+import { fmtTime } from "./time"
 import type { RouteLeg } from "./types"
-import { useNow } from "./use-now"
-
-const CURRENT_LOCATION = "Current location"
+import { useHasPassed } from "./use-has-passed"
 
 export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">
 
-export interface TripCardAction {
-  label: string
-  icon?: ReactNode
-  disabled?: boolean
-  /** Shown under the button when the action failed. */
-  error?: string
-  onClick: () => void
-}
+/** When the trip happens. Decides the wording, the circles and the red leave time. */
+export type TripTiming =
+  | { kind: "now" }
+  | { kind: "scheduled"; leaveAt: Date }
+  | { kind: "completed"; leftAt: Date }
 
 export interface TripCardProps {
+  title: string
+  /** Small caption above the title, e.g. "Trip on Thu, Dec 17". */
+  eyebrow?: string
   /** Where the trip starts; null means the current location. */
   from: string | null
   /** In order; the last leg ends at the destination. */
   legs: TripCardLeg[]
-  totalKm: number
-  /** When the trip leaves (planned) or left (completed). */
-  departAt: Date
-  /** "planned": hollow circles, "leave / arrive". "completed": filled circles, "left / arrived". */
-  status: "planned" | "completed"
-  /** Small label above the title, e.g. a date. */
-  eyebrow?: string
-  /** Hide the "source to destination" title when the screen around it already shows it. */
-  hideTitle?: boolean
-  /** A line between the timeline and the button, e.g. "On time". */
-  note?: ReactNode
-  action: TripCardAction
+  timing: TripTiming
+  /** Usually a <TripCardAction />. */
+  footer?: ReactNode
 }
 
 /**
  * The one trip view, shared by the Mate chat plan, the Add Trip confirmation
- * and Trip History details. Screens pass in the trip; the card builds the
- * title, the timeline, the times and the progress state itself.
+ * and Trip History details. Screens pass in the trip, its title and timing;
+ * the card works out the distance, the arrival time and the timeline.
  */
 export function TripCard({
+  title,
+  eyebrow,
   from,
   legs,
-  totalKm,
-  departAt,
-  status,
-  eyebrow,
-  hideTitle,
-  note,
-  action,
+  timing,
+  footer,
 }: TripCardProps) {
-  const done = status === "completed"
-  const now = useNow(!done)
-  // A planned trip whose leave time has already passed.
-  const leaveMissed = !done && minuteOf(departAt) < minuteOf(now)
-  const source = from ?? CURRENT_LOCATION
+  const done = timing.kind === "completed"
+  const [mountedAt] = useState(() => new Date())
+  const start =
+    timing.kind === "scheduled"
+      ? timing.leaveAt
+      : timing.kind === "completed"
+        ? timing.leftAt
+        : mountedAt
+  // Only a scheduled trip can miss its leave time; "now" and past trips never do.
+  const leaveMissed = useHasPassed(
+    timing.kind === "scheduled" ? timing.leaveAt : null
+  )
+
+  const totalKm = Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10
   const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
-  const arriveAt = new Date(departAt.getTime() + totalMinutes * 60000)
+  const arriveAt = new Date(start.getTime() + totalMinutes * 60000)
+  const source = from ?? CURRENT_LOCATION
 
   return (
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
@@ -72,11 +69,7 @@ export function TripCard({
               {eyebrow}
             </p>
           )}
-          {!hideTitle && (
-            <h3 className="text-base font-semibold">
-              {source} to {legs.at(-1)?.label}
-            </h3>
-          )}
+          <h3 className="text-base font-semibold">{title}</h3>
         </div>
         <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 text-xs font-semibold text-amber-900">
           <RouteIcon className="size-3" />
@@ -92,7 +85,7 @@ export function TripCard({
             title: source,
             trailing: (
               <b className={leaveMissed ? "text-destructive" : "text-primary"}>
-                {done ? "left" : "leave"} {fmtTime(departAt)}
+                {done ? "left" : "leave"} {timing.kind === "now" ? "now" : fmtTime(start)}
               </b>
             ),
           },
@@ -109,20 +102,40 @@ export function TripCard({
         ]}
       />
 
-      {note}
+      {footer && <div className="mt-3">{footer}</div>}
+    </div>
+  )
+}
 
+/** The card's button, with an optional error line under it. */
+export function TripCardAction({
+  label,
+  icon,
+  disabled,
+  error,
+  onClick,
+}: {
+  label: string
+  icon?: ReactNode
+  disabled?: boolean
+  /** Shown under the button when the action failed. */
+  error?: string
+  onClick: () => void
+}) {
+  return (
+    <>
       <Button
-        className="mt-3 h-9 w-full rounded-xl"
-        disabled={action.disabled}
-        onClick={action.onClick}
+        className="h-9 w-full rounded-xl"
+        disabled={disabled}
+        onClick={onClick}
       >
-        {action.icon} {action.label}
+        {icon} {label}
       </Button>
-      {action.error && (
+      {error && (
         <p role="alert" className="mt-2 text-center text-xs text-destructive">
-          {action.error}
+          {error}
         </p>
       )}
-    </div>
+    </>
   )
 }

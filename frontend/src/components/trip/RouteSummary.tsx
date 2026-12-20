@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { atClock } from "./time"
-import { TripCard } from "./TripCard"
+import { routeTitle } from "./place"
+import { TripCard, TripCardAction, type TripTiming } from "./TripCard"
 import type { RouteResult } from "./types"
 
 /** The next time it is `hhmm` on the clock: a time that already passed today means tomorrow. */
@@ -25,18 +26,20 @@ export function RouteSummary({
 }) {
   const [now] = useState(() => new Date())
   // Leave now, or leave early enough to arrive by the chosen time.
-  const departAt = arriveBy
-    ? new Date(nextClock(arriveBy, now).getTime() - route.totalMinutes * 60000)
-    : now
+  const timing: TripTiming = arriveBy
+    ? {
+        kind: "scheduled",
+        leaveAt: new Date(nextClock(arriveBy, now).getTime() - route.totalMinutes * 60000),
+      }
+    : { kind: "now" }
 
   return (
     <TripCard
+      title={routeTitle(from, route.legs)}
       from={from}
       legs={route.legs}
-      totalKm={route.totalKm}
-      departAt={departAt}
-      status="planned"
-      action={{ label: "Start trip", onClick: onStart }}
+      timing={timing}
+      footer={<TripCardAction label="Start trip" onClick={onStart} />}
     />
   )
 }
