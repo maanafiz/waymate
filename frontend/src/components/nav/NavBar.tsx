@@ -6,7 +6,7 @@ import type { RouteStep } from "@/lib/route"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "./format"
 import { Badge } from "@/components/ui/badge"
-import { StepTimeline } from "./StepTimeline"
+import { StepTimeline } from "@/components/shared/StepTimeline"
 import {
   formatClock,
   formatDuration,

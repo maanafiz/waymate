@@ -3,7 +3,7 @@ import { RouteIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { StepTimeline } from "@/components/nav/StepTimeline"
+import { StepTimeline } from "@/components/shared/StepTimeline"
 import { CURRENT_LOCATION } from "./place"
 import { fmtTime } from "./time"
 import type { RouteLeg } from "./types"
