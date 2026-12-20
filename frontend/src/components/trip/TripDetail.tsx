@@ -1,6 +1,7 @@
-import { ArrowLeft, Clock, Flag, MapPin, Navigation } from "lucide-react"
+import { ArrowLeft, Clock, Navigation, Trash2 } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { Button } from "@/components/ui/button"
+import { StepTimeline } from "@/components/nav/StepTimeline"
 import type { Trip } from "./types"
 
 const fmtDate = (iso: string) =>
@@ -60,36 +61,21 @@ export function TripDetail({
           </p>
         </div>
 
-        <ol className="flex flex-col gap-3 text-sm">
-          <li className="flex items-center gap-3">
-            <MapPin className="size-3 text-primary" />
-            <span className="flex-1">{trip.from ?? "Current location"}</span>
-            <span className="w-16 text-right font-semibold text-primary">
-              {fmtTime(start)}
-            </span>
-          </li>
-          {trip.legs.map((leg, i) => {
-            const last = i === trip.legs.length - 1
-            return (
-              <li key={i} className="flex items-center gap-3">
-                {last ? (
-                  <Flag className="size-3 text-brand-amber" />
-                ) : (
-                  <span className="ml-0.5 size-2 rounded-full bg-brand-amber" />
-                )}
-                <span className={`flex-1 ${last ? "font-semibold" : ""}`}>
-                  {leg.label}
-                  <span className="block text-xs text-muted-foreground">
-                    {leg.distanceKm} km · {leg.minutes} min
-                  </span>
-                </span>
-                <span className="w-16 text-right font-semibold text-primary">
-                  {fmtTime(arrivals[i])}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+        <StepTimeline
+          className="text-sm"
+          currentIndex={trip.legs.length + 1}
+          items={[
+            {
+              title: trip.from ?? "Current location",
+              trailing: <b className="text-primary">{fmtTime(start)}</b>,
+            },
+            ...trip.legs.map((leg, i) => ({
+              title: leg.label,
+              sub: `${leg.distanceKm} km · ${leg.minutes} min`,
+              trailing: <b className="text-primary">{fmtTime(arrivals[i])}</b>,
+            })),
+          ]}
+        />
       </div>
 
       <div className="flex gap-2">

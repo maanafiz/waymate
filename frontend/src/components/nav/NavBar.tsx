@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import type { RouteStep } from "@/lib/route"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "./format"
+import { StepTimeline } from "./StepTimeline"
 import {
   formatClock,
   formatDuration,
@@ -57,55 +58,15 @@ export function NavBar({
       </div>
 
       {showSteps && (
-        <ol className="max-h-[30svh] overflow-y-auto rounded-2xl bg-background px-3 py-3 text-sm ring-1 ring-border">
-          {steps.map((s, i) => {
-            const done = i < currentIndex
-            const current = i === currentIndex
-            const last = i === steps.length - 1
-            return (
-              <li
-                key={i}
-                aria-current={current ? "step" : undefined}
-                className="relative flex items-start gap-3 pb-3 last:pb-0"
-              >
-                {!last && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute top-[18px] -bottom-0.5 left-[7px] w-0.5",
-                      done ? "bg-primary/35" : "bg-primary/15"
-                    )}
-                  />
-                )}
-                <span
-                  aria-hidden
-                  className={cn(
-                    "relative mt-0.5 size-4 shrink-0 rounded-full border-2",
-                    done
-                      ? "border-primary/35 bg-primary/35"
-                      : "border-primary/30 bg-background",
-                    current &&
-                      "border-primary ring-2 ring-primary/15 ring-offset-2 ring-offset-background"
-                  )}
-                />
-                <span
-                  className={cn(
-                    "flex min-w-0 flex-1 items-center justify-between gap-3",
-                    done && "text-muted-foreground",
-                    current && "font-semibold"
-                  )}
-                >
-                  <span className="min-w-0 truncate">{s.instruction}</span>
-                  {s.maneuver !== "arrive" && (
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {formatDistance(s.distanceM)}
-                    </span>
-                  )}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+        <StepTimeline
+          className="max-h-[30svh] overflow-y-auto rounded-2xl bg-background px-3 py-3 text-sm ring-1 ring-border"
+          currentIndex={currentIndex}
+          items={steps.map((s) => ({
+            title: s.instruction,
+            trailing:
+              s.maneuver !== "arrive" ? formatDistance(s.distanceM) : undefined,
+          }))}
+        />
       )}
 
       {confirming ? (
