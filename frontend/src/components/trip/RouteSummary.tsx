@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Flag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
+import { TripStats } from "./TripStats"
 import type { RouteResult } from "./types"
 
 function parse(hhmm: string, base: Date) {
@@ -47,16 +48,18 @@ export function RouteSummary({
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-wider text-brand-amber">ROUTE</p>
-          <p className="text-lg font-bold">
-            {route.totalKm} km · {route.totalMinutes} min
-          </p>
-        </div>
+        <p className="text-xs font-bold tracking-wider text-brand-amber">ROUTE</p>
         <span className="flex items-center gap-1 rounded-full border border-amber-300 bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
           <Flag className="size-4" /> {fmt(eta)}
         </span>
       </div>
+
+      <TripStats
+        stats={[
+          { label: "Distance", value: `${route.totalKm} km` },
+          { label: "Duration", value: dur(route.totalMinutes) },
+        ]}
+      />
 
       <StepTimeline
         className="text-sm"

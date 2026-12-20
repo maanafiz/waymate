@@ -1,6 +1,7 @@
 import { CircleCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { TripStats } from "@/components/trip/TripStats"
 import { formatDuration } from "./tripProgress"
 
 export interface ArrivedCardProps {
@@ -31,10 +32,16 @@ export function ArrivedCard({
           <h2 className="text-xl font-semibold">You've arrived</h2>
           <p className="mt-1 text-sm text-muted-foreground">{destination}</p>
         </div>
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {km} km · {formatDuration(minutes)}
-          {stops > 0 && ` · ${stops} ${stops === 1 ? "stop" : "stops"}`}
-        </p>
+        <TripStats
+          className="w-full"
+          stats={[
+            { label: "Distance", value: `${km} km` },
+            { label: "Duration", value: formatDuration(minutes) },
+            ...(stops > 0
+              ? [{ label: stops === 1 ? "Stop" : "Stops", value: String(stops) }]
+              : []),
+          ]}
+        />
         <Button className="mt-1 h-11 w-full rounded-2xl" onClick={onDone}>
           Done
         </Button>
