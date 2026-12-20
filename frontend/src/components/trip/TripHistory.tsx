@@ -129,7 +129,6 @@ export function TripHistory({
     <Panel
       icon={<History className="size-4" />}
       title={selected ? tripTitle(selected) : "Trip History"}
-      subtitle={selected ? "Trip details" : undefined}
       onClose={onClose}
     >
       <div className="flex flex-col gap-4 p-4">
