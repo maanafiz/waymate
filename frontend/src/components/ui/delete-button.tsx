@@ -3,10 +3,10 @@ import { Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 type Props = Omit<React.ComponentProps<typeof Button>, "variant" | "size" | "children"> & {
-  size?: "icon-xl" | "icon-round" | "xl"
+  size?: "icon-xl" | "icon-round" | "lg"
   /** "x" for removing a row from an unsaved form; "trash" for deleting saved data. */
   icon?: "trash" | "x"
-  /** Text next to the icon (use with size="xl"). */
+  /** Text next to the icon (use with size="lg"). */
   label?: string
 }
 
