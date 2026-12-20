@@ -16,13 +16,16 @@ export interface PanelProps {
   backLabel?: string
   /** Pinned below the scrolling body (e.g. the chat input). */
   footer?: ReactNode
+  /** Desktop side. Trip screens sit on the left, Mate chat on the right. */
+  side?: "left" | "right"
   className?: string
   children: ReactNode
 }
 
 /**
  * Shared container for Mate chat and the trip screens.
- * Desktop (md and up): floating card on the right.
+ * Desktop (md and up): floating card on the chosen side (right by default).
+ * On the left it sits higher, so the Google logo stays visible.
  * Mobile: bottom sheet. Render it only while open; the parent owns visibility.
  */
 export function Panel({
@@ -33,6 +36,7 @@ export function Panel({
   onBack,
   backLabel = "Back",
   footer,
+  side = "right",
   className,
   children,
 }: PanelProps) {
@@ -45,7 +49,10 @@ export function Panel({
         // mobile bottom sheet
         "inset-x-0 bottom-0 max-h-[70svh] rounded-t-3xl",
         // desktop side panel
-        "md:inset-x-auto md:right-4 md:bottom-4 md:max-h-[min(560px,calc(100svh-2rem))] md:w-[380px] md:rounded-3xl",
+        "md:inset-x-auto md:w-[380px] md:rounded-3xl",
+        side === "left"
+          ? "md:left-4 md:bottom-10 md:max-h-[min(560px,calc(100svh-3.5rem))]"
+          : "md:right-4 md:bottom-4 md:max-h-[min(560px,calc(100svh-2rem))]",
         className
       )}
     >

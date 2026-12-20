@@ -65,6 +65,7 @@ export function TripHistory({
 
   return (
     <Panel
+      side="left"
       icon={<History className="size-4" />}
       title={selected ? `Trip on ${fmtDate(selected.date, { weekday: true })}` : "Trip History"}
       onClose={onClose}
