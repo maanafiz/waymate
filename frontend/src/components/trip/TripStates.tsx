@@ -1,7 +1,7 @@
 import { AlertTriangle, Route } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StateMessage } from "@/components/StateMessage"
 
 export function RouteLoading() {
   return (
@@ -14,41 +14,24 @@ export function RouteLoading() {
   )
 }
 
-function Message({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon: React.ReactNode
-  title: string
-  body: string
-  action?: React.ReactNode
-}) {
+export function NoRoute({ onBack }: { onBack: () => void }) {
   return (
-    <Empty role="alert">
-      <EmptyMedia>{icon}</EmptyMedia>
-      <EmptyTitle>{title}</EmptyTitle>
-      <EmptyDescription>{body}</EmptyDescription>
-      {action}
-    </Empty>
+    <StateMessage
+      icon={<Route />}
+      title="No route found"
+      body="We couldn't find a driving route. Check your destination and stops."
+      action={<Button variant="outline" onClick={onBack}>Edit trip</Button>}
+    />
   )
 }
 
-export const NoRoute = ({ onBack }: { onBack: () => void }) => (
-  <Message
-    icon={<Route />}
-    title="No route found"
-    body="We couldn't find a driving route. Check your destination and stops."
-    action={<Button variant="outline" onClick={onBack}>Edit trip</Button>}
-  />
-)
-
-export const RouteError = ({ onRetry }: { onRetry: () => void }) => (
-  <Message
-    icon={<AlertTriangle />}
-    title="Something went wrong"
-    body="We couldn't reach the route service. Try again."
-    action={<Button onClick={onRetry}>Try again</Button>}
-  />
-)
+export function RouteError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <StateMessage
+      icon={<AlertTriangle />}
+      title="Something went wrong"
+      body="We couldn't reach the route service. Try again."
+      action={<Button onClick={onRetry}>Try again</Button>}
+    />
+  )
+}

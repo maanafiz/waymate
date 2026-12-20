@@ -1,41 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-import { History, Route } from "lucide-react"
+import { useState } from "react"
+import { AlertTriangle, History, Route } from "lucide-react"
 import { toast } from "sonner"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
-import { DeleteButton } from "@/components/ui/delete-button"
+import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/panel/Panel"
-import { RouteError } from "./TripStates"
+import { StateMessage } from "@/components/StateMessage"
+import { tripTitle } from "./place"
 import { TripDetail } from "./TripDetail"
-
-const date = (iso: string) =>
-  new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  })
-
-const PAGE = 10
-
-const tripTitle = (t: Trip) => `${t.from ?? "Current location"} to ${t.to}`
-
-// MOCK thumbnail: real mini-map needs the map + backend.
-function Thumb() {
-  return (
-    <svg viewBox="0 0 80 60" className="h-14 w-20 rounded-lg bg-map-cream" aria-hidden>
-      <polyline
-        points="10,48 25,40 35,44 50,28 62,30 70,12"
-        fill="none"
-        stroke="#d4981a"
-        strokeWidth="3"
-      />
-      <circle cx="10" cy="48" r="3.5" fill="#0b5e48" />
-      <circle cx="70" cy="12" r="3.5" fill="#e0a526" />
-    </svg>
-  )
-}
+import { TripList } from "./TripList"
+import { useSentinel } from "./use-sentinel"
+import { useTripHistory } from "./use-trip-history"
 
 export function TripHistory({
   service,
@@ -50,170 +27,86 @@ export function TripHistory({
   onRepeat: (trip: Trip) => Promise<void>
   onClose: () => void
 }) {
-  const [trips, setTrips] = useState<Trip[] | null>(null)
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [moreFailed, setMoreFailed] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const sentinel = useRef<HTMLLIElement | null>(null)
-  const busy = useRef(false)
-  const gen = useRef(0)
-  const [selected, setSelectedState] = useState<Trip | null>(null)
-  const setSelected = (t: Trip | null) => {
-    setSelectedState(t)
-    onSelect?.(t)
+  const history = useTripHistory(service)
+  const [selected, setSelected] = useState<Trip | null>(null)
+
+  function select(trip: Trip | null) {
+    setSelected(trip)
+    onSelect?.(trip)
   }
 
-  const fetchFirstPage = useCallback(() => {
-    const g = ++gen.current
-    busy.current = false
-    return service.listTrips({ limit: PAGE }).then(
-      (p) => {
-        if (g !== gen.current) return
-        setTrips(p.trips)
-        setCursor(p.nextCursor)
-      },
-      () => g === gen.current && setFailed(true),
-    )
-  }, [service])
-
-  // Reload from the first page (after delete/undo, retry).
-  const load = useCallback(() => {
-    setLoadingMore(false)
-    setMoreFailed(false)
-    return fetchFirstPage()
-  }, [fetchFirstPage])
-
-  const loadMore = useCallback(() => {
-    if (busy.current || !cursor) return
-    busy.current = true
-    const g = gen.current
-    setLoadingMore(true)
-    setMoreFailed(false)
-    service.listTrips({ cursor, limit: PAGE }).then(
-      (p) => {
-        if (g !== gen.current) return
-        setTrips((prev) => [...(prev ?? []), ...p.trips])
-        setCursor(p.nextCursor)
-        busy.current = false
-        setLoadingMore(false)
-      },
-      () => {
-        if (g !== gen.current) return
-        busy.current = false
-        setLoadingMore(false)
-        setMoreFailed(true)
-      },
-    )
-  }, [service, cursor])
-  useEffect(() => {
-    fetchFirstPage()
-  }, [fetchFirstPage])
-
-  const hasList = !selected && trips !== null && trips.length > 0
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasList || moreFailed) return
-    const io = new IntersectionObserver(
-      (e) => e[0].isIntersecting && loadMore(),
-      { rootMargin: "200px" },
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [hasList, moreFailed, loadMore, trips])
+  async function restore(trip: Trip) {
+    try {
+      await history.restore(trip)
+    } catch {
+      toast.error(`Couldn't restore ${trip.name}. Try again.`)
+    }
+  }
 
   async function remove(trip: Trip) {
-    setSelected(null)
-    await service.deleteTrip(trip.id)
+    try {
+      await history.remove(trip)
+    } catch {
+      toast.error(`Couldn't delete ${trip.name}. Try again.`)
+      return
+    }
+    select(null)
     toast(`Deleted ${trip.name}`, {
       duration: 5000,
       action: { label: "Undo", onClick: () => restore(trip) },
     })
-    load()
   }
 
-  async function restore(trip: Trip) {
-    await service.restoreTrip(trip)
-    load()
-  }
+  const listShown = !selected && history.status === "ready" && history.trips.length > 0
+  const sentinelRef = useSentinel<HTMLLIElement>(
+    history.loadMore,
+    listShown && history.more !== "failed",
+  )
 
   return (
     <Panel
       icon={<History className="size-4" />}
       title={selected ? tripTitle(selected) : "Trip History"}
       onClose={onClose}
-      onBack={selected ? () => setSelected(null) : undefined}
+      onBack={selected ? () => select(null) : undefined}
       backLabel="Back to all trips"
     >
       <div className="flex flex-col gap-4 p-4">
-      {selected ? (
-        <TripDetail trip={selected} onDelete={remove} onRepeat={onRepeat} />
-      ) : failed ? (
-        <RouteError
-          onRetry={() => {
-            setFailed(false)
-            load()
-          }}
-        />
-      ) : trips === null ? (
-        <div role="status" aria-label="Loading trips" className="flex flex-col gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[4.5rem] rounded-2xl bg-secondary" />
-          ))}
-        </div>
-      ) : trips.length === 0 ? (
-        <Empty className="py-10">
-          <EmptyMedia className="size-14">
-            <Route />
-          </EmptyMedia>
-          <EmptyTitle>No trips yet</EmptyTitle>
-          <EmptyDescription>Completed trips will appear here.</EmptyDescription>
-        </Empty>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-3">
-            {trips.map((t) => (
-              <li
-                key={t.id}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2 transition hover:border-primary/40 hover:bg-accent/50 hover:shadow-md"
-              >
-                <button
-                  className="flex flex-1 items-center gap-3 text-left"
-                  onClick={() => {
-                    setSelected(t)
-                  }}
-                  aria-label={`Open ${tripTitle(t)}`}
-                >
-                  <Thumb />
-                  <span className="flex-1">
-                    <span className="block font-bold">{tripTitle(t)}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {date(t.date)} · {t.km} km
-                    </span>
-                  </span>
-                </button>
-                <DeleteButton aria-label={`Delete ${tripTitle(t)}`} onClick={() => remove(t)} />
-              </li>
+        {selected ? (
+          <TripDetail trip={selected} onDelete={remove} onRepeat={onRepeat} />
+        ) : history.status === "error" ? (
+          <StateMessage
+            icon={<AlertTriangle />}
+            title="Couldn't load your trips"
+            body="Check your connection and try again."
+            action={<Button onClick={history.retry}>Try again</Button>}
+          />
+        ) : history.status === "loading" ? (
+          <div role="status" aria-label="Loading trips" className="flex flex-col gap-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[4.5rem] rounded-2xl bg-secondary" />
             ))}
-            {loadingMore &&
-              [0, 1].map((i) => (
-                <li key={`sk${i}`} role="status" aria-label="Loading more trips">
-                  <Skeleton className="h-[4.5rem] rounded-2xl bg-secondary" />
-                </li>
-              ))}
-            {moreFailed && (
-              <li className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
-                Couldn't load more.
-                <button className="font-bold text-primary underline" onClick={loadMore}>
-                  Retry
-                </button>
-              </li>
-            )}
-            {cursor && <li ref={sentinel} aria-hidden className="h-px" />}
-          </ul>
-        </>
-      )}
-    </div>
+          </div>
+        ) : history.trips.length === 0 ? (
+          <Empty className="py-10">
+            <EmptyMedia className="size-14">
+              <Route />
+            </EmptyMedia>
+            <EmptyTitle>No trips yet</EmptyTitle>
+            <EmptyDescription>Completed trips will appear here.</EmptyDescription>
+          </Empty>
+        ) : (
+          <TripList
+            trips={history.trips}
+            more={history.more}
+            hasMore={history.hasMore}
+            sentinelRef={sentinelRef}
+            onOpen={select}
+            onDelete={remove}
+            onLoadMore={history.loadMore}
+          />
+        )}
+      </div>
     </Panel>
   )
 }
