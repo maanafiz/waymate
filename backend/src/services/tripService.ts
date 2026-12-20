@@ -74,7 +74,7 @@ export async function getTripDetail(
 
 // ---------- history ----------
 
-export async function listTrips(userId: string, limit: number, cursor?: string) {
+export async function listTrips(userId: string, limit: number, cursor?: string, includeLegs = false) {
   let after: [string, string, string] | null = null
   if (cursor) {
     try {
@@ -98,8 +98,37 @@ export async function listTrips(userId: string, limit: number, cursor?: string) 
     `SELECT count(*)::int AS n FROM trips WHERE user_id = $1 AND deleted_at IS NULL`,
     [userId],
   )
+  const extras = new Map<string, Row>()
+  const legsByTrip = new Map<string, Row[]>()
+  if (includeLegs && page.length > 0) {
+    const ids = page.map((r) => r.id)
+    const [origins, stops] = await Promise.all([
+      pool.query(`SELECT id, origin_lat, origin_lng FROM trips WHERE id = ANY($1::uuid[])`, [ids]),
+      pool.query(
+        `SELECT id, trip_id, label, kind, lat, lng, leg_km, leg_minutes, arrived_at
+         FROM trip_stops WHERE trip_id = ANY($1::uuid[]) ORDER BY trip_id, position`,
+        [ids],
+      ),
+    ])
+    origins.rows.forEach((o) => extras.set(o.id, o))
+    stops.rows.forEach((s) => legsByTrip.set(s.trip_id, [...(legsByTrip.get(s.trip_id) ?? []), s]))
+  }
   return {
-    trips: page.map(summaryFrom),
+    trips: page.map((r) => ({
+      ...summaryFrom(r),
+      ...(includeLegs && {
+        origin: { label: r.origin_label, lat: extras.get(r.id)?.origin_lat ?? null, lng: extras.get(r.id)?.origin_lng ?? null },
+        legs: (legsByTrip.get(r.id) ?? []).map((s) => ({
+          id: s.id,
+          label: s.label,
+          kind: s.kind,
+          distanceKm: s.leg_km,
+          minutes: s.leg_minutes,
+          stop: { label: s.label, lat: s.lat, lng: s.lng },
+          arrivedAt: s.arrived_at ? s.arrived_at.toISOString() : null,
+        })),
+      }),
+    })),
     total: count[0].n as number,
     nextCursor:
       rows.length > limit && last

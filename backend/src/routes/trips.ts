@@ -31,7 +31,7 @@ tripsRouter.post('/', createTripLimit, async (req, res) => {
 
 tripsRouter.get('/', async (req, res) => {
   const q = listQuery.parse(req.query)
-  send(res, tripList, await trips.listTrips(req.user.id, q.limit, q.cursor))
+  send(res, tripList, await trips.listTrips(req.user.id, q.limit, q.cursor, q.include === 'legs'))
 })
 
 tripsRouter.get('/:id', async (req, res) => {
