@@ -13,6 +13,8 @@ const date = (iso: string) =>
     year: "numeric",
   })
 
+const tripTitle = (t: Trip) => `${t.from ?? "Current location"} to ${t.to}`
+
 // MOCK thumbnail: real mini-map needs the map + backend.
 function Thumb() {
   return (
@@ -119,11 +121,11 @@ export function TripHistory({
                     setSelected(t)
                     onOpen?.(t)
                   }}
-                  aria-label={`Open ${t.name}`}
+                  aria-label={`Open ${tripTitle(t)}`}
                 >
                   <Thumb />
                   <span className="flex-1">
-                    <span className="block font-bold">{t.name}</span>
+                    <span className="block font-bold">{tripTitle(t)}</span>
                     <span className="text-sm text-muted-foreground">
                       {date(t.date)} · {t.km} km
                     </span>
@@ -131,7 +133,7 @@ export function TripHistory({
                 </button>
                 <button
                   className="flex size-11 items-center justify-center rounded-full border-2 border-red-500 bg-card text-red-600 transition hover:bg-red-50"
-                  aria-label={`Delete ${t.name}`}
+                  aria-label={`Delete ${tripTitle(t)}`}
                   onClick={() => remove(t)}
                 >
                   <Trash2 className="size-4" />
