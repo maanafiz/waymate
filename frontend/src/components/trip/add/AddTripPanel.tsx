@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Route as RouteIcon } from "lucide-react"
-import type { Route } from "@/domain/route"
-import { NoRouteError, type RouteResult, type TripRequest } from "@/domain/trip"
+import type { Route, RoutePoint } from "@/domain/route"
+import type { LatLng } from "@/lib/geo"
+import { isCurrentLocation, NoRouteError, type RouteResult, type TripRequest } from "@/domain/trip"
 import type { TripService } from "@/services/trip-service"
 import { Panel } from "@/components/shared/Panel"
 import type { TripDraft } from "./use-trip-draft"
@@ -21,14 +22,18 @@ export function AddTripPanel({
   onClose,
   onStartTrip,
   draft,
+  position,
   gpsBlocked,
   focusFrom,
 }: {
   service: TripService
   onClose: () => void
-  onStartTrip: (route: Route, from: string | null) => void
+  /** `from` is null when the trip starts from the current location. */
+  onStartTrip: (route: Route, from: RoutePoint | null) => void
   /** Owned by the parent so the text survives closing the panel. */
   draft: TripDraft
+  /** The device's latest position, or null until there is a fix. */
+  position: LatLng | null
   gpsBlocked?: boolean
   focusFrom?: boolean
 }) {
@@ -50,7 +55,7 @@ export function AddTripPanel({
   async function start(req: TripRequest) {
     setState({ kind: "loading" })
     try {
-      onStartTrip(await service.getDrivingRoute(req), req.from)
+      onStartTrip(await service.getDrivingRoute(req), isCurrentLocation(req.from) ? null : req.from)
     } catch {
       setState({ kind: "error", action: "start", req })
     }
@@ -68,13 +73,13 @@ export function AddTripPanel({
     >
       <div className="flex flex-col gap-4 p-4">
       {state.kind === "form" && (
-        <AddTripForm draft={draft} onSubmit={find} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
+        <AddTripForm draft={draft} onSubmit={find} position={position} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
       )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
         <RouteSummary
           route={state.route}
-          from={state.req.from}
+          from={isCurrentLocation(state.req.from) ? null : state.req.from.label}
           arriveBy={state.req.arriveBy}
           onStart={() => start(state.req)}
         />

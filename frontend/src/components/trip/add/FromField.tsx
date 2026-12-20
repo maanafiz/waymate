@@ -16,6 +16,7 @@ export function FromField({
   onChange,
   error,
   useGps,
+  locating,
   gpsBlocked,
   startFocused,
   onType,
@@ -27,6 +28,8 @@ export function FromField({
   error?: string
   /** True while From means the device's location. */
   useGps: boolean
+  /** There is no GPS fix yet, so a trip cannot start from here. */
+  locating?: boolean
   /** Location is denied or unavailable, so there is no way back to GPS. */
   gpsBlocked?: boolean
   /** Focus the typed field when it first appears (e.g. from the location banner). */
@@ -52,7 +55,7 @@ export function FromField({
           <LocateFixed className="size-4 text-primary" />
           <span className="flex-1">Current location</span>
           <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-primary">
-            GPS
+            {locating ? "Waiting for GPS" : "GPS"}
           </span>
         </button>
       ) : (

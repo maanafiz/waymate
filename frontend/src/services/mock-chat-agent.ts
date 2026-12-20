@@ -11,6 +11,9 @@ const todayAt = (h: number, m: number) => {
   return d.toISOString()
 }
 
+// The same hand-placed points as `mockRoute`, so the plan has coordinates.
+const place = (label: string, lat: number, lng: number) => ({ label, lat, lng })
+
 export const mockChatAgent: ChatAgent = {
   greeting: "Where are we going today?",
   suggestions: [
@@ -24,7 +27,12 @@ export const mockChatAgent: ChatAgent = {
         { type: "text", text: "Here's a plan that fits. (mock reply)" },
         {
           type: "trip-plan",
-          request: { from: null, to: "Avalon Mall", stops: ["Fuel", "Coffee"], arriveBy: "16:30" },
+          request: {
+            from: place("Current location", 47.5615, -52.7126),
+            to: place("Avalon Mall", 47.5517, -52.7745),
+            stops: [place("Fuel", 47.5601, -52.7342), place("Coffee", 47.556, -52.7531)],
+            arriveBy: "16:30",
+          },
           departAt: todayAt(15, 57),
         },
       ],

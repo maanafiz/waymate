@@ -9,17 +9,21 @@ import { isPlaceChosen } from "./place-validation"
 import { StopsEditor } from "./StopsEditor"
 import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
-import type { TripRequest } from "@/domain/trip"
+import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
+import type { LatLng } from "@/lib/geo"
 import type { TripDraft } from "./use-trip-draft"
 
 export function AddTripForm({
   draft,
   onSubmit,
+  position,
   gpsBlocked,
   focusFrom,
 }: {
   draft: TripDraft
   onSubmit: (req: TripRequest) => void
+  /** The device's latest position, or null until there is a fix. */
+  position: LatLng | null
   /** Location is denied or unavailable, so From must be typed. */
   gpsBlocked?: boolean
   /** Start with From open for typing and focused (e.g. from the location banner). */
@@ -30,8 +34,8 @@ export function AddTripForm({
   const [tried, setTried] = useState(false)
   const useGps = !typedFrom && !gpsBlocked
 
-  const ok = (p: PlaceValue) => isPlaceChosen(p, places.status === "ready")
-  const canSubmit = (useGps || ok(from)) && ok(to) && stops.every(ok)
+  const ok = (p: PlaceValue) => isPlaceChosen(p)
+  const canSubmit = (useGps ? !!position : ok(from)) && ok(to) && stops.every(ok)
   const pickError = (p: PlaceValue) =>
     tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : undefined
 
@@ -41,11 +45,13 @@ export function AddTripForm({
       onSubmit={(e) => {
         e.preventDefault()
         setTried(true)
-        if (!canSubmit) return
+        const start = useGps && position ? { label: CURRENT_LOCATION, ...position } : from.point
+        if (!canSubmit || !start || !to.point) return
+        const stopPoints = stops.flatMap((s) => (s.point ? [s.point] : []))
         onSubmit({
-          from: useGps ? null : from.text.trim(),
-          to: to.text.trim(),
-          stops: stops.map((s) => s.text.trim()),
+          from: start,
+          to: to.point,
+          stops: stopPoints,
           arriveBy: arriveBy || undefined,
         })
       }}
@@ -56,6 +62,7 @@ export function AddTripForm({
         onChange={setFrom}
         error={pickError(from)}
         useGps={useGps}
+        locating={!position}
         gpsBlocked={gpsBlocked}
         startFocused={focusFrom}
         onType={() => setTypedFrom(true)}

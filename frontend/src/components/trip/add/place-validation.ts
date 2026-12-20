@@ -1,10 +1,10 @@
 import type { PlaceValue } from "./PlaceInput"
 
 /**
- * A place counts as filled in when it has text and, when suggestions are live,
- * was picked from the list. The app never guesses an address. If suggestions
- * are unavailable, typed text is accepted so the app stays usable.
+ * A place counts as filled in only when it was picked from the suggestions and
+ * its coordinates have loaded. Typed text is never accepted: the app cannot
+ * guess where an address is, and the server does not look names up.
  */
-export function isPlaceChosen(place: PlaceValue, requirePick: boolean) {
-  return place.text.trim().length > 0 && (!requirePick || !!place.placeId)
+export function isPlaceChosen(place: PlaceValue) {
+  return !!place.point
 }

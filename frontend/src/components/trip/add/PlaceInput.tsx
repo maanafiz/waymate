@@ -1,13 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { MapPin } from "lucide-react"
+import type { RoutePoint } from "@/domain/route"
 import type { PlaceSuggestion, usePlaces } from "./use-places"
 
 const MIN_CHARS = 2
 const DEBOUNCE_MS = 250
 const MAX_ROWS = 5
 
-export type PlaceValue = { text: string; placeId?: string }
+/**
+ * `point` (label and coordinates) is set once a suggestion is picked and its
+ * location has loaded. Typing clears it: the app never guesses coordinates.
+ */
+export type PlaceValue = { text: string; placeId?: string; point?: RoutePoint }
 
 type Places = ReturnType<typeof usePlaces>
 
@@ -43,10 +48,12 @@ export function PlaceInput({
   // The query whose suggestions last finished loading.
   const [settled, setSettled] = useState<string | null>(null)
   const [active, setActive] = useState(0)
+  // The picked place's location could not be loaded: ask the user to pick again.
+  const [locateFailed, setLocateFailed] = useState(false)
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null)
   const seq = useRef(0)
 
-  const { status, suggest, newToken } = places
+  const { status, suggest, newToken, locate } = places
   const live = status === "ready"
   const query = value.text.trim()
   const searching = live && !value.placeId && query.length >= MIN_CHARS
@@ -74,14 +81,30 @@ export function PlaceInput({
     }
   }, [searching, query, suggest, newToken])
 
-  function pick(s: PlaceSuggestion) {
+  async function pick(s: PlaceSuggestion) {
     token.current = null // a pick ends the session
+    const mine = ++seq.current // typing again makes this pick stale
+    setLocateFailed(false)
     onChange({ text: s.text, placeId: s.placeId })
     setOpen(false)
+    try {
+      const point = await locate(s)
+      if (mine === seq.current) onChange({ text: s.text, placeId: s.placeId, point })
+    } catch {
+      if (mine !== seq.current) return
+      setLocateFailed(true)
+      onChange({ text: s.text })
+    }
   }
 
   const showList = open && searching
-  const hint = error ?? (status === "unavailable" && query ? "Suggestions unavailable, you can still type the address" : undefined)
+  const hint =
+    error ??
+    (locateFailed
+      ? "Couldn't get that place's location. Pick it again."
+      : status === "unavailable" && query
+        ? "Place search is unavailable, so places can't be added right now"
+        : undefined)
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -102,6 +125,8 @@ export function PlaceInput({
               autoFocus={autoFocus}
               value={value.text}
               onChange={(e) => {
+                seq.current++ // drop a pick still loading its location
+                setLocateFailed(false)
                 setOpen(true)
                 onChange({ text: e.target.value })
               }}

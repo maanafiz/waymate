@@ -34,7 +34,7 @@ export function TripDetail({
       <TripCard
         title={trip.name}
         eyebrow={`Trip on ${fmtDate(trip.date, { weekday: true })}`}
-        from={trip.from}
+        from={trip.from?.label ?? null}
         legs={trip.legs}
         timing={{ kind: "completed", leftAt: start }}
         footer={

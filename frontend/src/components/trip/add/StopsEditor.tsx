@@ -44,7 +44,7 @@ export function StopsEditor({
           places={places}
           value={stop}
           onChange={(v) =>
-            onChange(stops.map((s) => (s.id === stop.id ? { ...s, ...v, placeId: v.placeId } : s)))
+            onChange(stops.map((s) => (s.id === stop.id ? { id: s.id, ...v } : s)))
           }
           error={pickError(stop)}
           trailing={

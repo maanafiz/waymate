@@ -4,9 +4,8 @@ import { RouteIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/shared/StepTimeline"
-import { CURRENT_LOCATION } from "./place"
 import { fmtTime } from "@/lib/format"
-import type { RouteLeg } from "@/domain/trip"
+import { CURRENT_LOCATION, type RouteLeg } from "@/domain/trip"
 import { useHasPassed } from "./use-has-passed"
 
 export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">

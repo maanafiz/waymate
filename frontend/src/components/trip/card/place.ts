@@ -1,7 +1,5 @@
 import type { TripCardLeg } from "./TripCard"
-import type { Trip } from "@/domain/trip"
-
-export const CURRENT_LOCATION = "Current location"
+import { CURRENT_LOCATION, type Trip } from "@/domain/trip"
 
 /** "Current location to Avalon Mall": the default title for a trip with no name. */
 export function routeTitle(from: string | null, legs: TripCardLeg[]) {
@@ -10,4 +8,4 @@ export function routeTitle(from: string | null, legs: TripCardLeg[]) {
 
 /** The same "from to to" title for a saved trip. */
 export const tripTitle = (t: Pick<Trip, "from" | "to">) =>
-  `${t.from ?? CURRENT_LOCATION} to ${t.to}`
+  `${t.from?.label ?? CURRENT_LOCATION} to ${t.to}`
