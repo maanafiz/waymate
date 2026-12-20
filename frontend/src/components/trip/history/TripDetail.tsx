@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { atClock } from "@/lib/format"
 import { tripTitle } from "../card/place"
-import { TripCard, TripCardAction } from "../card/TripCard"
+import { TripCard } from "../card/TripCard"
 import type { Trip } from "@/domain/trip"
 
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
@@ -37,16 +38,21 @@ export function TripDetail({
         from={trip.from?.label ?? null}
         legs={trip.legs}
         timing={{ kind: "completed", leftAt: start }}
-        footer={
-          <TripCardAction
-            label={repeat === "planning" ? "Planning route…" : "Repeat this trip"}
-            icon={<Repeat className="size-4" />}
-            disabled={repeat === "planning"}
-            onClick={repeatTrip}
-            error={repeat === "failed" ? "Couldn't find a route for this trip. Try again." : undefined}
-          />
-        }
       />
+      <Button
+        size="lg"
+        className="w-full rounded-xl"
+        disabled={repeat === "planning"}
+        onClick={repeatTrip}
+      >
+        <Repeat className="size-4" />{" "}
+        {repeat === "planning" ? "Planning route…" : "Repeat this trip"}
+      </Button>
+      {repeat === "failed" && (
+        <p role="alert" className="text-center text-xs text-destructive">
+          Couldn't find a route for this trip. Try again.
+        </p>
+      )}
       <DeleteButton
         size="xl"
         label="Delete trip"

@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { atClock } from "@/lib/format"
 import { routeTitle } from "./place"
-import { TripCard, TripCardAction, type TripTiming } from "./TripCard"
+import { Button } from "@/components/ui/button"
+import { TripCard, type TripTiming } from "./TripCard"
 import type { RouteResult } from "@/domain/trip"
 
 /** The next time it is `hhmm` on the clock: a time that already passed today means tomorrow. */
@@ -34,12 +35,16 @@ export function RouteSummary({
     : { kind: "now" }
 
   return (
-    <TripCard
-      title={routeTitle(from, route.legs)}
-      from={from}
-      legs={route.legs}
-      timing={timing}
-      footer={<TripCardAction label="Start trip" onClick={onStart} />}
-    />
+    <div className="flex flex-col gap-3">
+      <TripCard
+        title={routeTitle(from, route.legs)}
+        from={from}
+        legs={route.legs}
+        timing={timing}
+      />
+      <Button size="lg" className="w-full rounded-xl" onClick={onStart}>
+        Start trip
+      </Button>
+    </div>
   )
 }

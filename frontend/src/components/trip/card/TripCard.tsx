@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { RouteIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/shared/StepTimeline"
 import { fmtTime } from "@/lib/format"
 import { CURRENT_LOCATION, type RouteLeg } from "@/domain/trip"
@@ -23,22 +22,15 @@ export interface TripCardProps {
   /** In order; the last leg ends at the destination. */
   legs: TripCardLeg[]
   timing: TripTiming
-  /** Usually a <TripCardAction />. */
-  footer?: ReactNode
 }
 
 /**
  * The one trip view, shared by the Mate chat plan, the Add Trip confirmation
- * and Trip History details. Screens pass in the trip, its title and timing;
- * the card works out the distance, the arrival time and the timeline.
+ * and Trip History details. Display only: screens pass in the trip, its title
+ * and timing, and put their own buttons below the card. The card works out the
+ * distance, the arrival time and the timeline.
  */
-export function TripCard({
-  title,
-  from,
-  legs,
-  timing,
-  footer,
-}: TripCardProps) {
+export function TripCard({ title, from, legs, timing }: TripCardProps) {
   const done = timing.kind === "completed"
   const [mountedAt] = useState(() => new Date())
   const start =
@@ -61,9 +53,7 @@ export function TripCard({
   return (
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold">{title}</h3>
-        </div>
+        <h3 className="min-w-0 text-base font-semibold">{title}</h3>
         <Badge>
           <RouteIcon className="size-3" />
           {totalKm} km
@@ -94,41 +84,6 @@ export function TripCard({
           })),
         ]}
       />
-
-      {footer && <div className="mt-3">{footer}</div>}
     </div>
-  )
-}
-
-/** The card's button, with an optional error line under it. */
-export function TripCardAction({
-  label,
-  icon,
-  disabled,
-  error,
-  onClick,
-}: {
-  label: string
-  icon?: ReactNode
-  disabled?: boolean
-  /** Shown under the button when the action failed. */
-  error?: string
-  onClick: () => void
-}) {
-  return (
-    <>
-      <Button
-        className="h-9 w-full rounded-xl"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        {icon} {label}
-      </Button>
-      {error && (
-        <p role="alert" className="mt-2 text-center text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </>
   )
 }
