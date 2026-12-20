@@ -1,9 +1,7 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { StepTimeline } from "@/components/nav/StepTimeline"
-import { TripStats } from "./TripStats"
+import { TripCard } from "./TripCard"
 import type { Trip } from "./types"
 
 const fmtDate = (iso: string) =>
@@ -16,9 +14,6 @@ const fmtDate = (iso: string) =>
 
 const fmtTime = (d: Date) =>
   d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-
-const dur = (min: number) =>
-  min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
 
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
 export function TripDetail({
@@ -34,7 +29,6 @@ export function TripDetail({
   const [repeating, setRepeating] = useState(false)
   const [repeatFailed, setRepeatFailed] = useState(false)
 
-  const totalMin = trip.legs.reduce((s, l) => s + l.minutes, 0)
   const [h, m] = trip.departedAt.split(":").map(Number)
   const start = new Date(trip.date + "T00:00:00")
   start.setHours(h, m, 0, 0)
@@ -55,48 +49,38 @@ export function TripDetail({
     }
   }
 
-  const stats = [
-    { label: "Distance", value: `${trip.km} km` },
-    { label: "Duration", value: dur(totalMin) },
-  ]
-
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-bold tracking-wider text-brand-amber">
-            {fmtDate(trip.date).toUpperCase()}
-          </p>
-          <DeleteButton aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
-        </div>
-
-        <TripStats stats={stats} />
-
-        <StepTimeline
-          className="text-sm"
-          currentIndex={trip.legs.length + 1}
-          items={[
-            {
-              title: trip.from ?? "Current location",
-              sub: `Left at ${fmtTime(start)}`,
-            },
-            ...trip.legs.map((leg, i) => ({
-              title: leg.label,
-              sub: `${leg.distanceKm} km · ${leg.minutes} min`,
-              trailing: <b className="text-primary">{fmtTime(arrivals[i])}</b>,
-            })),
-          ]}
+    <TripCard
+      eyebrow={fmtDate(trip.date)}
+      title={trip.to}
+      distanceKm={trip.km}
+      currentIndex={trip.legs.length + 1}
+      items={[
+        {
+          title: trip.from ?? "Current location",
+          sub: `Left at ${fmtTime(start)}`,
+        },
+        ...trip.legs.map((leg, i) => ({
+          title: leg.label,
+          sub: `${leg.distanceKm} km · ${leg.minutes} min`,
+          trailing:
+            i === trip.legs.length - 1 ? (
+              <b className="text-primary">arrived {fmtTime(arrivals[i])}</b>
+            ) : undefined,
+        })),
+      ]}
+      headerExtra={
+        <DeleteButton
+          size="icon-round"
+          aria-label={`Delete ${trip.name}`}
+          onClick={() => onDelete(trip)}
         />
-      </div>
-
-      <Button className="h-11 rounded-2xl" disabled={repeating} onClick={repeat}>
-        <Repeat className="size-4" /> {repeating ? "Planning route…" : "Repeat this trip"}
-      </Button>
-      {repeatFailed && (
-        <p role="alert" className="text-center text-sm text-destructive">
-          Couldn't find a route for this trip. Try again.
-        </p>
-      )}
-    </div>
+      }
+      actionLabel={repeating ? "Planning route…" : "Repeat this trip"}
+      actionIcon={<Repeat className="size-4" />}
+      actionDisabled={repeating}
+      onAction={repeat}
+      actionError={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
+    />
   )
 }
