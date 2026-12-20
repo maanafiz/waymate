@@ -49,7 +49,7 @@ const notEditable = () =>
 export function createTripsService({ repo, routeProvider }: { repo: TripsRepository; routeProvider: RouteProvider }) {
   async function getTripDetail(userId: string, id: string, { includeDeleted = false } = {}): Promise<TripDetail> {
     const summary = await repo.findSummary(id, userId, includeDeleted)
-    if (!summary) throw notFound()
+    if (!summary) throw notFound('Trip')
     const [t, stops] = await Promise.all([repo.findDetailColumns(id), repo.findStops(id)])
     return {
       ...summaryFrom(summary),
@@ -166,7 +166,7 @@ export function createTripsService({ repo, routeProvider }: { repo: TripsReposit
 
   async function lockTrip(db: Db, userId: string, id: string) {
     const trip = await repo.lockTrip(db, id, userId)
-    if (!trip) throw notFound()
+    if (!trip) throw notFound('Trip')
     return trip
   }
 
@@ -226,11 +226,11 @@ export function createTripsService({ repo, routeProvider }: { repo: TripsReposit
   }
 
   async function softDeleteTrip(userId: string, id: string) {
-    if (!(await repo.softDelete(id, userId))) throw notFound()
+    if (!(await repo.softDelete(id, userId))) throw notFound('Trip')
   }
 
   async function restoreTrip(userId: string, id: string) {
-    if (!(await repo.restore(id, userId))) throw notFound()
+    if (!(await repo.restore(id, userId))) throw notFound('Trip')
     return getTripDetail(userId, id)
   }
 

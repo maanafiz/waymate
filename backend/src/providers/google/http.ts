@@ -1,3 +1,4 @@
+import type { Logger } from '../../core/logger.js'
 import { UpstreamError } from '../../core/errors.js'
 
 const TIMEOUT_MS = 5000
@@ -7,6 +8,17 @@ const RETRIES = 1
 export type GoogleService = { log: string; label: string }
 export const ROUTES_SERVICE: GoogleService = { log: 'google-routes', label: 'route service' }
 export const PLACES_SERVICE: GoogleService = { log: 'google-places', label: 'place search' }
+
+export type GoogleRequest = {
+  url: string
+  apiKey: string
+  /** Extra headers, such as X-Goog-FieldMask. */
+  headers: Record<string, string>
+  body: unknown
+  service: GoogleService
+  log: Logger
+  signal?: AbortSignal
+}
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -19,14 +31,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
  * error, 429 or 5xx; never on other 4xx. The key goes in a header and is never
  * logged. Upstream error text is logged (trimmed), never forwarded to the client.
  */
-export async function postJson(
-  url: string,
-  apiKey: string,
-  headers: Record<string, string>,
-  body: unknown,
-  signal?: AbortSignal,
-  service: GoogleService = ROUTES_SERVICE,
-): Promise<unknown> {
+export async function postJson({ url, apiKey, headers, body, service, log, signal }: GoogleRequest): Promise<unknown> {
   const unavailable = () =>
     new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, `The ${service.label} is not available right now`)
   let lastError: UpstreamError | undefined
@@ -43,7 +48,7 @@ export async function postJson(
       if (res.ok) return await res.json()
 
       const detail = (await res.text().catch(() => '')).slice(0, 300)
-      console.error(JSON.stringify({ upstream: service.log, status: res.status, detail }))
+      log.warn({ upstream: service.log, status: res.status, detail, attempt }, 'Upstream rejected the request')
       if (res.status === 429 || res.status >= 500) {
         lastError = unavailable()
         continue
@@ -54,9 +59,10 @@ export async function postJson(
       if (err instanceof UpstreamError) throw err
       if (signal?.aborted) throw err // the client went away
       if (err instanceof DOMException && err.name === 'TimeoutError') {
+        log.warn({ upstream: service.log, attempt }, 'Upstream timed out')
         throw new UpstreamError(504, 'PROVIDER_TIMEOUT', true, `The ${service.label} took too long to answer`)
       }
-      console.error(JSON.stringify({ upstream: service.log, networkError: (err as Error).name }))
+      log.warn({ upstream: service.log, networkError: (err as Error).name, attempt }, 'Upstream network error')
       lastError = unavailable()
     }
   }

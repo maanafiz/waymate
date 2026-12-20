@@ -1,6 +1,7 @@
 import { UpstreamError } from '../../core/errors.js'
 import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
 import type { PlaceProvider } from '../placeProvider.js'
+import type { Logger } from '../../core/logger.js'
 import { PLACES_SERVICE, postJson } from './http.js'
 import { googleSearchResponse, mapSearchResults, MAX_RESULTS } from './placeMapping.js'
 
@@ -29,20 +30,21 @@ export function searchBody({ text, near }: PlaceSearchRequest) {
  * Google Text Search (New) behind the PlaceProvider adapter. Shared by the Add Trip form
  * (through POST /api/places/search) and, later, the chatbot.
  */
-export const createGooglePlaceProvider = ({ apiKey }: { apiKey: string }): PlaceProvider => ({
+export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log: Logger }): PlaceProvider => ({
   source: 'google',
   async searchPlaces(query: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceResult[]> {
-    const raw = await postJson(
-      URL,
+    const raw = await postJson({
+      url: URL,
       apiKey,
-      { 'X-Goog-FieldMask': FIELD_MASK },
-      searchBody(query),
+      headers: { 'X-Goog-FieldMask': FIELD_MASK },
+      body: searchBody(query),
+      service: PLACES_SERVICE,
+      log,
       signal,
-      PLACES_SERVICE,
-    )
+    })
     const parsed = googleSearchResponse.safeParse(raw)
     if (!parsed.success) {
-      console.error(JSON.stringify({ upstream: PLACES_SERVICE.log, problem: 'unexpected response shape' }))
+      log.warn({ upstream: PLACES_SERVICE.log }, 'Unexpected response shape')
       throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, 'The place search gave an unexpected answer')
     }
     return mapSearchResults(parsed.data, query.near)

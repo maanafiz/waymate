@@ -1,40 +1,42 @@
-/** An error we expect and want the client to see, with a stable code. */
+/**
+ * The base for every error the client is allowed to see: an HTTP status, a stable code and a
+ * safe message. The error handler turns any AppError into { error: { code, message, details? } }.
+ */
 export class AppError extends Error {
   constructor(
-    public status: number,
-    public code: string,
+    public readonly status: number,
+    public readonly code: string,
     message: string,
-    public details?: unknown,
+    public readonly details?: unknown,
   ) {
     super(message)
     this.name = 'AppError'
   }
 }
 
-export const notFound = (what = 'Trip') =>
-  new AppError(404, 'NOT_FOUND', `${what} not found`)
+export const notFound = (what: string) => new AppError(404, 'NOT_FOUND', `${what} not found`)
 
 /**
- * The route provider (or another upstream service) failed.
+ * An upstream service (Google Routes or Places) failed.
  * 502 = bad answer or rejected request, 503 = unavailable, 504 = timed out.
- * `retryable` tells the client whether trying again can help.
+ * `retryable` (also sent as details.retryable) tells the client whether trying again can help.
  */
-export class UpstreamError extends Error {
+export class UpstreamError extends AppError {
   constructor(
-    public status: 502 | 503 | 504,
-    public code: 'PROVIDER_BAD_RESPONSE' | 'PROVIDER_UNAVAILABLE' | 'PROVIDER_TIMEOUT',
-    public retryable: boolean,
-    message = 'The route service is not available right now',
+    status: 502 | 503 | 504,
+    code: 'PROVIDER_BAD_RESPONSE' | 'PROVIDER_UNAVAILABLE' | 'PROVIDER_TIMEOUT',
+    public readonly retryable: boolean,
+    message = 'An upstream service is not available right now',
   ) {
-    super(message)
+    super(status, code, message, { retryable })
     this.name = 'UpstreamError'
   }
 }
 
-/** No driving route exists between the places. Thrown by route providers, mapped to 422 by the error handler. */
-export class NoRouteError extends Error {
+/** No driving route exists between the places. Thrown by route providers. */
+export class NoRouteError extends AppError {
   constructor() {
-    super('No driving route found')
+    super(422, 'NO_ROUTE', 'No driving route found')
     this.name = 'NoRouteError'
   }
 }

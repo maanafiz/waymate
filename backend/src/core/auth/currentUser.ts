@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express'
-import { DEMO_USER } from '../config/demoUser.js'
+import { DEMO_USER } from './demoUser.js'
 import type { Db } from '../db/pool.js'
 import { AppError } from '../errors.js'
 

@@ -21,7 +21,7 @@ src/
   app.ts          Vercel entry: default-exports the real app
   index.ts        Local entry (npm run dev): loads .env, builds the app, listens
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
-  deps.ts         Builds the real dependencies: one pg pool and the Google providers
+  deps.ts         Builds the real dependencies: the logger, one pg pool and the Google providers
   modules/        One folder per feature: <feature>.routes.ts, .service.ts, .repository.ts, .schemas.ts
     trips/        Trip history and editing (all SQL in trips.repository.ts)
     places/       Place search
@@ -29,7 +29,7 @@ src/
     health/
   providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
   shared/         Schemas used by more than one module and by the providers
-  core/           Config, database pool, middleware, errors, small libraries
+  core/           Config, auth stub, database pool, logger, middleware, errors, small libraries
 ```
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
@@ -37,8 +37,8 @@ Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so t
 ## Auth assumption
 
 Auth is **stubbed**. Every request under `/api` (except `/api/health`) acts as one
-seeded fake user (`Demo User`, id in `src/core/config/demoUser.ts`). Real login later
-replaces `src/core/middleware/currentUser.ts` only; routes read `req.user.id`.
+seeded fake user (`Demo User`, id in `src/core/auth/demoUser.ts`). Real login later
+replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 
 ## Endpoints
 
@@ -77,6 +77,21 @@ POST /api/routes/preview   (POST /api/trips adds clientRequestId, name?, date?, 
 A reroute is the same preview call with the current position as `from` and only the stops not yet reached. Save a trip when the drive starts (`POST /api/trips`), call `arrive` per stop, and `PATCH` the status at the end.
 
 Provider failures use the standard shape with `details.retryable`: `503 PROVIDER_UNAVAILABLE` and `504 PROVIDER_TIMEOUT` are retryable, `502 PROVIDER_BAD_RESPONSE` is not, and `422 NO_ROUTE` means no driving route exists. Responses carry `X-Request-Id`, and each request writes one JSON log line.
+
+## Logging
+
+[pino](https://getpino.io) writes JSON lines to stdout, which is what Vercel collects. The logger is
+built once in `deps.ts` and passed in; nothing logs through a global.
+
+- **One line per request:** `reqId`, `method`, `route` (the pattern, such as `/api/trips/:id`), `status`, `ms`.
+- **Request id:** every response has `X-Request-Id`. A caller's own `X-Request-Id` is reused if it is at most
+  64 letters, digits, `.`, `_` or `-`; otherwise the server makes a new one. Errors logged while handling a
+  request carry the same `reqId`.
+- **Unexpected errors (500):** logged with their stack; the client only sees `INTERNAL`.
+- **Never logged:** request and response bodies (they hold places and positions), headers, and any `key`
+  query value. Authorization, cookie and `X-Goog-Api-Key` headers are also redacted as a fallback.
+- **Settings:** `LOG_LEVEL` (`info` by default; `debug`, `warn`, `silent`, ...). `LOG_PRETTY=true` prints
+  readable lines in local dev only: it needs the `pino-pretty` dev dependency, so leave it off in production.
 
 ## Route provider: Google
 

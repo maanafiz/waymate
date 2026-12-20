@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { DEMO_USER } from '../../core/config/demoUser.js'
+import { DEMO_USER } from '../../core/auth/demoUser.js'
 import type { Pool } from '../../core/db/pool.js'
 import { UpstreamError } from '../../core/errors.js'
+import { createLogger } from '../../core/logger.js'
 import { createApp } from '../../createApp.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
@@ -25,7 +26,7 @@ const fakePlaces: PlaceProvider = {
   },
 }
 
-const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, routeProvider: unusedRoutes, placeProvider: fakePlaces })
+const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces })
 let base = ''
 let server: ReturnType<typeof app.listen>
 before(() => {
