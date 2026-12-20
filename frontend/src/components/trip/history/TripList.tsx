@@ -2,7 +2,7 @@ import type { Ref } from "react"
 
 import { DeleteButton } from "@/components/ui/delete-button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { tripTitle } from "./place"
+import { tripTitle } from "../card/place"
 import { fmtDate } from "@/lib/format"
 import type { MoreStatus } from "./use-trip-history"
 import type { Trip } from "@/domain/trip"

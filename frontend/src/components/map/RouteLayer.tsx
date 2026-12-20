@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps"
 
-import { PlaceBadge } from "@/components/route/PlaceBadge"
+import { PlaceBadge } from "@/components/shared/PlaceBadge"
 import type { Route } from "@/domain/route"
 
 type RouteLayerProps = {

@@ -1,7 +1,7 @@
 import { AlertTriangle, Route } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { StateMessage } from "@/components/StateMessage"
+import { StateMessage } from "@/components/shared/StateMessage"
 
 export function RouteLoading() {
   return (

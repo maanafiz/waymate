@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import { CompassIcon, SendIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/components/panel/Panel";
+import { Panel } from "@/components/shared/Panel";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/domain/route";
-import { TripCard, TripCardAction } from "@/components/trip/TripCard";
-import { routeTitle } from "@/components/trip/place";
+import { TripCard, TripCardAction } from "@/components/trip/card/TripCard";
+import { routeTitle } from "@/components/trip/card/place";
 import type { Chat } from "./use-chat";
 
 interface MateChatProps {
