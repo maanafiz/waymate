@@ -8,7 +8,7 @@ import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui
 import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/shared/Panel"
 import { StateMessage } from "@/components/shared/StateMessage"
-import { tripTitle } from "../card/place"
+import { fmtDate } from "@/lib/format"
 import { TripDetail } from "./TripDetail"
 import { TripList } from "./TripList"
 import { useSentinel } from "./use-sentinel"
@@ -66,7 +66,7 @@ export function TripHistory({
   return (
     <Panel
       icon={<History className="size-4" />}
-      title={selected ? tripTitle(selected) : "Trip History"}
+      title={selected ? `Trip on ${fmtDate(selected.date, { weekday: true })}` : "Trip History"}
       onClose={onClose}
       onBack={selected ? () => select(null) : undefined}
       backLabel="Back to all trips"

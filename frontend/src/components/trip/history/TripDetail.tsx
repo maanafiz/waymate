@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { atClock, fmtDate } from "@/lib/format"
+import { atClock } from "@/lib/format"
+import { tripTitle } from "../card/place"
 import { TripCard, TripCardAction } from "../card/TripCard"
 import type { Trip } from "@/domain/trip"
 
@@ -32,8 +33,7 @@ export function TripDetail({
   return (
     <div className="flex flex-col gap-3">
       <TripCard
-        title={trip.name}
-        eyebrow={`Trip on ${fmtDate(trip.date, { weekday: true })}`}
+        title={tripTitle(trip)}
         from={trip.from?.label ?? null}
         legs={trip.legs}
         timing={{ kind: "completed", leftAt: start }}
