@@ -1,4 +1,4 @@
-import type { PlaceResult, PlaceSearchRequest } from '../schemas/placeSearch.js'
+import type { PlaceResult, PlaceSearchRequest } from '../shared/schemas.js'
 
 /** Turns typed text into real places with coordinates. Every provider adapter returns this shape. */
 export interface PlaceProvider {

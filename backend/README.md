@@ -14,17 +14,38 @@ npm run seed                 # create the demo user
 npm run dev                  # API on http://localhost:3001
 ```
 
+## Code layout
+
+```
+src/
+  app.ts          Vercel entry: default-exports the real app
+  index.ts        Local entry (npm run dev): loads .env, builds the app, listens
+  createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
+  deps.ts         Builds the real dependencies: one pg pool and the Google providers
+  modules/        One folder per feature: <feature>.routes.ts, .service.ts, .repository.ts, .schemas.ts
+    trips/        Trip history and editing (all SQL in trips.repository.ts)
+    places/       Place search
+    routing/      Route preview
+    health/
+  providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
+  shared/         Schemas used by more than one module and by the providers
+  core/           Config, database pool, middleware, errors, small libraries
+```
+
+Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
+
 ## Auth assumption
 
 Auth is **stubbed**. Every request under `/api` (except `/api/health`) acts as one
-seeded fake user (`Demo User`, id in `src/config/demoUser.ts`). Real login later
-replaces `src/middleware/currentUser.ts` only; routes read `req.user.id`.
+seeded fake user (`Demo User`, id in `src/core/config/demoUser.ts`). Real login later
+replaces `src/core/middleware/currentUser.ts` only; routes read `req.user.id`.
 
 ## Endpoints
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness check |
+| POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
 | GET | `/api/trips?limit=&cursor=&include=legs` | History, newest first, no paths. `include=legs` adds each trip's `origin` and `legs` (no steps) |
@@ -61,7 +82,7 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 Routes come from the Google Routes API (`computeRoutes`): real roads, steps and minutes. There is no mock provider; the server will not start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
 
-Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** only (no Maps JavaScript or Places), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
+Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** and **Places API (New)** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
 
 Check it end to end with `npm run smoke:google`: it routes one St. John's trip with a stop, prints legs and steps with `source: google`, and checks every step's `pathIndex` lies inside the path and never goes backwards.
 

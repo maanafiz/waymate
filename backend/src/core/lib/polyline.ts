@@ -1,7 +1,4 @@
-export interface LatLng {
-  lat: number
-  lng: number
-}
+import type { LatLng } from './geo.js'
 
 const FACTOR = 1e5 // precision 5, fixed for every provider
 

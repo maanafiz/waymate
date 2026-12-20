@@ -1,6 +1,5 @@
-import { env } from '../../config/env.js'
-import { UpstreamError } from '../../errors.js'
-import type { PlaceResult, PlaceSearchRequest } from '../../schemas/placeSearch.js'
+import { UpstreamError } from '../../core/errors.js'
+import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
 import type { PlaceProvider } from '../placeProvider.js'
 import { PLACES_SERVICE, postJson } from './http.js'
 import { googleSearchResponse, mapSearchResults, MAX_RESULTS } from './placeMapping.js'
@@ -30,12 +29,12 @@ export function searchBody({ text, near }: PlaceSearchRequest) {
  * Google Text Search (New) behind the PlaceProvider adapter. Shared by the Add Trip form
  * (through POST /api/places/search) and, later, the chatbot.
  */
-export const googlePlaceProvider: PlaceProvider = {
+export const createGooglePlaceProvider = ({ apiKey }: { apiKey: string }): PlaceProvider => ({
   source: 'google',
   async searchPlaces(query: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceResult[]> {
     const raw = await postJson(
       URL,
-      env.GOOGLE_MAPS_API_KEY,
+      apiKey,
       { 'X-Goog-FieldMask': FIELD_MASK },
       searchBody(query),
       signal,
@@ -48,4 +47,4 @@ export const googlePlaceProvider: PlaceProvider = {
     }
     return mapSearchResults(parsed.data, query.near)
   },
-}
+})

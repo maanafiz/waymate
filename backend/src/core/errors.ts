@@ -30,3 +30,11 @@ export class UpstreamError extends Error {
     this.name = 'UpstreamError'
   }
 }
+
+/** No driving route exists between the places. Thrown by route providers, mapped to 422 by the error handler. */
+export class NoRouteError extends Error {
+  constructor() {
+    super('No driving route found')
+    this.name = 'NoRouteError'
+  }
+}

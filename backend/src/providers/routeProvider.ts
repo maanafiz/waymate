@@ -1,9 +1,7 @@
-import type { LatLng } from '../lib/polyline.js'
-import type { TripRequest } from '../schemas/common.js'
-import type { z } from 'zod'
-import type { routeStepSchema } from '../schemas/common.js'
+import type { LatLng } from '../core/lib/geo.js'
+import type { RouteStep, TripRequest } from '../shared/schemas.js'
 
-export type RouteStep = z.infer<typeof routeStepSchema>
+export type { RouteStep }
 
 export interface ComputedStop {
   label: string
@@ -26,14 +24,7 @@ export interface ComputedRoute {
   source: string
 }
 
+/** Throws NoRouteError (core/errors) when no driving route exists, UpstreamError when the provider fails. */
 export interface RouteProvider {
   computeRoute(req: TripRequest, signal?: AbortSignal): Promise<ComputedRoute>
-}
-
-/** No driving route exists between the places. */
-export class NoRouteError extends Error {
-  constructor() {
-    super('No driving route found')
-    this.name = 'NoRouteError'
-  }
 }

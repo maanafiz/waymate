@@ -1,8 +1,8 @@
-/** A point in degrees. */
-export type Point = { lat: number; lng: number }
+/** A point in degrees. The one point type in the backend. */
+export type LatLng = { lat: number; lng: number }
 
 /** Straight-line distance between two points, in metres (haversine). */
-export function distanceM(a: Point, b: Point): number {
+export function distanceM(a: LatLng, b: LatLng): number {
   const rad = (d: number) => (d * Math.PI) / 180
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 +

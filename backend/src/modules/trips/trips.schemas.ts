@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hhmm, isoDate, latLng, placeName, routeStepSchema, tripRequestSchema } from './common.js'
+import { hhmm, isoDate, latLng, placeName, routeStepSchema, tripRequestSchema } from '../../shared/schemas.js'
 
 // ---------- requests ----------
 
@@ -97,19 +97,6 @@ export const tripList = z.object({
   trips: z.array(tripListItem),
   total: z.number().int(),
   nextCursor: z.string().nullable(),
-})
-
-export const routePreview = z.object({
-  origin: z.object({
-    label: z.string().nullable(),
-    lat: z.number().nullable(),
-    lng: z.number().nullable(),
-  }),
-  legs: z.array(legSchema.omit({ id: true, kind: true, arrivedAt: true })),
-  path: z.array(latLng),
-  totalKm: z.number(),
-  totalMinutes: z.number(),
-  source: z.string(),
 })
 
 export type TripDetail = z.infer<typeof tripDetail>

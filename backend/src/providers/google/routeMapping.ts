@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { decodePath, type LatLng } from '../../lib/polyline.js'
+import type { LatLng } from '../../core/lib/geo.js'
+import { decodePath } from '../../core/lib/polyline.js'
 import type { RouteStep } from '../routeProvider.js'
 
 // The only code that knows Google's response shape (Routes API computeRoutes).
