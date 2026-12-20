@@ -54,9 +54,9 @@ export function TripDetail({
         </p>
       )}
       <DeleteButton
-        size="xl"
+        size="lg"
         label="Delete trip"
-        className="w-full"
+        className="w-full rounded-xl"
         aria-label={`Delete ${trip.name}`}
         onClick={() => onDelete(trip)}
       />
