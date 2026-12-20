@@ -49,55 +49,9 @@ export function remainingFrom(steps: RouteStep[], index: number): Remaining {
   }
 }
 
-const clock = (d: Date) =>
+export const formatClock = (d: Date) =>
   d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-
-export const formatClock = clock
 
 export function formatDuration(min: number): string {
   return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
-}
-
-/** Next occurrence of "HH:mm" at or after `now`. */
-function parseArriveBy(hhmm: string, now: Date): Date {
-  const [h, m] = hhmm.split(":").map(Number)
-  const d = new Date(now)
-  d.setHours(h, m, 0, 0)
-  if (d.getTime() < now.getTime() - 12 * 3600_000) d.setDate(d.getDate() + 1)
-  return d
-}
-
-const ON_TRACK_MIN = 3
-
-export type Punctuality = "late" | "early" | "on-track"
-
-export interface ArriveByNote {
-  kind: Punctuality
-  text: string
-}
-
-/**
- * Compares the estimated arrival with the user's "arrive by" time.
- * Wording is hedged on purpose: it's an estimate, never a promise.
- */
-export function arriveByNote(
-  eta: Date,
-  arriveBy: string | undefined,
-  now: Date
-): ArriveByNote | null {
-  if (!arriveBy) return null
-  const target = parseArriveBy(arriveBy, now)
-  const diff = Math.round((eta.getTime() - target.getTime()) / 60000)
-  const when = clock(target)
-  if (diff > ON_TRACK_MIN)
-    return {
-      kind: "late",
-      text: `You may be about ${formatDuration(diff)} late for your ${when} arrival.`,
-    }
-  if (diff < -ON_TRACK_MIN)
-    return {
-      kind: "early",
-      text: `You should arrive about ${formatDuration(-diff)} before ${when}.`,
-    }
-  return { kind: "on-track", text: `On track for your ${when} arrival.` }
 }
