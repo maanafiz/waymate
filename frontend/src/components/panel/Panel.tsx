@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { XIcon } from "lucide-react"
+import { ArrowLeftIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -10,6 +10,10 @@ export interface PanelProps {
   /** Shown in the round badge at the left of the header. */
   icon?: ReactNode
   onClose: () => void
+  /** When set, a back arrow replaces the round badge (for a screen inside the panel). */
+  onBack?: () => void
+  /** Accessible name of the back arrow. */
+  backLabel?: string
   /** Pinned below the scrolling body (e.g. the chat input). */
   footer?: ReactNode
   className?: string
@@ -26,6 +30,8 @@ export function Panel({
   subtitle,
   icon,
   onClose,
+  onBack,
+  backLabel = "Back",
   footer,
   className,
   children,
@@ -48,7 +54,17 @@ export function Panel({
         className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
       />
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
-        {icon && (
+        {onBack ? (
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="-ml-2 rounded-full text-primary"
+            aria-label={backLabel}
+            onClick={onBack}
+          >
+            <ArrowLeftIcon />
+          </Button>
+        ) : icon && (
           <div className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
             {icon}
           </div>
