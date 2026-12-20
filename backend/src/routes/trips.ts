@@ -11,6 +11,7 @@ import {
   tripDetail,
   tripList,
 } from '../schemas/trip.js'
+import { requestSignal } from '../lib/requestSignal.js'
 import { routeProvider } from '../services/currentProvider.js'
 import * as trips from '../services/tripService.js'
 import { getTripDetail } from '../services/tripService.js'
@@ -24,7 +25,7 @@ export const tripsRouter = Router()
 
 tripsRouter.post('/', createTripLimit, async (req, res) => {
   const body = createTripBody.parse(req.body)
-  const { trip, created } = await trips.createTrip(req.user.id, body, routeProvider)
+  const { trip, created } = await trips.createTrip(req.user.id, body, routeProvider, requestSignal(req, res))
   send(res, tripDetail, trip, created ? 201 : 200)
 })
 
@@ -41,7 +42,7 @@ tripsRouter.get('/:id', async (req, res) => {
 tripsRouter.put('/:id', async (req, res) => {
   const { id } = idParam.parse(req.params)
   const body = replaceTripBody.parse(req.body)
-  send(res, tripDetail, await trips.replaceTrip(req.user.id, id, body, routeProvider))
+  send(res, tripDetail, await trips.replaceTrip(req.user.id, id, body, routeProvider, requestSignal(req, res)))
 })
 
 tripsRouter.patch('/:id', async (req, res) => {

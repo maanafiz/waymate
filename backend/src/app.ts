@@ -3,6 +3,7 @@ import express from 'express'
 import { env } from './config/env.js'
 import { currentUser } from './middleware/currentUser.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
+import { requestLog } from './middleware/requestId.js'
 import { generalLimit } from './middleware/rateLimit.js'
 import { health } from './routes/health.js'
 import { routesRouter } from './routes/routePreview.js'
@@ -11,6 +12,7 @@ import { tripsRouter } from './routes/trips.js'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
+  app.use(requestLog)
   app.use(cors({ origin: env.FRONTEND_ORIGIN, credentials: true }))
   app.use(express.json({ limit: '100kb' }))
 

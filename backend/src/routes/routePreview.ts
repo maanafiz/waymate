@@ -1,13 +1,15 @@
 import { Router } from 'express'
 import { tripRequestSchema } from '../schemas/common.js'
 import { routePreview } from '../schemas/trip.js'
+import { requestSignal } from '../lib/requestSignal.js'
+import { routeCostLimit } from '../middleware/rateLimit.js'
 import { routeProvider } from '../services/currentProvider.js'
 
 export const routesRouter = Router()
 
 /** Work out a route without saving anything. */
-routesRouter.post('/preview', async (req, res) => {
-  const route = await routeProvider.computeRoute(tripRequestSchema.parse(req.body))
+routesRouter.post('/preview', routeCostLimit, async (req, res) => {
+  const route = await routeProvider.computeRoute(tripRequestSchema.parse(req.body), requestSignal(req, res))
   res.json(
     routePreview.parse({
       origin: route.origin,
