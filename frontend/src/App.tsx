@@ -132,7 +132,18 @@ function App() {
         <MateChat chat={chat} onClose={close} onStartTrip={(r) => startTrip(r, null)} />
       )}
       {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
-      {view === "history" && <TripHistory service={mockTripService} onClose={close} />}
+      {view === "history" && <TripHistory
+          service={mockTripService}
+          onClose={close}
+          onRepeat={async (t) => {
+            const r = await mockTripService.getDrivingRoute({
+              from: t.from,
+              to: t.to,
+              stops: t.legs.slice(0, -1).map((l) => l.label),
+            })
+            startTrip(r, t.from)
+          }}
+        />}
     </main>
   )
 }
