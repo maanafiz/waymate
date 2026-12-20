@@ -1,244 +1,163 @@
 # Frontend architecture proposal
 
-Status: proposal, nothing here is implemented yet. Written for Mirza to review.
-Scope: the folder structure of `frontend/src`, and whether it is ready for three planned features: API integration, a chat bot, and generative UI (the "start trip" suggestion).
-Section 7 explains why each part is proposed, what it costs, and what is deliberately left out.
+Status: proposal, nothing here is implemented yet. Reviewed and re-scoped (see "Review notes" at the end).
+Scope: what the frontend needs so the AI agent, the API and a generated "start trip" suggestion can be plugged in, and what to leave alone.
 
-## 1. Where we are today
+## 0. Constraints that drive the plan
+
+- This is a 5-day take-home. The assessment rewards a working AI agent (tool calls, validation, retries, prompt-injection security, tests, docs) far more than frontend polish.
+- The backend exists only as a scaffold (Express, zod, pg, a health route). The agent loop has not started and is the critical path.
+- So the rule for every item below is: does it make the agent/API integration cheaper or safer? If not, it is deferred.
+
+## 1. Where we are today (verified against the code)
 
 ### What is good
 
 - Feature folders (`chat`, `map`, `nav`, `trip`), primitives in `components/ui`, cross-feature hooks in `hooks/`, non-React helpers in `lib/`.
-- `nav` and `trip` no longer import each other. Shared pieces (`StepTimeline`, `TripStats`) live in `components/shared/`.
-- Mock data sits next to the interface it implements (`TripService`, `ChatAgent`), so a real service can replace it without UI changes.
-- `TripCard` is presentational: it takes data and a `footer` slot and owns no actions.
+- `nav` and `trip` no longer import each other; shared pieces live in `components/shared/`.
+- Mock data sits next to the interface it implements (`TripService`, `ChatAgent`).
+- `TripCard` is presentational (data plus a `footer` slot).
+- `TripRequest` (`from`, `to`, `stops`, `arriveBy`) already exists and is exactly what an agent should output as a plan. We do not need a new "plan spec" type.
 
 ### What is wrong
 
-1. **`trip/` is a 25-file junk drawer.** It mixes four things: the Add Trip form (`AddTripForm`, `FromField`, `StopsEditor`, `Field`, `PlaceInput`, `TimePicker`, `use-places`, `use-trip-draft`, `form-style`, `place-validation`), History (`TripHistory`, `TripList`, `TripDetail`, `use-trip-history`, `use-sentinel`), the shared trip core (`TripCard`, `RouteSummary`, `types`, `tripService`, `mockTripService`, `time`, `place`, `use-has-passed`) and the route screens (`TripStates`).
-2. **Loose files in `components/` root.** `LocateMeButton`, `LocationControls`, `LocationNotice`, `MapControls`, `ZoomButtons` are map controls. `StateMessage` is shared. `OfflineNotice` is app-level. `wheel-picker.tsx` is a UI primitive wrapper.
-3. **`lib/` depends on `components/`.** `lib/route.ts` imports `RouteLeg` from `components/trip/types`. A library must never import from components.
-4. **Duplicated utilities.** `formatClock` (`nav/tripProgress.ts`) is identical to `fmtTime` (`trip/time.ts`). `formatDuration` and `formatDistance` live in `nav` but are not driving-specific.
-5. **Inconsistent hook file names.** `use-places.ts` (kebab) in features, `useCurrentLocation.ts` (camel) in `hooks/`.
-6. **Single-file folders.** `panel/` and `route/` hold one file each, and `route/` is easily confused with `lib/route`.
-7. **`App.tsx` (about 190 lines) does orchestration:** starting a trip, history save, repeat-trip logic.
+| # | Finding | Verified | Matters for the agent? |
+| --- | --- | --- | --- |
+| 1 | `lib/route.ts` imports `RouteLeg` from `components/trip/types` | yes | Yes, small. The API layer and validators need types below the UI. |
+| 2 | `TripPlan` carries a full `Route` with path; `useChat` calls `onRoute`, the card calls `onStartTrip(route)` | yes (`chat/types.ts`, `use-chat.ts`, `MateChat.tsx`) | **Yes, the biggest one.** A real agent returns places and a time, not a map path. |
+| 3 | `ChatAgent.send(message)` returns one finished `AgentReply`, no conversation id, no abort | yes | Yes. Needs `conversationId` and an `AbortSignal`. |
+| 4 | Any thrown error becomes "Mate couldn't answer" with no retry | yes (`use-chat.ts`) | Yes, small. Needs a retry action. |
+| 5 | `formatClock` (`nav/tripProgress.ts`) duplicates `fmtTime` (`trip/time.ts`); `formatDuration`/`formatDistance` live in `nav` | yes | No. Cosmetic. |
+| 6 | `trip/` has 26 files mixing four jobs | yes | No. |
+| 7 | Loose root files, single-file `panel/` and `route/`, mixed hook file naming | yes | No. |
+| 8 | `App.tsx` is 189 lines of orchestration | yes | No. |
+| 9 | No tests, no test runner in the frontend | yes | Yes, for the rubric. See section 5. |
 
-## 2. Readiness for the three planned features
+## 2. What the agent integration actually needs
 
-### 2.1 API integration
+### 2.1 Where the agent lives
 
-The seam exists: `TripService` is an interface with a mock. What is missing is the layer under it.
+The agent loop (LLM call, tool calls, validation, retries, prompt-injection defenses) belongs in the **backend**. The frontend only talks to one endpoint, for example `POST /api/chat`. The frontend must never hold an LLM key or run tools. This is also where most of the rubric points are, so frontend work must not delay it.
 
-- **No `api/` layer.** There is no fetch client (base URL, auth, errors, abort, retry) and no place for server response types that is separate from our own types. A server change would leak straight into components.
-- **Domain types live inside a component folder** (`components/trip/types.ts`), and `lib` imports them. Types need to sit below components.
-- **Data fetching is hand-rolled.** `useTripHistory` does its own paging and caching. Once the backend contract is known, either keep it or adopt a data-fetching library such as TanStack Query. Decide then, not now.
-- **Choosing mock or real** should happen in one config place, not scattered imports of `mockTripService`.
+### 2.2 API layer: small, not a framework
 
-### 2.2 Chat bot
+One file `api/client.ts`: base URL from env, JSON in and out, `AbortSignal`, a typed `ApiError`, and a timeout. No retry in the client for non-idempotent calls. Retries of LLM and tool calls are a backend concern.
 
-The contract is too thin for a real bot.
+`services/index.ts` is the single place that picks mock or http, so swapping is one edit. DTO-to-domain mapper folders are not needed until a server shape differs from our types; add a mapper then.
 
-- `ChatAgent.send(message)` returns one finished reply (`AgentReply`). A real bot needs streaming text, a stop button, retry, a conversation or session id, and history carried between turns.
-- `ChatMessage` is only `text` plus an optional `tripPlan`. It cannot grow.
-- `useChat` calls `onRoute` to draw the map, so the chat hook is coupled to the map.
+### 2.3 Chat contract
 
-### 2.3 Generative UI (the "start trip" suggestion)
-
-This is the biggest gap.
-
-- `MateChat` hard-codes `m.tripPlan && TripCard`. Every new suggestion type (place list, fuel stop, confirmation) would mean editing `MateChat`.
-- `TripPlan` carries a full `Route` with its path. A real agent will not produce that. It should return a plan spec (places and times) and the app should resolve the route through `TripService`.
-- The card is wired to `onStartTrip(route)`, and `useChat` separately calls `onRoute`. These are two ad-hoc couplings that should become one intent handler.
-- Model output is untrusted. It must be validated before it reaches a component.
-- `TripCard` is already shaped right for a generated block: data in, `footer` slot, no actions of its own.
-
-## 3. Proposed target structure
-
-Moderate, not a big-bang rewrite. Existing `components/` stays; new layers sit beside it.
-
-```
-src/
-  domain/                    Types only, no React. Trip, Route, RouteLeg, Place, chat message and parts.
-  api/                       client.ts, errors.ts, dto/ (server shapes), mappers/ (dto to domain)
-  services/                  trip-service.ts (interface), mock-trip-service.ts, http-trip-service.ts,
-                             index.ts (the one place that picks mock or http)
-  lib/                       Framework-agnostic helpers: utils, geo, format.ts (time, distance, duration)
-  hooks/                     Cross-feature hooks, kebab-case file names
-  components/
-    ui/                      shadcn primitives (+ wheel-picker, delete-button, sonner)
-    shared/                  StepTimeline, TripStats, StateMessage, Panel, PlaceBadge
-    map/                     Map, route layer, markers, and the map controls (locate, zoom, notices)
-    nav/                     Driving screen and its parts
-    trip/
-      card/                  TripCard, RouteSummary, use-has-passed
-      add/                   Add Trip form, panel, PlaceInput, TimePicker, use-places, use-trip-draft
-      history/               History panel, list, detail, use-trip-history, use-sentinel
-    chat/
-      MateChat.tsx, use-chat.ts
-      agent/                 agent.ts (interface), mock-agent.ts, http-agent.ts (streaming)
-      blocks/                registry.ts, MessageParts.tsx, TextBlock.tsx, TripPlanBlock.tsx
-  App.tsx                    Composition only, orchestration moves to hooks
-```
-
-Rules that keep it clean:
-
-- Dependencies point down: `components` to `services` and `hooks`, to `api`, to `domain`. Never the reverse.
-- Features do not import each other, except through `shared/` and `domain/`. The one allowed exception is `chat/blocks`, which composes other features' presentational components.
-- Only `services/index.ts` knows whether a service is mock or real.
-
-## 4. How the chat and generative UI should work
-
-Illustrative sketches only, not final code.
-
-### Message model: parts, not one special field
-
-```ts
-type MessagePart =
-  | { type: "text"; text: string }
-  | { type: "trip-plan"; plan: TripPlanSpec }
-  // later: | { type: "place-list"; ... } | { type: "confirm"; ... }
-
-interface ChatMessage {
-  id: string
-  role: "mate" | "user"
-  parts: MessagePart[]
-}
-```
-
-### Plan spec instead of a full route
-
-```ts
-interface TripPlanSpec {
-  stops: string[]         // places, in order
-  destination: string
-  departAt?: string       // ISO time
-  arriveBy?: string
-}
-```
-
-The app turns a spec into a route with `TripService.getDrivingRoute`.
-
-### Registry: part type to component
-
-```ts
-const blocks = {
-  "text": TextBlock,
-  "trip-plan": TripPlanBlock,
-} satisfies Record<MessagePart["type"], Component>
-```
-
-`MessageParts` loops over `message.parts` and renders each through the registry. An unknown type falls back to text. Adding a suggestion type means adding one block and one registry line, with no edit to `MateChat`.
-
-### Intents: blocks report, the app decides
-
-```ts
-type ChatIntent =
-  | { type: "start-trip"; plan: TripPlanSpec }
-  | { type: "preview-trip"; plan: TripPlanSpec }
-
-// MateChat receives one handler: onIntent(intent)
-```
-
-This replaces `onStartTrip(route)` and `onRoute(route)`. `App` decides what a start-trip intent does.
-
-### Validation at the boundary
-
-Validate the agent's output with a schema check (for example Zod) before parts reach the registry. Reject or downgrade anything malformed to plain text.
-
-### Agent interface for a real bot
+Keep it simple. Streaming is deferred (see section 6): a tool-using agent returns after its tool calls finish, so one JSON response is the honest first version and the mock already behaves that way.
 
 ```ts
 interface ChatAgent {
-  send(input: { conversationId: string; message: string; signal: AbortSignal }): AsyncIterable<AgentEvent>
+  send(input: { conversationId: string; message: string; signal?: AbortSignal }): Promise<AgentReply>
   greeting: string
   suggestions: string[]
 }
-// AgentEvent: { type: "text-delta", text } | { type: "part", part } | { type: "done" } | { type: "error", message }
+
+type MessagePart =
+  | { type: "text"; text: string }
+  | { type: "trip-plan"; request: TripRequest; departAt?: string } // ISO
+
+interface AgentReply { parts: MessagePart[] }
 ```
 
-The mock implements the same interface, so the UI never knows the difference.
+- Messages become a list of `parts`, replacing `text` plus an optional `tripPlan`. This is a cheap change and matches how tool results come back. Rendering is a plain `switch (part.type)` in `MateChat`; no registry. Add a registry only when a third block type exists.
+- The plan is a `TripRequest`. The app resolves it into a route with `TripService.getDrivingRoute(request)`, the same call the Add Trip form already uses. The model never supplies coordinates or a path.
+- `useChat` stops calling `onRoute`. The trip-plan block calls one callback, `onStartTrip(request, departAt)`, and `App` resolves and starts it. A map preview, if wanted, is `App` reacting to that.
+- Retry: `useChat` keeps the last failed message and exposes `retry()`.
 
-## 5. Migration plan
+### 2.4 Untrusted model output (security)
 
-Each step is its own branch and worktree off `develop`, merged to `develop` when the type check, `oxlint` and the production build pass. Pure moves and import updates change no behavior unless stated.
+- **Validate on the server first.** The backend validates every tool-call argument and the final reply with zod (already a backend dependency) and rejects or repairs it before sending. That is where the "validation" rubric item lives.
+- **The frontend does a light second check** on the reply it receives: a small hand-written type guard for `MessagePart` (about 20 lines). Unknown or malformed parts degrade to a text part. Do not add zod to the frontend just for this; if the schema must be shared later, extract it from the backend then.
+- **Render text as text.** Message text is rendered by React, which escapes it. Do not introduce `dangerouslySetInnerHTML` or a markdown renderer that allows raw HTML or arbitrary links for model output.
+- **The model can only suggest.** A `trip-plan` part never starts anything by itself; the user presses "Start trip". Place names from the model are resolved by our own routing service, not trusted as coordinates.
+- Place names in a plan are untrusted input to the routing service and must be validated there (length, character set), like any form input.
 
-1. **Domain types out of components.** Create `src/domain/`, move `Trip`, `Route`, `RouteLeg`, `Place` types there. `lib` and `components` import from it. Fixes the `lib` to `components` violation.
-2. **Utilities in one place.** `lib/format.ts` for time, duration and distance. Remove the duplicates (`formatClock`, `formatDuration`, `formatDistance`, `fmtTime`).
-3. **Split `trip/`.** Into `card/`, `add/`, `history/`, and move the loose root files into `map/`, `shared/`, `ui/`. Fold `panel/` and `route/` into `shared/`.
-4. **Hook file names.** One naming convention (kebab-case).
-5. **Services and API layer.** `services/` with a single mock-or-http switch, then `api/` with the client, errors and mappers. Needs the backend contract.
-6. **Chat restructure.** Parts model, block registry, intent handler, streaming agent interface, schema validation. This is the first step that changes behavior.
-7. **`App.tsx` split.** Move the trip-starting, history and repeat logic into hooks, last.
+### 2.5 Data fetching
 
-Steps 1 to 4 are safe moves. Steps 5 and 6 depend on the answers below.
+Keep the hand-written `useTripHistory`. No TanStack Query. History is the only paged list and it works.
 
-## 6. Open questions
+## 3. Target changes (only the ones that pay off)
 
-- **Transport for the bot:** server-sent events or websocket (streaming), or a single JSON response? Assumed streaming.
-- **Trip suggestions:** will the model return structured JSON for a plan (recommended), or text we would have to parse?
-- **Data fetching:** keep the hand-written hooks or adopt TanStack Query once the API exists?
-- **Trip title format:** History list rows and the panel header say "from to to", while the detail card shows the trip name. Which one everywhere?
-- **Validation library:** is adding Zod acceptable when step 6 arrives?
+```
+src/
+  domain/    Trip, Route, RouteLeg, RoutePoint, TripRequest, chat MessagePart. Types only, no React.
+  api/       client.ts, errors.ts
+  services/  trip-service.ts, mock-trip-service.ts, http-trip-service.ts, index.ts (mock or http)
+  components/chat/agent/   agent.ts (interface), mock-agent.ts, http-agent.ts
+  ...everything else stays where it is
+```
 
-## 7. Why I am proposing this
+Rules:
 
-### The one-sentence reason
+- Dependencies point down: `components` to `services` and `hooks`, to `api`, to `domain`. Never the reverse.
+- Only `services/index.ts` knows whether a service is mock or real.
 
-The three planned features (API, chat bot, generative UI) each touch the app's foundations, and today those foundations are in the wrong place or missing. Fixing the foundations first is cheap now and expensive once the features are built on top of them.
+## 4. Plan, in order, with time boxes
 
-### Why now, and not later
+Each step is its own branch and worktree off `develop`, merged to `develop` when `npx tsc -b`, `npx oxlint` (zero warnings) and `npm run build` pass.
 
-- **The app is small.** About 70 source files, one developer, mock data everywhere. Moving a file today costs a few minutes and the compiler checks the result. After a real API and a chat bot exist, the same moves touch live behavior and need real testing.
-- **Mistakes in structure compound.** A feature built on a wrong boundary gets copied by the next feature. `trip/` already shows this: it grew one file at a time into 25 files with four unrelated jobs, because nothing told us when to split.
-- **The mock phase is the cheapest time to change contracts.** `ChatAgent` and `TripService` have only mock implementations. Changing their shape now breaks nothing real. After a backend exists, every change is a coordinated change.
+Do now, in parallel with the backend agent work:
 
-### Why each change
+1. **Domain types out of components** (about 1 hour). Create `src/domain/`, move the types, fix the `lib` to `components` import. Pure move.
+2. **Chat contract** (about half a day, **after the backend reply shape is agreed**): `parts`, `TripRequest` plan, `conversationId`, `AbortSignal`, `retry()`, type guard. Mock agent updated to the new shape. This is the first behavior change.
+3. **Services switch and `api/client.ts`** (about 2 hours). `http-agent.ts` posts to `/api/chat`; `http-trip-service.ts` only if the backend implements trips.
+4. **Frontend tests** (about 2 hours): see section 5.
 
-| Change | Reason | What goes wrong without it |
-| --- | --- | --- |
-| Domain types into `src/domain/` | `lib/route.ts` imports from `components/trip/types`, so a library depends on UI code. The API layer will need the same types. | Circular or upside-down dependencies. The API layer would have to import from a component folder. |
-| `api/` layer (client, errors, response types, mappers) | Today nothing sits between the UI and a server. | Server response shapes leak into components, so every backend change ripples through the UI. Error handling, auth and retry get re-invented per screen. |
-| One place that picks mock or real service | Swapping should be a single edit. | Imports of `mockTripService` scattered around, and a half-mock app that is hard to reason about. |
-| Message parts model and block registry | `MateChat` hard-codes `m.tripPlan && TripCard`. | Every new kind of suggestion means editing `MateChat`. The chat component becomes the place where every feature meets, and it grows without limit. |
-| Intents instead of callbacks | The card's button calls `onStartTrip(route)` and `useChat` separately calls `onRoute`. | Each block invents its own callback. The app cannot tell what the bot is asking for, and the chat stays coupled to the map. |
-| Plan spec instead of a full route in `TripPlan` | A real agent will not produce a route with its map path. | The mock works, the real thing does not, and the integration needs a rewrite at the worst moment. |
-| Schema validation of agent output | Model output is untrusted and can be malformed or contain unexpected types. | A bad reply crashes the UI or renders garbage. With a fallback to plain text, the worst case is a plain message. |
-| Streaming agent interface with abort | Users expect text to appear as it is written and to be able to stop it. | The first real bot works, but only as a long blocking wait, and adding streaming later changes every consumer. |
-| Split `trip/` into `card/`, `add/`, `history/` | 25 files, four jobs. | New contributors (and future me) cannot find things, and unrelated features start importing each other's internals. |
-| Move loose root files and single-file folders | Related files should sit together. Map controls are in the root, map code is in `map/`. | Small, but it means every search starts with "where would this be?" |
-| One `lib/format.ts` | `formatClock` and `fmtTime` are identical code in two folders. | Two copies drift apart. A locale fix in one is missed in the other, which has already happened once (the `en-US` date). |
-| One hook naming convention | `use-places.ts` and `useCurrentLocation.ts` follow different rules. | Minor, but inconsistency makes people guess. |
-| Split `App.tsx` last | It holds trip-starting, history and repeat logic. | It becomes the dumping ground for chat and API orchestration too. |
+Do only if time remains after the agent, tests and README are done:
 
-### Why this order
+5. Utilities in one `lib/format.ts` (removes the `formatClock`/`fmtTime` duplicate).
+6. Split `trip/` into `card/`, `add/`, `history/`; move loose root files; fold `panel/` and `route/` into `shared/`; hook naming.
+7. `App.tsx` split into hooks.
 
-1. **Domain types first**, because the API layer and the chat model both depend on them. Every later step is easier once the types live below the UI.
-2. **Utilities and folder splits next**, because they are pure moves the compiler checks, and they make steps 5 and 6 easier to read.
-3. **Services and chat last**, because they change behavior and depend on backend answers I do not have yet (streaming or not, structured plan or text).
+Steps 5 to 7 change no behavior and improve no rubric item; they are cleanup, safe to skip.
 
-### What this costs
+## 5. Tests
 
-- **More files and more indirection.** A registry and an intent handler are more code than `m.tripPlan && TripCard`. That is the price of not editing `MateChat` for every new block. If you only ever have one kind of suggestion, this is over-engineered, and the simple version is the right one.
-- **Time with no visible feature.** Steps 1 to 4 add nothing the user can see.
-- **A migration period** where some code follows the old layout and some the new. Doing it in small branches keeps each one reviewable.
+The earlier draft excluded tests. For this assessment that is wrong. Add `vitest` (one dev dependency, no config beyond Vite's) and test only logic with real risk:
 
-### What I am deliberately not proposing
+- The `MessagePart` type guard: valid, malformed and unknown parts, and a prompt-injection-style string rendered as text.
+- `useChat`: success, error then `retry()`, abort, no double send while pending.
+- The time helpers in `trip/time.ts` (depart, arrive, scheduled vs now), since a bug there is silent.
 
-- **No rewrite and no big-bang move.** Each step is small and shipped on its own.
-- **No state-management library, router or form library.** Nothing in the code needs one yet.
-- **No TanStack Query yet.** It may be right once the API exists, but choosing it before knowing the backend contract would be guessing.
-- **No new top-level `features/` folder tree.** It is a valid layout, but renaming everything buys little over `components/` with sub-folders and the dependency rules in section 3.
-- **No tests or test runner as part of this.** They would help, especially for the time logic, but they are a separate decision.
+No component snapshot tests, no browser test runner.
 
-### Where I could be wrong
+## 6. Deliberately deferred or not proposed
 
-- **The streaming assumption.** If the bot replies with one JSON response, the agent interface in section 4 is more than needed.
-- **Generative UI scope.** If "start trip suggestion" is the only generated block you ever want, a registry is not worth it, and I would keep `m.tripPlan` and only add the intent handler.
-- **`domain/` as a separate folder.** For an app this size, putting types in `lib/` could be enough. I prefer `domain/` because it names the rule (types, no React), but it is a taste call.
+- **Block registry.** One real block type exists. A `switch` is enough; revisit at the third type.
+- **Streaming (SSE or websocket), `AsyncIterable<AgentEvent>`.** A tool-calling agent mostly waits on tools; streaming adds backend and frontend complexity for little rubric value. Revisit only if time remains. The `parts` model and `AbortSignal` do not block it.
+- **Intent union (`ChatIntent`).** With one block type a single callback is enough.
+- **TanStack Query, state library, router, form library.** Nothing needs them.
+- **Zod on the frontend.** The server validates; the client does a cheap type guard.
+- **DTO and mapper folders, `features/` tree, big folder renames.** Only add a mapper when a server shape actually differs from the domain type.
+- **Accessibility work.** Parked by decision.
 
-### How to tell if it is working
+## 7. Open questions
+
+- **Reply shape:** will the backend return `{ parts }` as in section 2.3? This must be agreed before step 2, and ideally written once as a zod schema in the backend and a matching TypeScript type here.
+- **Conversation state:** does the server keep history by `conversationId` (recommended: smaller requests, and the server controls what the model sees), or does the client resend it?
+- **Trip title format:** History rows and panel header say "from to to"; the detail card shows the trip name. Which one everywhere?
+
+## 8. How to tell it is working
 
 - No file under `lib/` or `domain/` imports from `components/`.
-- Adding a new chat suggestion type touches one new block file and one registry line.
-- Replacing a mock with a real service is a one-line change in `services/index.ts`.
-- `trip/` sub-folders can each be explained in one sentence.
+- The mock agent and the HTTP agent are interchangeable via `services/index.ts`.
+- A malformed or hostile agent reply produces a plain text message, never a crash or a started trip.
+- Tests for the type guard, `useChat` and the time helpers run with one command.
+
+## Review notes
+
+Reviewed by an independent staff-level pass against the code on `develop`. What changed and why:
+
+- **Re-scoped to the assessment.** Added section 0. The first draft was a general architecture cleanup; the rubric rewards the agent, validation, security, tests and docs, so each item is now judged by whether it helps the agent/API integration.
+- **Verified claims.** All "what is wrong" facts checked out (`lib/route.ts` import, duplicate `formatClock`/`fmtTime`, hard-coded `m.tripPlan`, `onRoute` plus `onStartTrip`, no abort or retry). Corrections: `trip/` has 26 files, not 25; the backend is a scaffold with zod already installed, so the "is Zod acceptable?" question was moot for the server.
+- **Found a duplicate type.** The draft invented `TripPlanSpec`. `TripRequest` already exists and does the job (and `getDrivingRoute` already takes it), so the plan uses it.
+- **Cut or deferred:** the block registry, streaming and `AsyncIterable` events, the intent union, DTO/mapper folders, frontend zod, and TanStack. Each is real engineering but costs days the agent needs.
+- **Demoted to optional:** splitting `trip/`, moving loose files, hook renames, `lib/format.ts` and the `App.tsx` split. They improve tidiness, not the rubric.
+- **Kept and promoted:** domain types, plan as `TripRequest` instead of a full route, one callback instead of two, `conversationId` and `AbortSignal`, retry, one mock-or-http switch.
+- **Added:** a security section (server-side validation as the real defense, light client guard, render text as text, the model only suggests, user presses Start) and a tests section. The draft said "no tests", which contradicts the rubric.
+- **Moved the agent to the backend explicitly,** with the frontend limited to one endpoint.
+- **Removed** the long "why now" justification table; it argued for the cleanup work that is now optional.
