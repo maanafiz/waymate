@@ -80,7 +80,7 @@ function App() {
                 className="h-11 rounded-full px-4 shadow-lg"
                 onClick={() => setView("chat")}
               >
-                <SparklesIcon /> Ask Mate
+                <SparklesIcon className="motion-safe:animate-[twinkle_3s_ease-in-out_infinite]" /> Ask Mate
               </Button>
             </LocationControls>
             {route && (
