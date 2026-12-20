@@ -1,7 +1,6 @@
 import type { Route } from "@/lib/route"
 
 export interface TripPlan {
-  destination: string
   /** When the trip leaves. The card works out the arrival from the route. */
   departAt: Date
   /** Drawn on the main map when Mate suggests it; the card itself shows no map. */

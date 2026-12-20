@@ -1,31 +1,23 @@
-import { useEffect, useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { RouteIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
+import { fmtTime, minuteOf } from "./time"
+import type { RouteLeg } from "./types"
+import { useNow } from "./use-now"
 
 const CURRENT_LOCATION = "Current location"
 
-const fmtTime = (d: Date) =>
-  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">
 
-const minute = (d: Date) => Math.floor(d.getTime() / 60000)
-
-/** Current time, refreshed every 30 seconds while `active`. */
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    if (!active) return
-    const id = window.setInterval(() => setNow(new Date()), 30000)
-    return () => window.clearInterval(id)
-  }, [active])
-  return now
-}
-
-export interface TripCardLeg {
+export interface TripCardAction {
   label: string
-  distanceKm: number
-  minutes: number
+  icon?: ReactNode
+  disabled?: boolean
+  /** Shown under the button when the action failed. */
+  error?: string
+  onClick: () => void
 }
 
 export interface TripCardProps {
@@ -44,12 +36,7 @@ export interface TripCardProps {
   hideTitle?: boolean
   /** A line between the timeline and the button, e.g. "On time". */
   note?: ReactNode
-  actionLabel: string
-  actionIcon?: ReactNode
-  actionDisabled?: boolean
-  onAction: () => void
-  /** Shown under the button when the action failed. */
-  actionError?: string
+  action: TripCardAction
 }
 
 /**
@@ -66,16 +53,12 @@ export function TripCard({
   eyebrow,
   hideTitle,
   note,
-  actionLabel,
-  actionIcon,
-  actionDisabled,
-  onAction,
-  actionError,
+  action,
 }: TripCardProps) {
   const done = status === "completed"
   const now = useNow(!done)
   // A planned trip whose leave time has already passed.
-  const leaveMissed = !done && minute(departAt) < minute(now)
+  const leaveMissed = !done && minuteOf(departAt) < minuteOf(now)
   const source = from ?? CURRENT_LOCATION
   const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
   const arriveAt = new Date(departAt.getTime() + totalMinutes * 60000)
@@ -130,14 +113,14 @@ export function TripCard({
 
       <Button
         className="mt-3 h-9 w-full rounded-xl"
-        disabled={actionDisabled}
-        onClick={onAction}
+        disabled={action.disabled}
+        onClick={action.onClick}
       >
-        {actionIcon} {actionLabel}
+        {action.icon} {action.label}
       </Button>
-      {actionError && (
+      {action.error && (
         <p role="alert" className="mt-2 text-center text-xs text-destructive">
-          {actionError}
+          {action.error}
         </p>
       )}
     </div>
