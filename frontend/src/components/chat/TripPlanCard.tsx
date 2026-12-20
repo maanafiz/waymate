@@ -1,4 +1,4 @@
-import { FlagIcon } from "lucide-react"
+import { RouteIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
@@ -21,8 +21,8 @@ export function TripPlanCard({ plan, onStartTrip }: TripPlanCardProps) {
           <h3 className="text-base font-semibold">{plan.destination}</h3>
         </div>
         <span className="flex items-center gap-1 rounded-full bg-accent px-2 py-1 text-[11px] font-medium text-accent-foreground">
-          <FlagIcon className="size-3" />
-          {plan.arriveAt}
+          <RouteIcon className="size-3" />
+          {plan.route.totalKm} km
         </span>
       </div>
 
