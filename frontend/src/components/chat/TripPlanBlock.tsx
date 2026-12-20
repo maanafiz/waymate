@@ -2,7 +2,8 @@ import { useEffect, useState } from "react"
 
 import type { MessagePart } from "@/domain/chat"
 import type { Route } from "@/domain/route"
-import { TripCard, TripCardAction } from "@/components/trip/card/TripCard"
+import { Button } from "@/components/ui/button"
+import { TripCard } from "@/components/trip/card/TripCard"
 import { routeTitle } from "@/components/trip/card/place"
 import type { TripService } from "@/services"
 
@@ -63,12 +64,16 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
   }
   const { route } = state
   return (
-    <TripCard
-      title={routeTitle(route.origin.label, route.legs)}
-      from={route.origin.label}
-      legs={route.legs}
-      timing={part.departAt ? { kind: "scheduled", leaveAt: new Date(part.departAt) } : { kind: "now" }}
-      footer={<TripCardAction label="Start trip" onClick={() => onStart(route)} />}
-    />
+    <div className="flex flex-col gap-3">
+      <TripCard
+        title={routeTitle(route.origin.label, route.legs)}
+        from={route.origin.label}
+        legs={route.legs}
+        timing={part.departAt ? { kind: "scheduled", leaveAt: new Date(part.departAt) } : { kind: "now" }}
+      />
+      <Button size="lg" className="w-full rounded-xl" onClick={() => onStart(route)}>
+        Start trip
+      </Button>
+    </div>
   )
 }
