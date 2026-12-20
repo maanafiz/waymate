@@ -97,7 +97,7 @@ export function TripDetail({
         <Button className="h-11 flex-1 rounded-2xl">
           <Navigation className="size-4" /> Open on map
         </Button>
-        <DeleteButton size="label" label="Delete" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
+        <DeleteButton size="xl" label="Delete" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
       </div>
     </div>
   )

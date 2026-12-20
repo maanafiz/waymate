@@ -160,7 +160,7 @@ export function AddTripForm({
                   })}
                 </div>
               )}
-              <DeleteButton size="small" icon="x" aria-label={`Remove stop ${i + 1}`} onClick={() => setStops(stops.filter((s) => s.id !== stop.id))} />
+              <DeleteButton size="icon-round" icon="x" aria-label={`Remove stop ${i + 1}`} onClick={() => setStops(stops.filter((s) => s.id !== stop.id))} />
             </>
           }
         />
