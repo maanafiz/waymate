@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { History, Route } from "lucide-react"
+import { toast } from "sonner"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
 import { DeleteButton } from "@/components/ui/delete-button"
@@ -62,8 +63,6 @@ export function TripHistory({
     setSelectedState(t)
     onSelect?.(t)
   }
-  const [undo, setUndo] = useState<Trip | null>(null)
-  const timer = useRef<number | undefined>(undefined)
 
   const fetchFirstPage = useCallback(() => {
     const g = ++gen.current
@@ -126,16 +125,15 @@ export function TripHistory({
   async function remove(trip: Trip) {
     setSelected(null)
     await service.deleteTrip(trip.id)
-    setUndo(trip)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setUndo(null), 5000)
+    toast(`Deleted ${trip.name}`, {
+      duration: 5000,
+      action: { label: "Undo", onClick: () => restore(trip) },
+    })
     load()
   }
 
-  async function restore() {
-    if (!undo) return
-    await service.restoreTrip(undo)
-    setUndo(null)
+  async function restore(trip: Trip) {
+    await service.restoreTrip(trip)
     load()
   }
 
@@ -146,19 +144,6 @@ export function TripHistory({
       onClose={onClose}
       onBack={selected ? () => setSelected(null) : undefined}
       backLabel="Back to all trips"
-      footer={
-        undo && (
-          <div
-            role="status"
-            className="flex items-center justify-between rounded-xl bg-foreground px-4 py-2 text-sm text-background"
-          >
-            Deleted {undo.name}
-            <button className="font-bold underline" onClick={restore}>
-              Undo
-            </button>
-          </div>
-        )
-      }
     >
       <div className="flex flex-col gap-4 p-4">
       {selected ? (

@@ -7,6 +7,7 @@ import { useChat } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/LocationControls"
 import { MapControls } from "@/components/MapControls"
 import { OfflineNotice } from "@/components/OfflineNotice"
+import { Toaster } from "@/components/ui/sonner"
 import { ZoomButtons } from "@/components/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
@@ -85,6 +86,7 @@ function App() {
   return (
     <main className="h-svh w-full">
       <OfflineNotice />
+      <Toaster />
       <WaymateMap
         overlay={
           driving ? (
