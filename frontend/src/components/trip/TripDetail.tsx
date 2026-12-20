@@ -6,7 +6,7 @@ import { TripCard, TripCardAction } from "./TripCard"
 import type { Trip } from "./types"
 
 const fmtDate = (iso: string) =>
-  new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
+  new Date(iso + "T12:00:00").toLocaleDateString([], {
     weekday: "short",
     month: "short",
     day: "numeric",
