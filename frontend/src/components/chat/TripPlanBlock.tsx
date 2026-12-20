@@ -57,10 +57,10 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
   }, [part, service])
 
   if (state.status === "loading") {
-    return <p className="text-xs text-muted-foreground">Finding the route…</p>
+    return <p className="type-body text-muted-foreground">Finding the route…</p>
   }
   if (state.status === "error") {
-    return <p className="text-xs text-destructive">Couldn't find a route for this plan.</p>
+    return <p className="type-body text-destructive">Couldn't find a route for this plan.</p>
   }
   const { route } = state
   return (

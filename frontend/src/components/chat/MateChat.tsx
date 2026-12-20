@@ -54,7 +54,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
                   type="button"
                   disabled={pending}
                   onClick={() => void send(s)}
-                  className="rounded-2xl bg-background px-3 py-1.5 text-left text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
+                  className="rounded-2xl bg-background px-3 py-1.5 text-left type-meta font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
                 >
                   {s}
                 </button>
@@ -67,7 +67,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Ask Mate…"
               aria-label="Message Mate"
-              className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <Button
               type="submit"
@@ -93,7 +93,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
                 <p
                   key={i}
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
+                    "max-w-[85%] rounded-2xl px-3 py-2 type-body",
                     m.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "bg-background ring-1 ring-border",
@@ -115,7 +115,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
           </div>
         ))}
         {pending && (
-          <p className="w-fit rounded-2xl bg-background px-3 py-2 text-xs text-muted-foreground ring-1 ring-border">
+          <p className="w-fit rounded-2xl bg-background px-3 py-2 type-body text-muted-foreground ring-1 ring-border">
             Mate is thinking…{" "}
             <button type="button" onClick={cancel} className="font-medium text-primary underline">
               Stop
@@ -123,7 +123,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
           </p>
         )}
         {error && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="type-body text-destructive">
             {error}{" "}
             <button type="button" onClick={retry} className="font-medium underline">
               Try again

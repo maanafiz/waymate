@@ -25,7 +25,7 @@ export function StepTimeline({
   className?: string
 }) {
   return (
-    <ol className={className}>
+    <ol className={cn("type-body", className)}>
       {items.map((s, i) => {
         const done = i < currentIndex
         const current = i === currentIndex
@@ -66,13 +66,13 @@ export function StepTimeline({
               <span className="min-w-0 truncate">
                 {s.title}
                 {s.sub && (
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block type-meta text-muted-foreground">
                     {s.sub}
                   </span>
                 )}
               </span>
               {s.trailing && (
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                <span className="shrink-0 type-meta text-muted-foreground tabular-nums">
                   {s.trailing}
                 </span>
               )}

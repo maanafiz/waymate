@@ -122,7 +122,7 @@ export function DrivingScreen({ route, location, onFinish, onArrived, onReroute,
               setIndex(index + 1)
               setStatus("ok")
             }}
-            className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-lg ring-1 ring-border"
+            className="rounded-full bg-card px-3 py-1.5 type-meta font-medium shadow-lg ring-1 ring-border"
           >
             Then {nextStep.instruction.charAt(0).toLowerCase()}
             {nextStep.instruction.slice(1)}

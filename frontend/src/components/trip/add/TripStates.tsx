@@ -9,7 +9,7 @@ export function RouteLoading() {
       {[0, 1, 2].map((i) => (
         <Skeleton key={i} className="h-12 rounded-2xl bg-secondary" />
       ))}
-      <p className="text-center text-sm text-muted-foreground">Finding your route…</p>
+      <p className="text-center type-body text-muted-foreground">Finding your route…</p>
     </div>
   )
 }

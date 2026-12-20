@@ -49,7 +49,7 @@ export function TripDetail({
         {repeat === "planning" ? "Planning route…" : "Repeat this trip"}
       </Button>
       {repeat === "failed" && (
-        <p role="alert" className="text-center text-xs text-destructive">
+        <p role="alert" className="text-center type-meta text-destructive">
           Couldn't find a route for this trip. Try again.
         </p>
       )}

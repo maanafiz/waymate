@@ -129,17 +129,17 @@ export function NavBanner({
       />
       <div className="min-w-0 flex-1">
         {alert ? (
-          <p className="text-sm leading-snug font-semibold">{alert.text}</p>
+          <p className="type-body font-semibold">{alert.text}</p>
         ) : (
           <>
             {showDistance && (
-              <p className="text-2xl leading-none font-bold tabular-nums">
+              <p className="type-display">
                 {formatDistance(distanceM)}
               </p>
             )}
             <p
               className={cn(
-                "truncate text-sm font-medium opacity-90",
+                "truncate type-body font-medium opacity-90",
                 showDistance && "mt-1"
               )}
             >

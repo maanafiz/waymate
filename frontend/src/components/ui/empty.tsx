@@ -33,7 +33,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="empty-title"
-      className={cn("text-lg font-bold", className)}
+      className={cn("type-title", className)}
       {...props}
     />
   )
@@ -43,7 +43,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="empty-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("type-body text-muted-foreground", className)}
       {...props}
     />
   )
