@@ -12,9 +12,9 @@ import { NoRoute, RouteError, RouteLoading } from "./TripStates"
 type State =
   | { kind: "form" }
   | { kind: "loading" }
-  | { kind: "summary"; route: RouteResult }
+  | { kind: "summary"; route: RouteResult; req: TripRequest }
   | { kind: "no-route" }
-  | { kind: "error"; retry: () => void }
+  | { kind: "error"; action: "find" | "start"; req: TripRequest }
 
 export function AddTripPanel({
   service,
@@ -33,29 +33,26 @@ export function AddTripPanel({
   focusFrom?: boolean
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
-  const [req, setReq] = useState<TripRequest | null>(null)
 
-  async function find(r: TripRequest) {
-    setReq(r)
+  async function find(req: TripRequest) {
     setState({ kind: "loading" })
     try {
-      setState({ kind: "summary", route: await service.findRoute(r) })
+      setState({ kind: "summary", route: await service.findRoute(req), req })
     } catch (e) {
       setState(
         e instanceof NoRouteError
           ? { kind: "no-route" }
-          : { kind: "error", retry: () => void find(r) }
+          : { kind: "error", action: "find", req }
       )
     }
   }
 
-  async function start() {
-    if (!req) return
+  async function start(req: TripRequest) {
     setState({ kind: "loading" })
     try {
       onStartTrip(await service.getDrivingRoute(req), req.from)
     } catch {
-      setState({ kind: "error", retry: () => void start() })
+      setState({ kind: "error", action: "start", req })
     }
   }
 
@@ -75,10 +72,17 @@ export function AddTripPanel({
       )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
-        <RouteSummary route={state.route} from={req?.from ?? null} arriveBy={req?.arriveBy} onStart={start} />
+        <RouteSummary
+          route={state.route}
+          from={state.req.from}
+          arriveBy={state.req.arriveBy}
+          onStart={() => start(state.req)}
+        />
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
-      {state.kind === "error" && <RouteError onRetry={state.retry} />}
+      {state.kind === "error" && (
+        <RouteError onRetry={() => (state.action === "find" ? find(state.req) : start(state.req))} />
+      )}
     </div>
     </Panel>
   )
