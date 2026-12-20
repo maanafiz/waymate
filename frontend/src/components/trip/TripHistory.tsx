@@ -14,6 +14,8 @@ const date = (iso: string) =>
     year: "numeric",
   })
 
+const PAGE = 10
+
 const tripTitle = (t: Trip) => `${t.from ?? "Current location"} to ${t.to}`
 
 // MOCK thumbnail: real mini-map needs the map + backend.
@@ -42,18 +44,70 @@ export function TripHistory({
   onClose: () => void
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreFailed, setMoreFailed] = useState(false)
   const [failed, setFailed] = useState(false)
+  const sentinel = useRef<HTMLLIElement | null>(null)
+  const busy = useRef(false)
+  const gen = useRef(0)
   const [selected, setSelected] = useState<Trip | null>(null)
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
-  const load = useCallback(
-    () => service.listTrips().then(setTrips, () => setFailed(true)),
-    [service],
-  )
+  // Reload from the first page (initial load, after delete/undo).
+  const load = useCallback(() => {
+    const g = ++gen.current
+    busy.current = false
+    setLoadingMore(false)
+    setMoreFailed(false)
+    return service.listTrips({ limit: PAGE }).then(
+      (p) => {
+        if (g !== gen.current) return
+        setTrips(p.trips)
+        setCursor(p.nextCursor)
+      },
+      () => g === gen.current && setFailed(true),
+    )
+  }, [service])
+
+  const loadMore = useCallback(() => {
+    if (busy.current || !cursor) return
+    busy.current = true
+    const g = gen.current
+    setLoadingMore(true)
+    setMoreFailed(false)
+    service.listTrips({ cursor, limit: PAGE }).then(
+      (p) => {
+        if (g !== gen.current) return
+        setTrips((prev) => [...(prev ?? []), ...p.trips])
+        setCursor(p.nextCursor)
+        busy.current = false
+        setLoadingMore(false)
+      },
+      () => {
+        if (g !== gen.current) return
+        busy.current = false
+        setLoadingMore(false)
+        setMoreFailed(true)
+      },
+    )
+  }, [service, cursor])
   useEffect(() => {
     load()
   }, [load])
+
+  const hasList = !selected && trips !== null && trips.length > 0
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || !hasList || moreFailed) return
+    const io = new IntersectionObserver(
+      (e) => e[0].isIntersecting && loadMore(),
+      { rootMargin: "200px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasList, moreFailed, loadMore, trips])
 
   async function remove(trip: Trip) {
     setSelected(null)
@@ -104,12 +158,6 @@ export function TripHistory({
         </div>
       ) : (
         <>
-          <div className="flex justify-between text-xs font-bold tracking-wider text-muted-foreground">
-            <span>RECENT TRIPS</span>
-            <span className="font-medium tracking-normal">
-              {trips.length} {trips.length === 1 ? "trip" : "trips"}
-            </span>
-          </div>
           <ul className="flex flex-col gap-3">
             {trips.map((t) => (
               <li
@@ -135,6 +183,24 @@ export function TripHistory({
                 <DeleteButton aria-label={`Delete ${tripTitle(t)}`} onClick={() => remove(t)} />
               </li>
             ))}
+            {loadingMore &&
+              [0, 1].map((i) => (
+                <li
+                  key={`sk${i}`}
+                  role="status"
+                  aria-label="Loading more trips"
+                  className="h-[4.5rem] animate-pulse rounded-2xl bg-secondary"
+                />
+              ))}
+            {moreFailed && (
+              <li className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+                Couldn't load more.
+                <button className="font-bold text-primary underline" onClick={loadMore}>
+                  Retry
+                </button>
+              </li>
+            )}
+            {cursor && <li ref={sentinel} aria-hidden className="h-px" />}
           </ul>
         </>
       )}
