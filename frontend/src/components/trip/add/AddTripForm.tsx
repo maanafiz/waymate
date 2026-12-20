@@ -33,7 +33,7 @@ export function AddTripForm({
   /** What the server rejected last time, by field. Cleared per field as the person edits it. */
   serverErrors?: FieldErrors
 }) {
-  const places = usePlaces()
+  const places = usePlaces(position)
   const { from, setFrom, typedFrom, setTypedFrom, to, setTo, stops, setStops, arriveBy, setArriveBy, newStopId } = draft
   const [tried, setTried] = useState(false)
   const [rejected, setRejected] = useState<FieldErrors>(serverErrors ?? {})
