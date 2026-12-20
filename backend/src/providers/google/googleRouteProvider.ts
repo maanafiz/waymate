@@ -3,7 +3,7 @@ import { UpstreamError } from '../../errors.js'
 import type { Place, TripRequest } from '../../schemas/common.js'
 import { NoRouteError, type ComputedRoute, type RouteProvider } from '../routeProvider.js'
 import { postJson } from './http.js'
-import { googleResponse, mapRoute } from './mapping.js'
+import { googleResponse, mapRoute } from './routeMapping.js'
 
 const URL = 'https://routes.googleapis.com/directions/v2:computeRoutes'
 // Only the fields we map: keeps responses small and cheap.

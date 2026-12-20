@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requestSignal } from '../lib/requestSignal.js'
 import { placeSearchRequest, placeSearchResponse } from '../schemas/placeSearch.js'
-import { placeProvider } from '../services/currentProvider.js'
+import { placeProvider } from '../providers/index.js'
 
 export const placesRouter = Router()
 

@@ -8,7 +8,7 @@ process.env.DATABASE_URL ||= 'postgres://test'
 process.env.GOOGLE_MAPS_API_KEY ||= 'test-key'
 const { placesRouter } = await import('./places.js')
 const { errorHandler } = await import('../middleware/errorHandler.js')
-const { placeProvider } = await import('../services/currentProvider.js')
+const { placeProvider } = await import('../providers/index.js')
 const { UpstreamError } = await import('../errors.js')
 
 // Only the places router and the error handler: the full app needs the database for the demo user.
