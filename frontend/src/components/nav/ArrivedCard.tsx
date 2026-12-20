@@ -1,7 +1,7 @@
 import { CircleCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { TripStats } from "@/components/trip/TripStats"
+import { TripStats } from "@/components/shared/TripStats"
 import { formatDuration } from "./tripProgress"
 
 export interface ArrivedCardProps {
