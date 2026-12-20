@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { StepTimeline, type TimelineItem } from "@/components/nav/StepTimeline"
 
 export interface TripCardProps {
-  /** Small amber label above the title, e.g. "Trip plan" or a date. */
+  /** Small amber label above the title: the start time, e.g. "Leave 3:57 PM". */
   eyebrow: string
   title: string
   distanceKm: number

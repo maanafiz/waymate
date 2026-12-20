@@ -41,7 +41,7 @@ export function RouteSummary({
 
   return (
     <TripCard
-      eyebrow="Trip plan"
+      eyebrow={`Leave ${fmt(now)}`}
       title={route.legs.at(-1)?.label ?? ""}
       distanceKm={route.totalKm}
       currentIndex={-1}
