@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { atClock } from "./time"
-import { TripCard } from "./TripCard"
+import { TripCard, TripCardAction } from "./TripCard"
 import type { Trip } from "./types"
 
 const fmtDate = (iso: string) =>
@@ -43,20 +43,20 @@ export function TripDetail({
   return (
     <div className="flex flex-col gap-3">
       <TripCard
+        title={trip.name}
+        eyebrow={`Trip on ${fmtDate(trip.date)}`}
         from={trip.from}
         legs={trip.legs}
-        totalKm={trip.km}
-        departAt={start}
-        status="completed"
-        eyebrow={fmtDate(trip.date)}
-        hideTitle
-        action={{
-          label: repeating ? "Planning route…" : "Repeat this trip",
-          icon: <Repeat className="size-4" />,
-          disabled: repeating,
-          onClick: repeat,
-          error: repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined,
-        }}
+        timing={{ kind: "completed", leftAt: start }}
+        footer={
+          <TripCardAction
+            label={repeating ? "Planning route…" : "Repeat this trip"}
+            icon={<Repeat className="size-4" />}
+            disabled={repeating}
+            onClick={repeat}
+            error={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
+          />
+        }
       />
       <DeleteButton
         size="xl"
