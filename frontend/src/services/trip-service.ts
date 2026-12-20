@@ -1,7 +1,7 @@
 import type { Route } from "@/domain/route"
 import type { RouteResult, Trip, TripRequest, TripStatus } from "@/domain/trip"
 
-/** Backend contract. The real implementation replaces the mock. */
+/** What the app needs from the backend: routes, and saving and reading trips. */
 export interface TripPage {
   trips: Trip[]
   /** Opaque cursor for the next page, or null at the end. */

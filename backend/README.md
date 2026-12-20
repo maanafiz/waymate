@@ -57,12 +57,9 @@ A reroute is the same preview call with the current position as `from` and only 
 
 Provider failures use the standard shape with `details.retryable`: `503 PROVIDER_UNAVAILABLE` and `504 PROVIDER_TIMEOUT` are retryable, `502 PROVIDER_BAD_RESPONSE` is not, and `422 NO_ROUTE` means no driving route exists. Responses carry `X-Request-Id`, and each request writes one JSON log line.
 
-## Route provider: mock or Google
+## Route provider: Google
 
-`ROUTE_PROVIDER` in `.env` picks the implementation (`mock` is the default and works offline).
-
-- `mock`: straight lines between the coordinates you send. Use `error` or `nowhere` as the destination label to try a provider failure or "no route".
-- `google`: Google Routes API (`computeRoutes`), real roads, steps and minutes. Needs `GOOGLE_MAPS_API_KEY`; the server exits at boot with a clear message if it is missing. A Google failure never falls back to the mock.
+Routes come from the Google Routes API (`computeRoutes`): real roads, steps and minutes. There is no mock provider; the server will not start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
 
 Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** only (no Maps JavaScript or Places), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
 

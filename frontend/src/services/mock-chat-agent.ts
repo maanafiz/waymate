@@ -11,7 +11,7 @@ const todayAt = (h: number, m: number) => {
   return d.toISOString()
 }
 
-// The same hand-placed points as `mockRoute`, so the plan has coordinates.
+// Hand-placed points around St. John's, so the mock plan has coordinates.
 const place = (label: string, lat: number, lng: number) => ({ label, lat, lng })
 
 export const mockChatAgent: ChatAgent = {
