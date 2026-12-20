@@ -5,7 +5,7 @@ const schema = z
     PORT: z.coerce.number().int().default(3001),
     DATABASE_URL: z.string().min(1),
     FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
-    /** Server-side Google key (Routes API only). Never prefixed with VITE_, never sent to the browser. */
+    /** Server-side Google key (Routes API and Places API (New)). Never prefixed with VITE_, never sent to the browser. */
     GOOGLE_MAPS_API_KEY: z.string().trim().min(1, 'is required (add it to backend/.env)'),
     /** Traffic-aware durations cost more per call, so they are off by default. */
     ROUTE_TRAFFIC: z
