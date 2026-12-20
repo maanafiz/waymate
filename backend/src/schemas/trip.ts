@@ -69,6 +69,7 @@ export const tripDetail = tripSummary.extend({
     label: z.string().nullable(),
     lat: z.number().nullable(),
     lng: z.number().nullable(),
+    gps: z.boolean(),
   }),
   legs: z.array(legSchema),
   path: z.array(latLng),
@@ -81,6 +82,7 @@ const originSchema = z.object({
   label: z.string().nullable(),
   lat: z.number().nullable(),
   lng: z.number().nullable(),
+  gps: z.boolean(),
 })
 
 /** A summary, plus origin and legs (without steps) when the list was asked with include=legs. */

@@ -6,7 +6,7 @@ process.env.DATABASE_URL ??= 'unused://smoke'
 const { googleRouteProvider } = await import('../services/google/googleRouteProvider.js')
 
 const route = await googleRouteProvider.computeRoute({
-  from: { label: 'Memorial University', lat: 47.5727, lng: -52.7332 },
+  from: { label: 'Memorial University', lat: 47.5727, lng: -52.7332, gps: false },
   stops: [{ label: 'Signal Hill', lat: 47.5701, lng: -52.6814 }],
   to: { label: "St. John's Airport", lat: 47.6186, lng: -52.7519 },
 })

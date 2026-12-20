@@ -12,9 +12,12 @@ export const place = z.object({
 })
 export type Place = z.infer<typeof place>
 
+/** The start of a trip. `gps` is true when it is the device's fix; the label is then its street address. */
+export const fromPlace = place.extend({ gps: z.boolean().default(false) })
+
 /** What the client asks for: places with coordinates. The server never looks places up. */
 export const tripRequestSchema = z.object({
-  from: place,
+  from: fromPlace,
   stops: z.array(place).max(8).default([]),
   to: place,
   arriveBy: hhmm.optional(),
