@@ -96,24 +96,66 @@ Rules:
 - Dependencies point down: `components` to `services` and `hooks`, to `api`, to `domain`. Never the reverse.
 - Only `services/index.ts` knows whether a service is mock or real.
 
-## 4. Plan, in order, with time boxes
+## 4. Migration plan
 
-Each step is its own branch and worktree off `develop`, merged to `develop` when `npx tsc -b`, `npx oxlint` (zero warnings) and `npm run build` pass.
+Each step is its own branch and worktree off `develop` (`../waymate-<task>`), merged to `develop` when `npx tsc -b`, `npx oxlint` (zero warnings) and `npm run build` pass. Tidy-up steps (T) change no behavior: use `git mv` so history follows, update imports, then grep for the old path. Agent steps (A) change behavior. Mirza asked for the folder tidy-ups to be part of the plan, so they are real steps, ordered so they never block the agent work.
 
-Do now, in parallel with the backend agent work:
+Order: **T1, T2** first (cheap, fix the layering), then **A1** once the backend reply shape is agreed. While waiting on the backend do **T3, T4**. Then **A2, A3**. If time runs short, drop from the end of the tidy-ups, never the agent steps.
 
-1. **Domain types out of components** (about 1 hour). Create `src/domain/`, move the types, fix the `lib` to `components` import. Pure move.
-2. **Chat contract** (about half a day, **after the backend reply shape is agreed**): `parts`, `TripRequest` plan, `conversationId`, `AbortSignal`, `retry()`, type guard. Mock agent updated to the new shape. This is the first behavior change.
-3. **Services switch and `api/client.ts`** (about 2 hours). `http-agent.ts` posts to `/api/chat`; `http-trip-service.ts` only if the backend implements trips.
-4. **Frontend tests** (about 2 hours): see section 5.
+### T1. Domain types out of components (about 1 hour)
 
-Do only if time remains after the agent, tests and README are done:
+- Create `src/domain/`. Move `components/trip/types.ts` to `domain/trip.ts` (`TripRequest`, `RouteLeg`, `RouteResult`, `Trip`, `NoRouteError`). Move the pure types (`Route`, `RouteStep`, `RoutePoint`) out of `lib/route.ts` into `domain/route.ts`; the helper functions stay in `lib/route.ts`.
+- Fix imports in `lib/route.ts`, `lib/mockRoute.ts` and the `trip`, `chat` and `nav` files.
+- Check: `tsc -b`; `grep -rn "components/" src/lib src/domain` returns nothing.
 
-5. Utilities in one `lib/format.ts` (removes the `formatClock`/`fmtTime` duplicate).
-6. Split `trip/` into `card/`, `add/`, `history/`; move loose root files; fold `panel/` and `route/` into `shared/`; hook naming.
-7. `App.tsx` split into hooks.
+### T2. One `lib/format.ts` (about 1 hour)
 
-Steps 5 to 7 change no behavior and improve no rubric item; they are cleanup, safe to skip.
+- Create `lib/format.ts` from `components/trip/time.ts` (`fmtTime` and the other time helpers), `components/nav/format.ts` (`formatDistance`) and `formatDuration`/`formatClock` from `components/nav/tripProgress.ts`.
+- Delete `formatClock` (identical to `fmtTime`) and the emptied files; update `nav/index.ts` (it re-exports `formatDistance`) and all callers.
+- Keep browser-locale formatting (no hard-coded locale), per `frontend/CLAUDE.md`.
+- Check: `tsc -b`; `grep -rn "formatClock\|fmtTime" src` shows one definition; compare a trip card and the driving screen in the browser on `http://localhost:5173`.
+
+### T3. Split `trip/` and clear the loose files (about 2 hours)
+
+Old path to new path, all under `frontend/src/components/`:
+
+| Old | New |
+| --- | --- |
+| `trip/TripCard.tsx`, `RouteSummary.tsx`, `use-has-passed.ts` | `trip/card/` |
+| `trip/AddTripPanel.tsx`, `AddTripForm.tsx`, `Field.tsx`, `FromField.tsx`, `StopsEditor.tsx`, `PlaceInput.tsx`, `TimePicker.tsx`, `TripStates.tsx`, `form-style.ts`, `place-validation.ts`, `use-places.ts`, `use-trip-draft.ts` | `trip/add/` |
+| `trip/TripHistory.tsx`, `TripList.tsx`, `TripDetail.tsx`, `use-trip-history.ts`, `use-sentinel.ts` | `trip/history/` |
+| `trip/place.ts` | `trip/add/place.ts` if only the form uses it, otherwise `lib/place.ts` (check imports first) |
+| `trip/tripService.ts`, `trip/mockTripService.ts` | stay for now; they move to `services/` in A2 |
+| `trip/index.ts` | stays and re-exports from the sub-folders |
+| `LocateMeButton.tsx`, `LocationControls.tsx`, `LocationNotice.tsx`, `MapControls.tsx`, `ZoomButtons.tsx` | `map/controls/` |
+| `StateMessage.tsx`, `OfflineNotice.tsx` | `shared/` |
+| `panel/Panel.tsx` | `shared/Panel.tsx` (delete `panel/`) |
+| `route/PlaceBadge.tsx` | `shared/PlaceBadge.tsx` (delete `route/`) |
+| `wheel-picker.tsx` | `ui/wheel-picker.tsx` |
+
+- Two commits in one branch: first the `trip/` split, then the loose files. About a dozen files import the old paths (`App.tsx`, `MateChat.tsx`, `RouteLayer.tsx`, `DrivingMapControls.tsx`, the trip files, `TimePicker.tsx` for the wheel picker).
+- Dependency rule: `card/` imports nothing from `add/` or `history/`; `add/` and `history/` may import `card/`. `chat` may import `trip/card` (the one allowed cross-feature exception).
+- Check: `tsc -b`, `oxlint`, `build`; `grep -rn "components/\(panel\|route\|StateMessage\|MapControls\|ZoomButtons\|LocateMeButton\|LocationControls\|LocationNotice\|OfflineNotice\|wheel-picker\)" src` returns nothing; in the browser open Add Trip, History, a trip detail, the chat and the driving screen.
+
+### T4. Hook names and `App.tsx` (about 2 hours)
+
+- Rename `hooks/useCurrentLocation.ts`, `useOnlineStatus.ts`, `useViewport.ts` to `use-current-location.ts`, `use-online-status.ts`, `use-viewport.ts` (kebab-case, matching the rest). Exported hook names do not change.
+- Move the trip-starting, history-save and repeat-trip logic out of `App.tsx` into one hook (`hooks/use-trip-session.ts`). `App` keeps composition only. Do this after A1 if possible, so the chat's `onStartTrip(request, departAt)` is wired once.
+- Check: `tsc -b`, `oxlint`, `build`; start a trip, finish it, check History, repeat a trip, start a trip from the chat.
+
+### A1. Chat contract (about half a day, after the backend reply shape is agreed)
+
+`parts`, `TripRequest` plan, `conversationId`, `AbortSignal`, `retry()`, type guard. Mock agent updated to the new shape. First behavior change. Check: the section 5 tests plus the mock chat flow in the browser.
+
+### A2. Services switch and `api/client.ts` (about 2 hours)
+
+Create `services/` (`trip-service.ts`, `mock-trip-service.ts`, `index.ts`), move `trip/tripService.ts` and `trip/mockTripService.ts` there, add `api/client.ts` and `chat/agent/http-agent.ts`. `http-trip-service.ts` only if the backend implements trips. Check: switching mock and http is one edit and the app runs on both.
+
+### A3. Frontend tests (about 2 hours)
+
+See section 5. Write the guard and `useChat` tests with A1, and the time-helper tests after T2 so they cover `lib/format.ts`.
+
+Why this order: T1 and T2 are small and give clean imports to everything after them. T3 is the largest move and conflicts with any parallel edit in `trip/`, so it runs when no agent step is touching those files. A1 to A3 wait on the backend contract, and the tidy-ups fill that wait.
 
 ## 5. Tests
 
@@ -121,7 +163,7 @@ The earlier draft excluded tests. For this assessment that is wrong. Add `vitest
 
 - The `MessagePart` type guard: valid, malformed and unknown parts, and a prompt-injection-style string rendered as text.
 - `useChat`: success, error then `retry()`, abort, no double send while pending.
-- The time helpers in `trip/time.ts` (depart, arrive, scheduled vs now), since a bug there is silent.
+- The time helpers (`lib/format.ts` after T2) (depart, arrive, scheduled vs now), since a bug there is silent.
 
 No component snapshot tests, no browser test runner.
 
@@ -156,7 +198,7 @@ Reviewed by an independent staff-level pass against the code on `develop`. What 
 - **Verified claims.** All "what is wrong" facts checked out (`lib/route.ts` import, duplicate `formatClock`/`fmtTime`, hard-coded `m.tripPlan`, `onRoute` plus `onStartTrip`, no abort or retry). Corrections: `trip/` has 26 files, not 25; the backend is a scaffold with zod already installed, so the "is Zod acceptable?" question was moot for the server.
 - **Found a duplicate type.** The draft invented `TripPlanSpec`. `TripRequest` already exists and does the job (and `getDrivingRoute` already takes it), so the plan uses it.
 - **Cut or deferred:** the block registry, streaming and `AsyncIterable` events, the intent union, DTO/mapper folders, frontend zod, and TanStack. Each is real engineering but costs days the agent needs.
-- **Demoted to optional:** splitting `trip/`, moving loose files, hook renames, `lib/format.ts` and the `App.tsx` split. They improve tidiness, not the rubric.
+- **Tidy-ups:** first demoted to optional (they do not improve the rubric), then restored to the main plan at Mirza's request as steps T1 to T4, scheduled around the agent steps A1 to A3, with exact file moves and a check per step.
 - **Kept and promoted:** domain types, plan as `TripRequest` instead of a full route, one callback instead of two, `conversationId` and `AbortSignal`, retry, one mock-or-http switch.
 - **Added:** a security section (server-side validation as the real defense, light client guard, render text as text, the model only suggests, user presses Start) and a tests section. The draft said "no tests", which contradicts the rubric.
 - **Moved the agent to the backend explicitly,** with the frontend limited to one endpoint.
