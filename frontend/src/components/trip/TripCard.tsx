@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { RouteIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
 import { CURRENT_LOCATION } from "./place"
@@ -72,10 +73,10 @@ export function TripCard({
           )}
           <h3 className="text-base font-semibold">{title}</h3>
         </div>
-        <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 text-xs font-semibold text-amber-900">
+        <Badge>
           <RouteIcon className="size-3" />
           {totalKm} km
-        </span>
+        </Badge>
       </div>
 
       <StepTimeline

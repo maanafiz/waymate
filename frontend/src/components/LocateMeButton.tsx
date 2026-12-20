@@ -1,6 +1,7 @@
-import { Circle, LoaderCircle, LocateFixed } from "lucide-react"
+import { Circle, LocateFixed } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import type { LocationStatus } from "@/hooks/useCurrentLocation"
 
 type Props = {
@@ -28,7 +29,7 @@ export function LocateMeButton({ status, centered, onClick, className }: Props) 
       aria-label="Show my location"
     >
       {requesting ? (
-        <LoaderCircle className="animate-spin" />
+        <Spinner />
       ) : centered ? (
         <Circle className="size-4 fill-primary text-primary" />
       ) : (
