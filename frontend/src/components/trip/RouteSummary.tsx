@@ -47,16 +47,14 @@ export function RouteSummary({
       departAt={now}
       status="planned"
       note={
-        diffMin !== null && (
+        diffMin !== null &&
+        diffMin > 0 && (
           <p
             role="status"
-            className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${
-              diffMin <= 0 ? "bg-secondary text-primary" : "bg-red-50 text-destructive"
-            }`}
+            className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-destructive"
           >
-            {diffMin <= 0
-              ? `On time: ${dur(Math.abs(diffMin))} to spare`
-              : `Late by ${dur(diffMin)}. Leave ${dur(diffMin)} earlier to arrive by ${fmt(parse(arriveBy!, now))}.`}
+            Late by {dur(diffMin)}. Leave {dur(diffMin)} earlier to arrive by{" "}
+            {fmt(parse(arriveBy!, now))}.
           </p>
         )
       }
