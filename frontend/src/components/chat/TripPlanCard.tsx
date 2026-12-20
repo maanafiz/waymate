@@ -11,7 +11,7 @@ export function TripPlanCard({ plan, onStartTrip }: TripPlanCardProps) {
   const legs = plan.route.legs
   return (
     <TripCard
-      title={plan.destination}
+      title={`${plan.route.origin.label} to ${plan.destination}`}
       distanceKm={plan.route.totalKm}
       currentIndex={-1}
       items={[
