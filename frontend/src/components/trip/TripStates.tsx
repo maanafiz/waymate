@@ -1,11 +1,13 @@
 import { AlertTriangle, Route } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export function RouteLoading() {
   return (
     <div role="status" aria-label="Finding route" className="flex flex-col gap-3">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-12 animate-pulse rounded-2xl bg-secondary" />
+        <Skeleton key={i} className="h-12 rounded-2xl bg-secondary" />
       ))}
       <p className="text-center text-sm text-muted-foreground">Finding your route…</p>
     </div>
@@ -24,14 +26,12 @@ function Message({
   action?: React.ReactNode
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-2 py-6 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full border border-amber-300 bg-accent text-primary">
-        {icon}
-      </div>
-      <p className="text-lg font-bold">{title}</p>
-      <p className="text-sm text-muted-foreground">{body}</p>
+    <Empty role="alert">
+      <EmptyMedia>{icon}</EmptyMedia>
+      <EmptyTitle>{title}</EmptyTitle>
+      <EmptyDescription>{body}</EmptyDescription>
       {action}
-    </div>
+    </Empty>
   )
 }
 

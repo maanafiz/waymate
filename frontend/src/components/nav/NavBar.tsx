@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import type { RouteStep } from "@/lib/route"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "./format"
+import { Badge } from "@/components/ui/badge"
 import { StepTimeline } from "./StepTimeline"
 import {
   formatClock,
@@ -47,14 +48,14 @@ export function NavBar({
             {formatDuration(remaining.minutes)} · {remaining.km} km
           </p>
         </div>
-        <span
-          className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground tabular-nums"
+        <Badge
+          className="px-3 text-sm text-accent-foreground tabular-nums"
           title="Estimated arrival"
         >
           <Flag className="size-4" aria-hidden />
           <span className="sr-only">Arrive about </span>
           {formatClock(eta)}
-        </span>
+        </Badge>
       </div>
 
       {showSteps && (

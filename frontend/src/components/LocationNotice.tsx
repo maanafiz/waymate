@@ -1,4 +1,5 @@
 import { MapPinOff } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import type { LocationStatus } from "@/hooks/useCurrentLocation"
 
 const MESSAGES: Partial<Record<LocationStatus, { title: string; body: string }>> = {
@@ -28,24 +29,19 @@ export function LocationNotice({
   const message = MESSAGES[status]
   if (!message) return null
   return (
-    <div
-      role="alert"
-      className="flex max-w-sm items-start gap-2 rounded-lg border bg-background p-3 text-sm shadow-md"
-    >
-      <MapPinOff className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <div>
-        <p className="font-medium">{message.title}</p>
-        <p className="text-muted-foreground">{message.body}</p>
-        {status === "denied" && onEnterAddress && (
-          <button
-            type="button"
-            onClick={onEnterAddress}
-            className="mt-2 text-sm font-semibold text-primary"
-          >
-            Enter an address instead
-          </button>
-        )}
-      </div>
-    </div>
+    <Alert className="max-w-sm">
+      <MapPinOff />
+      <AlertTitle>{message.title}</AlertTitle>
+      <AlertDescription>{message.body}</AlertDescription>
+      {status === "denied" && onEnterAddress && (
+        <button
+          type="button"
+          onClick={onEnterAddress}
+          className="col-start-2 mt-2 justify-self-start text-sm font-semibold text-primary"
+        >
+          Enter an address instead
+        </button>
+      )}
+    </Alert>
   )
 }

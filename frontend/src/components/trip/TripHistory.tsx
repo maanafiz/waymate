@@ -3,6 +3,8 @@ import { History, Route } from "lucide-react"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
 import { DeleteButton } from "@/components/ui/delete-button"
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/panel/Panel"
 import { RouteError } from "./TripStates"
 import { TripDetail } from "./TripDetail"
@@ -171,17 +173,17 @@ export function TripHistory({
       ) : trips === null ? (
         <div role="status" aria-label="Loading trips" className="flex flex-col gap-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[4.5rem] animate-pulse rounded-2xl bg-secondary" />
+            <Skeleton key={i} className="h-[4.5rem] rounded-2xl bg-secondary" />
           ))}
         </div>
       ) : trips.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-10 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full border border-amber-300 bg-accent text-primary">
+        <Empty className="py-10">
+          <EmptyMedia className="size-14">
             <Route />
-          </div>
-          <p className="text-lg font-bold">No trips yet</p>
-          <p className="text-sm text-muted-foreground">Completed trips will appear here.</p>
-        </div>
+          </EmptyMedia>
+          <EmptyTitle>No trips yet</EmptyTitle>
+          <EmptyDescription>Completed trips will appear here.</EmptyDescription>
+        </Empty>
       ) : (
         <>
           <ul className="flex flex-col gap-3">
@@ -210,12 +212,9 @@ export function TripHistory({
             ))}
             {loadingMore &&
               [0, 1].map((i) => (
-                <li
-                  key={`sk${i}`}
-                  role="status"
-                  aria-label="Loading more trips"
-                  className="h-[4.5rem] animate-pulse rounded-2xl bg-secondary"
-                />
+                <li key={`sk${i}`} role="status" aria-label="Loading more trips">
+                  <Skeleton className="h-[4.5rem] rounded-2xl bg-secondary" />
+                </li>
               ))}
             {moreFailed && (
               <li className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
