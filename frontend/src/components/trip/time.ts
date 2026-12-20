@@ -12,3 +12,13 @@ export function atClock(base: Date, hhmm: string) {
   d.setHours(h, m, 0, 0)
   return d
 }
+
+/** "Dec 17, 2026", or "Thu, Dec 17, 2026" with `weekday`. `iso` is "YYYY-MM-DD". */
+export function fmtDate(iso: string, opts: { weekday?: boolean } = {}) {
+  return new Date(iso + "T12:00:00").toLocaleDateString([], {
+    weekday: opts.weekday ? "short" : undefined,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}

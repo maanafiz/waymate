@@ -1,4 +1,5 @@
 import type { TripCardLeg } from "./TripCard"
+import type { Trip } from "./types"
 
 export const CURRENT_LOCATION = "Current location"
 
@@ -6,3 +7,7 @@ export const CURRENT_LOCATION = "Current location"
 export function routeTitle(from: string | null, legs: TripCardLeg[]) {
   return `${from ?? CURRENT_LOCATION} to ${legs.at(-1)?.label ?? "…"}`
 }
+
+/** The same "from to to" title for a saved trip. */
+export const tripTitle = (t: Pick<Trip, "from" | "to">) =>
+  `${t.from ?? CURRENT_LOCATION} to ${t.to}`

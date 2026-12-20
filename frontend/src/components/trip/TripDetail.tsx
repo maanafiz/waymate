@@ -1,17 +1,9 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { atClock } from "./time"
+import { atClock, fmtDate } from "./time"
 import { TripCard, TripCardAction } from "./TripCard"
 import type { Trip } from "./types"
-
-const fmtDate = (iso: string) =>
-  new Date(iso + "T12:00:00").toLocaleDateString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  })
 
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
 export function TripDetail({
@@ -44,7 +36,7 @@ export function TripDetail({
     <div className="flex flex-col gap-3">
       <TripCard
         title={trip.name}
-        eyebrow={`Trip on ${fmtDate(trip.date)}`}
+        eyebrow={`Trip on ${fmtDate(trip.date, { weekday: true })}`}
         from={trip.from}
         legs={trip.legs}
         timing={{ kind: "completed", leftAt: start }}
