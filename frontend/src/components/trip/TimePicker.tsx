@@ -52,20 +52,31 @@ export function TimePicker({
   field: string
 }) {
   const [open, setOpen] = useState(false)
-  const cur = parts(value || defaultTime())
+  const [draft, setDraft] = useState(value || "")
+  const cur = parts(draft || defaultTime())
 
   function set(next: Partial<typeof cur>) {
     const n = { ...cur, ...next }
-    onChange(toValue(n.hour, n.minute, n.period))
+    setDraft(toValue(n.hour, n.minute, n.period))
   }
 
-  function toggle() {
-    if (!open && !value) onChange(defaultTime()) // opening commits the time the wheels show
-    setOpen(!open)
+  function handleOpenChange(next: boolean) {
+    if (next) setDraft(value || defaultTime()) // wheels start from the saved time
+    setOpen(next) // closing any other way cancels: draft is dropped
+  }
+
+  function done() {
+    onChange(draft || defaultTime())
+    setOpen(false)
+  }
+
+  function clear() {
+    onChange("")
+    setOpen(false)
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverAnchor asChild>
         <div className={cn(field, "relative")}>
           <button
@@ -73,7 +84,7 @@ export function TimePicker({
             aria-label="Arrive by"
             aria-haspopup="dialog"
             aria-expanded={open}
-            onClick={toggle}
+            onClick={() => handleOpenChange(!open)}
             className="flex h-full flex-1 items-center gap-3 text-left text-base font-normal"
           >
             <Clock className="size-4 text-primary" />
@@ -92,6 +103,18 @@ export function TimePicker({
           <WheelPicker options={MINUTES} value={cur.minute} onValueChange={(minute) => set({ minute })} infinite />
           <WheelPicker options={PERIODS} value={cur.period} onValueChange={(period) => set({ period })} />
         </WheelPickerWrapper>
+        <div className="flex items-center justify-between px-1 pt-1">
+          {value ? (
+            <button type="button" onClick={clear} className="text-sm text-muted-foreground hover:text-foreground">
+              Clear
+            </button>
+          ) : (
+            <span />
+          )}
+          <button type="button" onClick={done} className="text-sm font-medium text-primary">
+            Done
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   )
