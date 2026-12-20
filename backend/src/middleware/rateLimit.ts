@@ -20,3 +20,12 @@ export const createTripLimit = rateLimit({
   message: limited,
   validate: { keyGeneratorIpFallback: false },
 })
+
+/** Each route preview costs money once Google is on: 30 a minute per user, on top of the general limit. */
+export const routeCostLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: byUser,
+  message: limited,
+  validate: { keyGeneratorIpFallback: false },
+})

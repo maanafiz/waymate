@@ -17,8 +17,7 @@ export interface ComputedStop {
 
 /** Our own route shape. Every provider adapter converts into this. */
 export interface ComputedRoute {
-  /** null label and coords mean the trip starts from the current location. */
-  origin: { label: string | null; lat: number | null; lng: number | null }
+  origin: { label: string; lat: number; lng: number }
   /** Every place after the start, in order. The last one is the destination. */
   stops: ComputedStop[]
   path: LatLng[]
@@ -28,7 +27,7 @@ export interface ComputedRoute {
 }
 
 export interface RouteProvider {
-  computeRoute(req: TripRequest): Promise<ComputedRoute>
+  computeRoute(req: TripRequest, signal?: AbortSignal): Promise<ComputedRoute>
 }
 
 /** No driving route exists between the places. */

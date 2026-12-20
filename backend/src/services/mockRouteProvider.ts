@@ -1,4 +1,5 @@
 import type { LatLng } from '../lib/polyline.js'
+import { UpstreamError } from '../errors.js'
 import type { TripRequest } from '../schemas/common.js'
 import {
   NoRouteError,
@@ -7,27 +8,12 @@ import {
   type RouteProvider,
 } from './routeProvider.js'
 
-// MOCK: no real routing yet. Places get made-up coordinates around St. John's
-// and the path is a straight line between them. Type "nowhere" as the
-// destination for "no route" and "error" for a provider failure.
+// MOCK: no real routing. Uses the coordinates it is given and draws a straight line
+// between them. Type "nowhere" as the destination label for "no route" and
+// "error" for a provider failure.
 
-const CENTER: LatLng = { lat: 47.5615, lng: -52.7126 }
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5
 const round1 = (n: number) => Math.round(n * 10) / 10
-
-function hash(text: string) {
-  let h = 2166136261
-  for (const c of text.toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-  return h >>> 0
-}
-
-function coordsFor(label: string): LatLng {
-  const h = hash(label)
-  return {
-    lat: round5(CENTER.lat + (((h % 1000) / 1000) - 0.5) * 0.08),
-    lng: round5(CENTER.lng + ((((h >>> 10) % 1000) / 1000) - 0.5) * 0.12),
-  }
-}
 
 function km(a: LatLng, b: LatLng) {
   const rad = (d: number) => (d * Math.PI) / 180
@@ -41,18 +27,18 @@ function km(a: LatLng, b: LatLng) {
 
 export const mockRouteProvider: RouteProvider = {
   async computeRoute(req: TripRequest): Promise<ComputedRoute> {
-    const to = req.to.trim().toLowerCase()
-    if (to === 'error') throw new Error('Mock provider failure')
+    const to = req.to.label.trim().toLowerCase()
+    if (to === 'error') throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'Mock provider failure')
     if (to === 'nowhere') throw new NoRouteError()
 
-    const start = req.from === null ? CENTER : coordsFor(req.from)
-    const labels = [...req.stops, req.to]
+    const start: LatLng = { lat: req.from.lat, lng: req.from.lng }
+    const places = [...req.stops, req.to]
     const path: LatLng[] = [start]
     const stops: ComputedStop[] = []
     let prev = start
 
-    labels.forEach((label) => {
-      const point = coordsFor(label)
+    places.forEach(({ label, lat, lng }) => {
+      const point: LatLng = { lat, lng }
       const legKm = round1(km(prev, point))
       const legMinutes = Math.max(1, Math.round((legKm / 40) * 60))
       const startIndex = path.length - 1
@@ -83,10 +69,7 @@ export const mockRouteProvider: RouteProvider = {
     })
 
     return {
-      origin:
-        req.from === null
-          ? { label: null, lat: null, lng: null }
-          : { label: req.from, ...start },
+      origin: { label: req.from.label, ...start },
       stops,
       path,
       totalKm: round1(stops.reduce((s, x) => s + x.legKm, 0)),

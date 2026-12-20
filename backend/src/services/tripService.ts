@@ -3,6 +3,7 @@ import { AppError, notFound } from '../errors.js'
 import { type Db, inTransaction, pool } from '../db/pool.js'
 import { decodePath, encodePath } from '../lib/polyline.js'
 import type { CreateTripBody, ReplaceTripBody, TripDetail, TripSummary } from '../schemas/trip.js'
+import type { Place, TripRequest } from '../schemas/common.js'
 import type { ComputedRoute, RouteProvider } from './routeProvider.js'
 import type { z } from 'zod'
 import type { patchTripBody } from '../schemas/trip.js'
@@ -141,12 +142,14 @@ const routeColumns = (route: ComputedRoute) => [
 ]
 
 /** Is a stored trip the same request as this body? Used to spot a reused id with a different body. */
-function samePlaces(trip: TripDetail, req: { from: string | null; stops: string[]; to: string; arriveBy?: string }) {
-  const labels = [...req.stops, req.to]
+function samePlaces(trip: TripDetail, req: TripRequest) {
+  const places = [...req.stops, req.to]
+  const same = (a: { label: string | null; lat: number | null; lng: number | null }, b: Place) =>
+    a.label === b.label && a.lat === b.lat && a.lng === b.lng
   return (
-    trip.origin.label === req.from &&
-    trip.legs.length === labels.length &&
-    trip.legs.every((l, i) => l.label === labels[i]) &&
+    same(trip.origin, req.from) &&
+    trip.legs.length === places.length &&
+    trip.legs.every((l, i) => same({ label: l.label, lat: l.stop.lat, lng: l.stop.lng }, places[i])) &&
     (trip.arriveBy ?? null) === (req.arriveBy ?? null)
   )
 }
@@ -159,14 +162,14 @@ async function replay(userId: string, id: string, body: CreateTripBody) {
   return { trip, created: false }
 }
 
-export async function createTrip(userId: string, body: CreateTripBody, provider: RouteProvider) {
+export async function createTrip(userId: string, body: CreateTripBody, provider: RouteProvider, signal?: AbortSignal) {
   const existing = await pool.query(
     `SELECT id FROM trips WHERE user_id = $1 AND client_request_id = $2`,
     [userId, body.clientRequestId],
   )
   if (existing.rows[0]) return replay(userId, existing.rows[0].id, body)
 
-  const route = await provider.computeRoute(body)
+  const route = await provider.computeRoute(body, signal)
   const now = new Date()
   const date = body.date ?? now.toISOString().slice(0, 10)
   const departedAt = body.departedAt ?? now.toTimeString().slice(0, 5)
@@ -178,7 +181,7 @@ export async function createTrip(userId: string, body: CreateTripBody, provider:
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT (user_id, client_request_id) DO NOTHING
        RETURNING id`,
-      [userId, body.clientRequestId, body.name ?? body.to, date, departedAt, body.arriveBy ?? null, ...routeColumns(route)],
+      [userId, body.clientRequestId, body.name ?? body.to.label, date, departedAt, body.arriveBy ?? null, ...routeColumns(route)],
     )
     if (!rows[0]) return null // a parallel retry won the race
     await insertStops(db, rows[0].id, route)
@@ -207,12 +210,12 @@ async function lockTrip(db: PoolClient, userId: string, id: string) {
 const notEditable = () =>
   new AppError(409, 'TRIP_NOT_EDITABLE', 'Only trips that are in progress can be edited')
 
-export async function replaceTrip(userId: string, id: string, body: ReplaceTripBody, provider: RouteProvider) {
+export async function replaceTrip(userId: string, id: string, body: ReplaceTripBody, provider: RouteProvider, signal?: AbortSignal) {
   // Cheap early check so we don't compute a route for a trip that can't change.
   const current = await getTripDetail(pool, userId, id)
   if (current.status !== 'in_progress') throw notEditable()
 
-  const route = await provider.computeRoute(body)
+  const route = await provider.computeRoute(body, signal)
 
   await inTransaction(async (db) => {
     const locked = await lockTrip(db, userId, id)
@@ -232,7 +235,7 @@ export async function replaceTrip(userId: string, id: string, body: ReplaceTripB
 
     // Keep a custom name; follow the destination if the name was just the old destination.
     const oldDestination = old.find((o) => o.kind === 'destination')?.label
-    const name = body.name ?? (locked.name === oldDestination ? body.to : locked.name)
+    const name = body.name ?? (locked.name === oldDestination ? body.to.label : locked.name)
 
     await db.query(
       `UPDATE trips SET name = $3, arrive_by = $4, origin_label = $5, origin_lat = $6, origin_lng = $7,
