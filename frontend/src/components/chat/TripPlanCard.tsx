@@ -11,12 +11,14 @@ export function TripPlanCard({ plan, onStartTrip }: TripPlanCardProps) {
   const legs = plan.route.legs
   return (
     <TripCard
-      eyebrow={`Leave ${plan.departAt}`}
       title={plan.destination}
       distanceKm={plan.route.totalKm}
       currentIndex={-1}
       items={[
-        { title: plan.route.origin.label },
+        {
+          title: plan.route.origin.label,
+          trailing: <b className="text-primary">leave {plan.departAt}</b>,
+        },
         ...legs.map((leg, i) => ({
           title: leg.label,
           sub: `${leg.distanceKm} km · ${leg.minutes} min`,

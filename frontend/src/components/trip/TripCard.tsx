@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button"
 import { StepTimeline, type TimelineItem } from "@/components/nav/StepTimeline"
 
 export interface TripCardProps {
-  /** Small amber label above the title: the start time, e.g. "Leave 3:57 PM". */
-  eyebrow: string
+  /** Small amber label above the title (optional), e.g. a date. */
+  eyebrow?: string
   title: string
   distanceKm: number
   items: TimelineItem[]
@@ -46,9 +46,11 @@ export function TripCard({
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[9px] font-semibold tracking-wider text-brand-amber uppercase">
-            {eyebrow}
-          </p>
+          {eyebrow && (
+            <p className="text-[9px] font-semibold tracking-wider text-brand-amber uppercase">
+              {eyebrow}
+            </p>
+          )}
           <h3 className="text-base font-semibold">{title}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-2">
