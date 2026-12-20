@@ -1,8 +1,5 @@
 import { useState } from "react"
-import { Flag } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { StepTimeline } from "@/components/nav/StepTimeline"
-import { TripStats } from "./TripStats"
+import { TripCard } from "./TripCard"
 import type { RouteResult } from "./types"
 
 function parse(hhmm: string, base: Date) {
@@ -22,15 +19,16 @@ const fmt = (d: Date) =>
 
 export function RouteSummary({
   route,
+  from,
   arriveBy,
   now: nowProp,
-  onChange,
   onStart,
 }: {
   route: RouteResult
+  /** Start place; null means the current location. */
+  from: string | null
   arriveBy?: string
   now?: Date
-  onChange: () => void
   onStart: () => void
 }) {
   const [fallbackNow] = useState(() => new Date())
@@ -41,59 +39,39 @@ export function RouteSummary({
     ? Math.round((eta.getTime() - parse(arriveBy, now).getTime()) / 60000)
     : null
 
-  const cumulative = route.legs.reduce<number[]>(
-    (acc, l) => [...acc, (acc.at(-1) ?? 0) + l.minutes],
-    [],
-  )
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-bold tracking-wider text-brand-amber">ROUTE</p>
-        <span className="flex items-center gap-1 rounded-full border border-amber-300 bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
-          <Flag className="size-4" /> {fmt(eta)}
-        </span>
-      </div>
-
-      <TripStats
-        stats={[
-          { label: "Distance", value: `${route.totalKm} km` },
-          { label: "Duration", value: dur(route.totalMinutes) },
-        ]}
-      />
-
-      <StepTimeline
-        className="text-sm"
-        currentIndex={-1}
-        items={route.legs.map((leg, i) => ({
+    <TripCard
+      eyebrow="Trip plan"
+      title={route.legs.at(-1)?.label ?? ""}
+      distanceKm={route.totalKm}
+      currentIndex={-1}
+      items={[
+        { title: from ?? "Current location" },
+        ...route.legs.map((leg, i) => ({
           title: leg.label,
           sub: `${leg.distanceKm} km · ${leg.minutes} min`,
-          trailing: (
-            <b className="text-primary">
-              {fmt(new Date(now.getTime() + cumulative[i] * 60000))}
-            </b>
-          ),
-        }))}
-      />
-
-      {diffMin !== null && (
-        <p
-          role="status"
-          className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-            diffMin <= 0 ? "bg-secondary text-primary" : "bg-red-50 text-destructive"
-          }`}
-        >
-          {diffMin <= 0
-            ? `On time: ${dur(Math.abs(diffMin))} to spare`
-            : `Late by ${dur(diffMin)}. Leave ${dur(diffMin)} earlier to arrive by ${fmt(parse(arriveBy!, now))}.`}
-        </p>
-      )}
-
-      <div className="flex gap-2">
-        <Button className="h-11 flex-1 rounded-2xl" onClick={onStart}>Start trip</Button>
-        <Button variant="outline" className="h-11 rounded-2xl" onClick={onChange}>
-          Change
-        </Button>
-      </div>
-    </div>
+          trailing:
+            i === route.legs.length - 1 ? (
+              <b className="text-primary">arrive {fmt(eta)}</b>
+            ) : undefined,
+        })),
+      ]}
+      note={
+        diffMin !== null && (
+          <p
+            role="status"
+            className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${
+              diffMin <= 0 ? "bg-secondary text-primary" : "bg-red-50 text-destructive"
+            }`}
+          >
+            {diffMin <= 0
+              ? `On time: ${dur(Math.abs(diffMin))} to spare`
+              : `Late by ${dur(diffMin)}. Leave ${dur(diffMin)} earlier to arrive by ${fmt(parse(arriveBy!, now))}.`}
+          </p>
+        )
+      }
+      actionLabel="Start trip"
+      onAction={onStart}
+    />
   )
 }
