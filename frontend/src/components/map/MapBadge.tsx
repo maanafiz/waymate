@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * The Waymate logo in the top-left corner of the map: a "W" drawn as a route
- * (amber start dot, hollow end stop) followed by "aymate". It is plain artwork
+ * (amber start dot, hollow end stop) followed by "ay" and an amber "Mate". It is plain artwork
  * on the map: no pill, border or shadow, and not clickable.
  */
 export function MapBadge({ className }: { className?: string }) {
@@ -31,7 +31,9 @@ export function MapBadge({ className }: { className?: string }) {
         <circle cx="6" cy="6" r="6" fill="var(--brand-amber)" />
         <circle cx="50" cy="6" r="4" fill="var(--map-cream)" stroke="currentColor" strokeWidth="3" />
       </svg>
-      <span className="text-xl font-extrabold tracking-tight sm:text-[28px]">aymate</span>
+      <span className="text-xl font-extrabold tracking-tight sm:text-[28px]">
+        ay<span className="text-(--brand-amber)">Mate</span>
+      </span>
     </div>
   )
 }
