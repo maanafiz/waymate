@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useMap } from "@vis.gl/react-google-maps"
 
 import { usePanTo } from "@/components/map"
-import type { CurrentLocation } from "@/hooks/useCurrentLocation"
+import type { CurrentLocation } from "@/hooks/use-current-location"
 import { LocateMeButton } from "./LocateMeButton"
 import { LocationNotice } from "./LocationNotice"
 

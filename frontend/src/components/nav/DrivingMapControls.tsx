@@ -7,7 +7,7 @@ import { LocateMeButton } from "@/components/map/controls/LocateMeButton"
 import { ZoomButtons } from "@/components/map/controls/ZoomButtons"
 import { Button } from "@/components/ui/button"
 import type { LatLng } from "@/lib/geo"
-import type { LocationStatus } from "@/hooks/useCurrentLocation"
+import type { LocationStatus } from "@/hooks/use-current-location"
 
 const FOLLOW_ZOOM = 17
 

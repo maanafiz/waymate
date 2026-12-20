@@ -1,6 +1,6 @@
 import { MapPinOff } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import type { LocationStatus } from "@/hooks/useCurrentLocation"
+import type { LocationStatus } from "@/hooks/use-current-location"
 
 const MESSAGES: Partial<Record<LocationStatus, { title: string; body: string }>> = {
   denied: {

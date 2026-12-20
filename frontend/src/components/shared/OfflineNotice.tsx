@@ -1,6 +1,6 @@
 import { WifiOff } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useOnlineStatus } from "@/hooks/useOnlineStatus"
+import { useOnlineStatus } from "@/hooks/use-online-status"
 
 /** Inline banner shown while the browser is offline. Renders nothing otherwise. */
 export function OfflineNotice() {
