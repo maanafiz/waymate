@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Navigation, Trash2 } from "lucide-react"
+import { ArrowLeft, Clock, Navigation } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { Button } from "@/components/ui/button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
