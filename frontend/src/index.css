@@ -208,6 +208,21 @@
   }
 }
 
+/* Ask Mate sparkles: a short twinkle, then a rest, on a 3s loop. */
+@keyframes twinkle {
+  0%,
+  82%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  88% {
+    transform: scale(1.18) rotate(-12deg);
+  }
+  94% {
+    transform: scale(0.95) rotate(6deg);
+  }
+}
+
 /* Slim, soft scrollbars in the app's green, applied everywhere. */
 :root {
   --sb-thumb: color-mix(in srgb, var(--primary) 30%, transparent);
