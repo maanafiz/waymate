@@ -140,6 +140,19 @@ export function TripHistory({
       onClose={onClose}
       onBack={selected ? () => setSelected(null) : undefined}
       backLabel="Back to all trips"
+      footer={
+        undo && (
+          <div
+            role="status"
+            className="flex items-center justify-between rounded-xl bg-foreground px-4 py-2 text-sm text-background"
+          >
+            Deleted {undo.name}
+            <button className="font-bold underline" onClick={restore}>
+              Undo
+            </button>
+          </div>
+        )
+      }
     >
       <div className="flex flex-col gap-4 p-4">
       {selected ? (
@@ -211,17 +224,6 @@ export function TripHistory({
             {cursor && <li ref={sentinel} aria-hidden className="h-px" />}
           </ul>
         </>
-      )}
-      {undo && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-xl bg-foreground px-4 py-2 text-sm text-background"
-        >
-          Deleted {undo.name}
-          <button className="font-bold underline" onClick={restore}>
-            Undo
-          </button>
-        </div>
       )}
     </div>
     </Panel>
