@@ -65,7 +65,7 @@ export function TimePicker({
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={() => handleOpenChange(!open)}
-            className="flex h-full flex-1 items-center gap-3 text-left text-base font-normal"
+            className="flex h-full flex-1 items-center gap-3 text-left type-input font-normal"
           >
             <Clock className="size-4 text-primary" />
             <span className={value ? "" : "text-muted-foreground"}>{value ? fmtClock12(value) : "Set a time"}</span>
@@ -85,13 +85,13 @@ export function TimePicker({
         </WheelPickerWrapper>
         <div className="flex items-center justify-between px-1 pt-1">
           {value ? (
-            <button type="button" onClick={clear} className="text-sm text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={clear} className="type-body text-muted-foreground hover:text-foreground">
               Clear
             </button>
           ) : (
             <span />
           )}
-          <button type="button" onClick={done} className="text-sm font-medium text-primary">
+          <button type="button" onClick={done} className="type-body font-medium text-primary">
             Done
           </button>
         </div>

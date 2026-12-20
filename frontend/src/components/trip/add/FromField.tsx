@@ -54,7 +54,7 @@ export function FromField({
         >
           <LocateFixed className="size-4 text-primary" />
           <span className="flex-1">Current location</span>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-primary">
+          <span className="rounded-full bg-secondary px-2 py-0.5 type-meta font-semibold text-primary">
             {locating ? "Waiting for GPS" : "GPS"}
           </span>
         </button>
@@ -75,7 +75,7 @@ export function FromField({
           {!gpsBlocked && (
             <button
               type="button"
-              className="self-start px-1 text-xs font-semibold text-primary"
+              className="self-start px-1 type-meta font-semibold text-primary"
               onClick={onUseGps}
             >
               Use current location

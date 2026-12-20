@@ -37,7 +37,7 @@ export function LocationNotice({
         <button
           type="button"
           onClick={onEnterAddress}
-          className="col-start-2 mt-2 justify-self-start text-sm font-semibold text-primary"
+          className="col-start-2 mt-2 justify-self-start type-body font-semibold text-primary"
         >
           Enter an address instead
         </button>

@@ -11,6 +11,12 @@ React + TypeScript + Vite, Tailwind CSS v4, shadcn/ui. Use the `@/` import alias
 - Shared components are presentational: they take plain data and slots (`title`, `timing`, `footer`) and own no actions. A prop that only one caller needs means the design is wrong; give the component a clearer input instead.
 - Use theme tokens (`bg-card`, `ring-border`, `text-muted-foreground`), not raw colors.
 
+## Type
+
+- One font (Geist) and one scale, defined in `src/index.css`: `type-display`, `type-title`, `type-heading`, `type-input`, `type-body`, `type-meta`. Use only these for text size; no `text-xs`, `text-sm`, `text-base`, `text-lg` or pixel sizes in app code (the `components/ui/` primitives and the logo wordmark excepted).
+- Body text is the default (`type-body` on `body`). Weights: 400 text, 500 chips and buttons, 600 headings, labels and key times. No `font-bold` on words; `type-display` is the only bold.
+- Don't mix two `type-*` classes on one element, and don't pass one through `className` to a component that already sets one: `cn` can't tell which should win.
+
 ## React
 
 - Don't call setState synchronously in an effect. Derive the value during render, or split fetching from resetting.

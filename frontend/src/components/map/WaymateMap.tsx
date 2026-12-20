@@ -95,7 +95,7 @@ function MapStatus() {
   if (status !== APILoadingStatus.LOADED) {
     return (
       <div className="absolute inset-0 flex items-center justify-center" role="status">
-        <span className="animate-pulse text-sm text-muted-foreground">Loading map…</span>
+        <span className="animate-pulse type-body text-muted-foreground">Loading map…</span>
       </div>
     )
   }
@@ -107,8 +107,8 @@ function MapMessage({ title, detail }: { title: string; detail: string }) {
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-map-cream p-6" role="alert">
       <div className="max-w-sm rounded-xl border border-border bg-card p-5 text-center shadow-sm">
         <MapPinOff className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden />
-        <p className="font-semibold text-foreground">{title}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
+        <p className="type-heading text-foreground">{title}</p>
+        <p className="mt-1 type-body text-muted-foreground">{detail}</p>
       </div>
     </div>
   )

@@ -121,19 +121,19 @@ export function AddTripForm({
           className={fieldClass}
         />
         {rejected.arriveBy && (
-          <p className="px-1 text-xs text-destructive" role="alert">
+          <p className="px-1 type-meta text-destructive" role="alert">
             {rejected.arriveBy}
           </p>
         )}
       </Field>
 
       {rejected.form && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="type-body text-destructive" role="alert">
           {rejected.form}
         </p>
       )}
 
-      <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl text-base" disabled={!canSubmit}>
+      <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl" disabled={!canSubmit}>
         Find route
       </Button>
     </form>

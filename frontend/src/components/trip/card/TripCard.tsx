@@ -53,7 +53,7 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
   return (
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="min-w-0 text-base font-semibold">{title}</h3>
+        <h3 className="min-w-0 type-heading">{title}</h3>
         <Badge>
           <RouteIcon className="size-3" />
           {totalKm} km
@@ -61,15 +61,15 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
       </div>
 
       <StepTimeline
-        className="mt-3 text-xs"
+        className="mt-3"
         currentIndex={done ? legs.length + 1 : -1}
         items={[
           {
             title: source,
             trailing: (
-              <b className={leaveMissed ? "text-destructive" : "text-primary"}>
+              <span className={leaveMissed ? "font-semibold text-destructive" : "font-semibold text-primary"}>
                 {done ? "left" : "leave"} {timing.kind === "now" ? "now" : fmtTime(start)}
-              </b>
+              </span>
             ),
           },
           ...legs.map((leg, i) => ({
@@ -77,9 +77,9 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
             sub: `${leg.distanceKm} km · ${leg.minutes} min`,
             trailing:
               i === legs.length - 1 ? (
-                <b className="text-primary">
+                <span className="font-semibold text-primary">
                   {done ? "arrived" : "arrive"} {fmtTime(arriveAt)}
-                </b>
+                </span>
               ) : undefined,
           })),
         ]}

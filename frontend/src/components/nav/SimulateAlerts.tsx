@@ -31,13 +31,13 @@ export function SimulateAlerts({ status, onChange }: SimulateAlertsProps) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-lg ring-1 ring-border"
+        className="rounded-full bg-card px-3 py-1.5 type-meta font-medium shadow-lg ring-1 ring-border"
       >
         Simulation {open ? "▾" : "▸"}
       </button>
       {open && (
         <div className="flex max-w-[340px] flex-wrap gap-1.5 rounded-2xl bg-card p-2 shadow-lg ring-1 ring-border">
-          <p className="w-full px-1 text-[11px] text-muted-foreground">
+          <p className="w-full px-1 type-meta text-muted-foreground">
             Demo only: forces an alert state.
           </p>
           {OPTIONS.map((o) => (
@@ -46,7 +46,7 @@ export function SimulateAlerts({ status, onChange }: SimulateAlertsProps) {
               type="button"
               onClick={() => onChange(o.status)}
               className={cn(
-                "rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-border",
+                "rounded-full px-2.5 py-1 type-meta font-medium ring-1 ring-border",
                 status === o.status && "bg-primary text-primary-foreground"
               )}
             >

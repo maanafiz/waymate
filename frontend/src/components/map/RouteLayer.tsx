@@ -75,7 +75,7 @@ export function RouteLayer({ route, padding }: RouteLayerProps) {
           <div className="relative flex flex-col items-center">
             <PlaceBadge kind={kind} label={point.label} />
             {open === i && (
-              <span className="absolute top-full mt-1 rounded-full bg-card px-2 py-0.5 text-[11px] font-medium whitespace-nowrap shadow-md">
+              <span className="absolute top-full mt-1 rounded-full bg-card px-2 py-0.5 type-meta font-medium whitespace-nowrap shadow-md">
                 {point.label}
               </span>
             )}

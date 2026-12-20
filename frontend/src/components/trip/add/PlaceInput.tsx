@@ -172,21 +172,21 @@ export function PlaceInput({
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{s.name}</span>
                   {s.address && (
-                    <span className="block truncate text-xs text-muted-foreground">{s.address}</span>
+                    <span className="block truncate type-meta text-muted-foreground">{s.address}</span>
                   )}
                 </span>
               </li>
             ))}
           </ul>
           {items.length === 0 && (
-            <p className="px-3 py-3 text-sm text-muted-foreground" role="status">
+            <p className="px-3 py-3 type-body text-muted-foreground" role="status">
               {busy ? "Searching…" : "No places found"}
             </p>
           )}
         </PopoverContent>
       </Popover>
       {hint && (
-        <p className="px-1 text-xs text-muted-foreground" role={error ? "alert" : undefined}>
+        <p className="px-1 type-meta text-muted-foreground" role={error ? "alert" : undefined}>
           {hint}
         </p>
       )}

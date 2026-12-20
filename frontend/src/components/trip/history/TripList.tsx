@@ -60,8 +60,8 @@ function TripListItem({
       >
         <Thumb shape={trip.thumb} />
         <span className="flex-1">
-          <span className="block font-bold">{tripTitle(trip)}</span>
-          <span className="text-sm text-muted-foreground">
+          <span className="block type-heading">{tripTitle(trip)}</span>
+          <span className="type-meta text-muted-foreground">
             {fmtDate(trip.date)} · {trip.km} km
           </span>
         </span>
@@ -102,9 +102,9 @@ export function TripList({
           </li>
         ))}
       {more === "failed" && (
-        <li className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground">
+        <li className="flex items-center justify-center gap-2 py-2 type-body text-muted-foreground">
           Couldn't load more.
-          <button className="font-bold text-primary underline" onClick={onLoadMore}>
+          <button className="font-semibold text-primary underline" onClick={onLoadMore}>
             Retry
           </button>
         </li>

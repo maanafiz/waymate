@@ -70,11 +70,11 @@ export function Panel({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm leading-tight font-semibold">
+          <h2 className="truncate type-heading">
             {title}
           </h2>
           {subtitle && (
-            <p className="truncate text-[11px] font-medium text-primary">
+            <p className="truncate type-meta font-medium text-primary">
               {subtitle}
             </p>
           )}

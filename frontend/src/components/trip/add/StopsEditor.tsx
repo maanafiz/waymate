@@ -81,7 +81,7 @@ export function StopsEditor({
       <button
         type="button"
         onClick={() => onChange([...stops, { id: newStopId(), text: "" }])}
-        className="flex h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-200 bg-accent px-4 text-sm font-semibold text-primary"
+        className="flex h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-200 bg-accent px-4 type-body font-semibold text-primary"
       >
         <Plus className="size-4" /> Add stop
       </button>

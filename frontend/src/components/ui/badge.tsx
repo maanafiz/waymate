@@ -8,7 +8,7 @@ function Badge({ className, ...props }: React.ComponentProps<"span">) {
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 text-xs font-semibold text-amber-900",
+        "inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 type-meta font-semibold text-amber-900",
         className
       )}
       {...props}

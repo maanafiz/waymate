@@ -20,8 +20,8 @@ export function TripStats({
     >
       {stats.map((s) => (
         <div key={s.label} className="rounded-xl bg-background px-2 py-2 text-center">
-          <p className="text-base font-bold tabular-nums">{s.value}</p>
-          <p className="text-xs text-muted-foreground">{s.label}</p>
+          <p className="type-heading tabular-nums">{s.value}</p>
+          <p className="type-meta text-muted-foreground">{s.label}</p>
         </div>
       ))}
     </div>
