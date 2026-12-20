@@ -9,7 +9,7 @@ import { isPlaceChosen } from "./place-validation"
 import { StopsEditor } from "./StopsEditor"
 import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
-import type { TripRequest } from "./types"
+import type { TripRequest } from "@/domain/trip"
 import type { TripDraft } from "./use-trip-draft"
 
 export function AddTripForm({

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import type { Route } from "@/lib/route"
+import type { Route } from "@/domain/route"
 import type { CurrentLocation } from "@/hooks/useCurrentLocation"
 import { DrivingMapControls } from "./DrivingMapControls"
 import { NavBanner, type NavStatus } from "./NavBanner"

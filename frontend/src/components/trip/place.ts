@@ -1,5 +1,5 @@
 import type { TripCardLeg } from "./TripCard"
-import type { Trip } from "./types"
+import type { Trip } from "@/domain/trip"
 
 export const CURRENT_LOCATION = "Current location"
 

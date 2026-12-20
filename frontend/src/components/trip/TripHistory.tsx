@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { AlertTriangle, History, Route } from "lucide-react"
 import { toast } from "sonner"
-import type { Trip } from "./types"
+import type { Trip } from "@/domain/trip"
 import type { TripService } from "./tripService"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"

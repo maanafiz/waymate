@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { tripTitle } from "./place"
 import { fmtDate } from "./time"
 import type { MoreStatus } from "./use-trip-history"
-import type { Trip } from "./types"
+import type { Trip } from "@/domain/trip"
 
 // MOCK thumbnail: real mini-map needs the map + backend.
 function Thumb() {

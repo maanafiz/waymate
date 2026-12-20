@@ -1,4 +1,4 @@
-import type { Route } from "@/lib/route"
+import type { Route } from "@/domain/route"
 
 export interface TripPlan {
   /** When the trip leaves. The card works out the arrival from the route. */
