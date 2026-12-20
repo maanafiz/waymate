@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Flag } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { StepTimeline } from "@/components/nav/StepTimeline"
 import type { RouteResult } from "./types"
 
 function parse(hhmm: string, base: Date) {
@@ -57,23 +58,19 @@ export function RouteSummary({
         </span>
       </div>
 
-      <ol className="flex flex-col gap-3 text-sm">
-        {route.legs.map((leg, i) => {
-          const last = i === route.legs.length - 1
-          return (
-            <li key={i} className="flex items-center gap-3">
-              <span className="size-2.5 rounded-full bg-brand-amber" />
-              <span className={`flex-1 ${last ? "font-semibold" : ""}`}>{leg.label}</span>
-              <span className="text-muted-foreground">
-                {leg.distanceKm} km · {leg.minutes} min
-              </span>
-              <span className="w-16 text-right font-semibold text-primary">
-                {fmt(new Date(now.getTime() + cumulative[i] * 60000))}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
+      <StepTimeline
+        className="text-sm"
+        currentIndex={-1}
+        items={route.legs.map((leg, i) => ({
+          title: leg.label,
+          sub: `${leg.distanceKm} km · ${leg.minutes} min`,
+          trailing: (
+            <b className="text-primary">
+              {fmt(new Date(now.getTime() + cumulative[i] * 60000))}
+            </b>
+          ),
+        }))}
+      />
 
       {diffMin !== null && (
         <p
