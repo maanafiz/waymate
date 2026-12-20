@@ -50,6 +50,7 @@ export function TripDetail({
   }
 
   return (
+    <div className="flex flex-col gap-3">
     <TripCard
       eyebrow={fmtDate(trip.date)}
       distanceKm={trip.km}
@@ -68,18 +69,19 @@ export function TripDetail({
             ) : undefined,
         })),
       ]}
-      headerExtra={
-        <DeleteButton
-          size="icon-round"
-          aria-label={`Delete ${trip.name}`}
-          onClick={() => onDelete(trip)}
-        />
-      }
       actionLabel={repeating ? "Planning route…" : "Repeat this trip"}
       actionIcon={<Repeat className="size-4" />}
       actionDisabled={repeating}
       onAction={repeat}
       actionError={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
     />
+    <DeleteButton
+      size="xl"
+      label="Delete trip"
+      className="w-full"
+      aria-label={`Delete ${trip.name}`}
+      onClick={() => onDelete(trip)}
+    />
+    </div>
   )
 }
