@@ -1,0 +1,38 @@
+# Frontend rules
+
+React + TypeScript + Vite, Tailwind CSS v4, shadcn/ui. Use the `@/` import alias and `cn` from `@/lib/utils`.
+
+## Components
+
+- Before hand-building a UI piece, check whether shadcn has it (Skeleton, Badge, Empty, Alert, Spinner, Sonner, Dialog, Select, Tooltip...). If so, add it to `components/ui/` and use it.
+- If the same class string appears in two places, extract it into a component.
+- Skip a shadcn component when you would have to override most of its styles (for example `Card`), or when its behavior is wrong for the job (`Sheet` and `Dialog` are modal; the side `Panel` must leave the map usable).
+- Every file in `components/ui/` must be imported somewhere. Delete starter components nobody uses.
+- Shared components are presentational: they take plain data and slots (`title`, `timing`, `footer`) and own no actions. A prop that only one caller needs means the design is wrong; give the component a clearer input instead.
+- Use theme tokens (`bg-card`, `ring-border`, `text-muted-foreground`), not raw colors.
+
+## React
+
+- Don't call setState synchronously in an effect. Derive the value during render, or split fetching from resetting.
+- Don't create components during render.
+- Don't poll with an interval for something that happens at a known time; schedule one timeout.
+- No memoization without a measured reason.
+- Avoid non-null assertions (`!`); narrow with a local constant.
+- Derive values from the source data (totals, arrival times) instead of passing them in. Model states as a union (`now | scheduled | completed`), not as a timestamp compared with a live clock.
+- Use the shared time helpers (`components/trip/time.ts`). Format dates and times with the browser's locale, never a hard-coded one.
+
+## Mock data
+
+Anything fake is labelled `MOCK` (`mockAgent`, `mockTripService`, `mockRoute`) and sits behind an interface (`ChatAgent`, `TripService`), so the real service replaces it without UI changes. Keep it that way.
+
+## Removing code
+
+When a feature goes, delete its props, helpers, types, imports and CSS in the same change, then grep for leftovers.
+
+## Before merging
+
+All three must pass: `npx tsc -b`, `npx oxlint` (zero warnings) and `npm run build`. There are no tests yet, so say what you did not check in the browser.
+
+The Google Maps key only works on `http://localhost:5173`; test the map there.
+
+No accessibility work unless Mirza asks.
