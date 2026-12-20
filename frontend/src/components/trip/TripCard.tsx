@@ -52,7 +52,8 @@ export function TripCard({
         : mountedAt
   // Only a scheduled trip can miss its leave time; "now" and past trips never do.
   const leaveMissed = useHasPassed(
-    timing.kind === "scheduled" ? timing.leaveAt : null
+    timing.kind === "scheduled" ? timing.leaveAt : null,
+    mountedAt
   )
 
   const totalKm = Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10
