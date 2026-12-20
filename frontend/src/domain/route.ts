@@ -34,5 +34,5 @@ export interface Route {
   /** "HH:mm" in local time. */
   arriveBy?: string
   /** Where the route came from. "google" when the backend used the real routing provider. */
-  source: "mock" | "google"
+  source: "google"
 }

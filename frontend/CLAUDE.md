@@ -23,7 +23,7 @@ React + TypeScript + Vite, Tailwind CSS v4, shadcn/ui. Use the `@/` import alias
 
 ## Mock data
 
-Anything fake is labelled `MOCK` (`mockAgent`, `mockTripService`, `mockRoute`) and sits behind an interface (`ChatAgent`, `TripService`), so the real service replaces it without UI changes. Keep it that way.
+Anything fake is labelled `MOCK` (`mockChatAgent`) and sits behind an interface (`ChatAgent`), so the real service replaces it without UI changes. Trips, routes and History have no mock: they always use the backend. Keep it that way.
 
 ## Removing code
 

@@ -1,37 +1,8 @@
 import type { Route, RouteStep } from "@/domain/route"
 
-/**
- * The steps to drive, in order. Real steps are used when a leg has them.
- * Mock legs have none yet, so each gets two placeholder steps: carry on, then arrive.
- */
+/** The steps to drive, in order: each leg's own turn-by-turn steps, ending with its arrive step. */
 export function flattenSteps(route: Route): RouteStep[] {
-  const out: RouteStep[] = []
-  route.legs.forEach((leg) => {
-    if (leg.steps.length > 0) {
-      out.push(...leg.steps)
-      return
-    }
-    const metres = leg.distanceKm * 1000
-    const half = leg.minutes / 2
-    out.push(
-      {
-        instruction: "Continue straight",
-        maneuver: "straight",
-        distanceM: metres,
-        minutes: half,
-        pathIndex: 0,
-      },
-      {
-        instruction: `Arrive at ${leg.label}`,
-        maneuver: "arrive",
-        street: leg.label,
-        distanceM: 0,
-        minutes: leg.minutes - half,
-        pathIndex: 0,
-      }
-    )
-  })
-  return out
+  return route.legs.flatMap((leg) => leg.steps)
 }
 
 export interface Remaining {

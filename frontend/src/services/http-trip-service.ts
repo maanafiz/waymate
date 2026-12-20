@@ -23,7 +23,6 @@ interface ApiPreview {
   path: Route["path"]
   totalKm: number
   totalMinutes: number
-  source: string
 }
 interface ApiSummary {
   id: string
@@ -46,7 +45,6 @@ interface ApiDetail extends ApiSummary {
   origin: ApiOrigin
   legs: (ApiLeg & { id: string })[]
   path: Route["path"]
-  routeSource: string
 }
 
 /** Preview and read calls are safe to repeat; so is create, because it carries clientRequestId. */
@@ -65,7 +63,7 @@ const toLeg = (l: ApiLeg): RouteLeg => ({
 const originPoint = (o: ApiOrigin, fallback: RoutePoint): RoutePoint =>
   o.lat !== null && o.lng !== null ? { label: o.label ?? fallback.label, lat: o.lat, lng: o.lng } : fallback
 
-function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin, path: Route["path"], totalKm: number, totalMinutes: number, source: string): Route {
+function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin, path: Route["path"], totalKm: number, totalMinutes: number): Route {
   const last = legs.at(-1)?.stop
   return {
     id,
@@ -76,16 +74,16 @@ function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin
     totalKm,
     totalMinutes,
     arriveBy: req.arriveBy,
-    source: source === "google" ? "google" : "mock",
+    source: "google",
   }
 }
 
 function previewToRoute(req: TripRequest, p: ApiPreview): Route {
-  return toRoute(crypto.randomUUID(), req, p.legs, p.origin, p.path, p.totalKm, p.totalMinutes, p.source)
+  return toRoute(crypto.randomUUID(), req, p.legs, p.origin, p.path, p.totalKm, p.totalMinutes)
 }
 
 function detailToRoute(req: TripRequest, d: ApiDetail): Route {
-  return toRoute(d.id, req, d.legs, d.origin, d.path, d.km, d.minutes, d.routeSource)
+  return toRoute(d.id, req, d.legs, d.origin, d.path, d.km, d.minutes)
 }
 
 const saved = (d: ApiDetail): SavedTrip => ({ id: d.id, legIds: d.legs.map((l) => l.id) })
