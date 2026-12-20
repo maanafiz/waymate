@@ -26,3 +26,7 @@ export function createApp() {
   app.use(errorHandler)
   return app
 }
+
+// Vercel runs this file as the server entry, so it needs the app as the default export.
+// Local dev still starts through src/index.ts with app.listen().
+export default createApp()
