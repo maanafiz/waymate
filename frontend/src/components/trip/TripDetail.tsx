@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
+import { atClock } from "./time"
 import { TripCard } from "./TripCard"
 import type { Trip } from "./types"
 
@@ -26,9 +27,7 @@ export function TripDetail({
   const [repeating, setRepeating] = useState(false)
   const [repeatFailed, setRepeatFailed] = useState(false)
 
-  const [h, m] = trip.departedAt.split(":").map(Number)
-  const start = new Date(trip.date + "T00:00:00")
-  start.setHours(h, m, 0, 0)
+  const start = atClock(new Date(trip.date + "T00:00:00"), trip.departedAt)
 
   async function repeat() {
     setRepeating(true)
@@ -51,11 +50,13 @@ export function TripDetail({
         status="completed"
         eyebrow={fmtDate(trip.date)}
         hideTitle
-        actionLabel={repeating ? "Planning route…" : "Repeat this trip"}
-        actionIcon={<Repeat className="size-4" />}
-        actionDisabled={repeating}
-        onAction={repeat}
-        actionError={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
+        action={{
+          label: repeating ? "Planning route…" : "Repeat this trip",
+          icon: <Repeat className="size-4" />,
+          disabled: repeating,
+          onClick: repeat,
+          error: repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined,
+        }}
       />
       <DeleteButton
         size="xl"

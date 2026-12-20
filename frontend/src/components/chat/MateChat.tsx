@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/panel/Panel";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/lib/route";
-import { TripPlanCard } from "./TripPlanCard";
+import { TripCard } from "@/components/trip/TripCard";
 import type { Chat } from "./use-chat";
 
 interface MateChatProps {
@@ -96,9 +96,16 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
             </p>
             {m.tripPlan && (
               <div className="w-full">
-                <TripPlanCard
-                  plan={m.tripPlan}
-                  onStartTrip={(plan) => onStartTrip?.(plan.route)}
+                <TripCard
+                  from={m.tripPlan.route.origin.label}
+                  legs={m.tripPlan.route.legs}
+                  totalKm={m.tripPlan.route.totalKm}
+                  departAt={m.tripPlan.departAt}
+                  status="planned"
+                  action={{
+                    label: "Start trip",
+                    onClick: () => onStartTrip?.(m.tripPlan!.route),
+                  }}
                 />
               </div>
             )}
