@@ -36,11 +36,15 @@ function Thumb() {
 
 export function TripHistory({
   service,
-  onOpen,
+  onSelect,
+  onRepeat,
   onClose,
 }: {
   service: TripService
-  onOpen?: (trip: Trip) => void
+  /** Called when a trip is opened (the trip) or left (null). */
+  onSelect?: (trip: Trip | null) => void
+  /** Plan the same trip again and start it. */
+  onRepeat: (trip: Trip) => Promise<void>
   onClose: () => void
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
@@ -51,7 +55,11 @@ export function TripHistory({
   const sentinel = useRef<HTMLLIElement | null>(null)
   const busy = useRef(false)
   const gen = useRef(0)
-  const [selected, setSelected] = useState<Trip | null>(null)
+  const [selected, setSelectedState] = useState<Trip | null>(null)
+  const setSelected = (t: Trip | null) => {
+    setSelectedState(t)
+    onSelect?.(t)
+  }
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
@@ -130,10 +138,25 @@ export function TripHistory({
       icon={<History className="size-4" />}
       title={selected ? tripTitle(selected) : "Trip History"}
       onClose={onClose}
+      onBack={selected ? () => setSelected(null) : undefined}
+      backLabel="Back to all trips"
+      footer={
+        undo && (
+          <div
+            role="status"
+            className="flex items-center justify-between rounded-xl bg-foreground px-4 py-2 text-sm text-background"
+          >
+            Deleted {undo.name}
+            <button className="font-bold underline" onClick={restore}>
+              Undo
+            </button>
+          </div>
+        )
+      }
     >
       <div className="flex flex-col gap-4 p-4">
       {selected ? (
-        <TripDetail trip={selected} onBack={() => setSelected(null)} onDelete={remove} />
+        <TripDetail trip={selected} onDelete={remove} onRepeat={onRepeat} />
       ) : failed ? (
         <RouteError
           onRetry={() => {
@@ -167,7 +190,6 @@ export function TripHistory({
                   className="flex flex-1 items-center gap-3 text-left"
                   onClick={() => {
                     setSelected(t)
-                    onOpen?.(t)
                   }}
                   aria-label={`Open ${tripTitle(t)}`}
                 >
@@ -202,17 +224,6 @@ export function TripHistory({
             {cursor && <li ref={sentinel} aria-hidden className="h-px" />}
           </ul>
         </>
-      )}
-      {undo && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-xl bg-foreground px-4 py-2 text-sm text-background"
-        >
-          Deleted {undo.name}
-          <button className="font-bold underline" onClick={restore}>
-            Undo
-          </button>
-        </div>
       )}
     </div>
     </Panel>

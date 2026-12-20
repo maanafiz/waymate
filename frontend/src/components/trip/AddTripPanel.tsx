@@ -66,6 +66,8 @@ export function AddTripPanel({
       icon={<RouteIcon className="size-4" />}
       title="Add Trip"
       onClose={onClose}
+      onBack={state.kind === "form" || state.kind === "loading" ? undefined : back}
+      backLabel="Back to edit trip"
     >
       <div className="flex flex-col gap-4 p-4">
       {state.kind === "form" && (
@@ -73,7 +75,7 @@ export function AddTripPanel({
       )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
-        <RouteSummary route={state.route} arriveBy={req?.arriveBy} onChange={back} onStart={start} />
+        <RouteSummary route={state.route} from={req?.from ?? null} arriveBy={req?.arriveBy} onStart={start} />
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
       {state.kind === "error" && <RouteError onRetry={state.retry} />}
