@@ -31,7 +31,7 @@ When a feature goes, delete its props, helpers, types, imports and CSS in the sa
 
 ## Before merging
 
-All three must pass: `npx tsc -b`, `npx oxlint` (zero warnings) and `npm run build`. There are no tests yet, so say what you did not check in the browser.
+All four must pass: `npx tsc -b`, `npx oxlint` (zero warnings), `npm test` (vitest) and `npm run build`. Tests cover logic only (message-part guard, `useChat`, time helpers); say what you did not check in the browser.
 
 The Google Maps key only works on `http://localhost:5173`; test the map there.
 

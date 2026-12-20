@@ -1,0 +1,87 @@
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+import type { ChatAgent } from "@/services"
+import { useChat } from "./use-chat"
+
+const reply = { parts: [{ type: "text" as const, text: "hi there" }] }
+
+function agentWith(send: ChatAgent["send"]): ChatAgent {
+  return { greeting: "Hello", suggestions: [], send }
+}
+
+describe("useChat", () => {
+  it("starts with the greeting and adds the user message and the reply", async () => {
+    const send = vi.fn().mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+    expect(result.current.messages).toHaveLength(1)
+
+    await act(() => result.current.send("  take me home  "))
+    expect(result.current.messages.map((m) => m.role)).toEqual(["mate", "user", "mate"])
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: "take me home" }))
+    expect(result.current.pending).toBe(false)
+  })
+
+  it("uses one conversation id for the whole conversation", async () => {
+    const send = vi.fn().mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+    await act(() => result.current.send("one"))
+    await act(() => result.current.send("two"))
+    const ids = send.mock.calls.map(([input]) => input.conversationId)
+    expect(ids[0]).toBeTruthy()
+    expect(ids[0]).toBe(ids[1])
+  })
+
+  it("keeps the failed message so retry() re-sends it without duplicating it", async () => {
+    const send = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    await act(() => result.current.send("plan a trip"))
+    expect(result.current.error).toBeTruthy()
+    expect(result.current.messages.filter((m) => m.role === "user")).toHaveLength(1)
+
+    await act(async () => result.current.retry())
+    await waitFor(() => expect(result.current.pending).toBe(false))
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(send.mock.calls[1][0].message).toBe("plan a trip")
+    expect(result.current.error).toBeNull()
+    expect(result.current.messages.filter((m) => m.role === "user")).toHaveLength(1)
+    expect(result.current.messages.at(-1)?.role).toBe("mate")
+  })
+
+  it("does not send a second message while one is pending", async () => {
+    let resolve!: (r: typeof reply) => void
+    const send = vi.fn().mockImplementation(() => new Promise<typeof reply>((r) => (resolve = r)))
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    act(() => void result.current.send("first"))
+    await waitFor(() => expect(result.current.pending).toBe(true))
+    await act(() => result.current.send("second"))
+    expect(send).toHaveBeenCalledTimes(1)
+
+    await act(async () => resolve(reply))
+    await waitFor(() => expect(result.current.pending).toBe(false))
+  })
+
+  it("aborts on cancel() without showing an error", async () => {
+    const send = vi.fn().mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("x", "AbortError")))),
+    )
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    act(() => void result.current.send("hello"))
+    await waitFor(() => expect(result.current.pending).toBe(true))
+    act(() => result.current.cancel())
+    await waitFor(() => expect(result.current.pending).toBe(false))
+    expect(result.current.error).toBeNull()
+  })
+
+  it("replaces a malformed agent reply with plain text", async () => {
+    const send = vi.fn().mockResolvedValue({ parts: [{ type: "script", src: "evil" }] })
+    const { result } = renderHook(() => useChat(agentWith(send)))
+    await act(() => result.current.send("hi"))
+    const last = result.current.messages.at(-1)
+    expect(last?.parts).toHaveLength(1)
+    expect(last?.parts[0].type).toBe("text")
+  })
+})
