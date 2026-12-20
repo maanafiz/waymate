@@ -2,7 +2,7 @@ import { Circle, LocateFixed } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import type { LocationStatus } from "@/hooks/useCurrentLocation"
+import type { LocationStatus } from "@/hooks/use-current-location"
 
 type Props = {
   status: LocationStatus

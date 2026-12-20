@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Route } from "@/domain/route"
-import type { CurrentLocation } from "@/hooks/useCurrentLocation"
+import type { CurrentLocation } from "@/hooks/use-current-location"
 import { DrivingMapControls } from "./DrivingMapControls"
 import { NavBanner, type NavStatus } from "./NavBanner"
 import { ArrivedCard } from "./ArrivedCard"
