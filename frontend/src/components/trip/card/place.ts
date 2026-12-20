@@ -1,7 +1,7 @@
 import type { TripCardLeg } from "./TripCard"
 import { CURRENT_LOCATION, type Trip } from "@/domain/trip"
 
-/** "Current location to Avalon Mall": the default title for a trip with no name. */
+/** "123 Water St to Avalon Mall": the default title for a trip with no name ("Current location to …" if the start's address is unknown). */
 export function routeTitle(from: string | null, legs: TripCardLeg[]) {
   return `${from ?? CURRENT_LOCATION} to ${legs.at(-1)?.label ?? "…"}`
 }

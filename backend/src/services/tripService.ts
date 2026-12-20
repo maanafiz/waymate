@@ -44,7 +44,7 @@ export async function getTripDetail(
   if (!rows[0]) throw notFound()
   const [extra, stops] = await Promise.all([
     db.query(
-      `SELECT arrive_by, origin_lat, origin_lng, path_encoded, route_source, ended_at, created_at
+      `SELECT arrive_by, origin_lat, origin_lng, origin_gps, path_encoded, route_source, ended_at, created_at
        FROM trips WHERE id = $1`,
       [id],
     ),
@@ -54,7 +54,7 @@ export async function getTripDetail(
   return {
     ...summaryFrom(rows[0]),
     arriveBy: t.arrive_by ? String(t.arrive_by) : null,
-    origin: { label: rows[0].origin_label, lat: t.origin_lat, lng: t.origin_lng },
+    origin: { label: rows[0].origin_label, lat: t.origin_lat, lng: t.origin_lng, gps: t.origin_gps },
     legs: stops.rows.map((s) => ({
       id: s.id,
       label: s.label,
@@ -109,7 +109,7 @@ export async function listTrips(userId: string, limit: number, cursor?: string, 
   if (includeLegs && page.length > 0) {
     const ids = page.map((r) => r.id)
     const [origins, stops] = await Promise.all([
-      pool.query(`SELECT id, origin_lat, origin_lng, path_encoded FROM trips WHERE id = ANY($1::uuid[])`, [ids]),
+      pool.query(`SELECT id, origin_lat, origin_lng, origin_gps, path_encoded FROM trips WHERE id = ANY($1::uuid[])`, [ids]),
       pool.query(
         `SELECT id, trip_id, label, kind, lat, lng, leg_km, leg_minutes, arrived_at
          FROM trip_stops WHERE trip_id = ANY($1::uuid[]) ORDER BY trip_id, position`,
@@ -123,7 +123,12 @@ export async function listTrips(userId: string, limit: number, cursor?: string, 
     trips: page.map((r) => ({
       ...summaryFrom(r),
       ...(includeLegs && {
-        origin: { label: r.origin_label, lat: extras.get(r.id)?.origin_lat ?? null, lng: extras.get(r.id)?.origin_lng ?? null },
+        origin: {
+          label: r.origin_label,
+          lat: extras.get(r.id)?.origin_lat ?? null,
+          lng: extras.get(r.id)?.origin_lng ?? null,
+          gps: extras.get(r.id)?.origin_gps ?? false,
+        },
         thumb: thumbnail(decodePath(extras.get(r.id)?.path_encoded ?? '')),
         legs: (legsByTrip.get(r.id) ?? []).map((s) => ({
           id: s.id,
@@ -167,10 +172,11 @@ async function insertStops(db: Db, tripId: string, route: ComputedRoute, keep = 
   }
 }
 
-const routeColumns = (route: ComputedRoute) => [
+const routeColumns = (route: ComputedRoute, gps: boolean) => [
   route.origin.label,
   route.origin.lat,
   route.origin.lng,
+  gps,
   route.totalKm,
   route.totalMinutes,
   encodePath(route.path),
@@ -184,6 +190,7 @@ function samePlaces(trip: TripDetail, req: TripRequest) {
     a.label === b.label && a.lat === b.lat && a.lng === b.lng
   return (
     same(trip.origin, req.from) &&
+    trip.origin.gps === req.from.gps &&
     trip.legs.length === places.length &&
     trip.legs.every((l, i) => same({ label: l.label, lat: l.stop.lat, lng: l.stop.lng }, places[i])) &&
     (trip.arriveBy ?? null) === (req.arriveBy ?? null)
@@ -213,11 +220,11 @@ export async function createTrip(userId: string, body: CreateTripBody, provider:
   const id = await inTransaction(async (db) => {
     const { rows } = await db.query(
       `INSERT INTO trips (user_id, client_request_id, name, trip_date, departed_at, arrive_by,
-                          origin_label, origin_lat, origin_lng, total_km, total_minutes, path_encoded, route_source)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                          origin_label, origin_lat, origin_lng, origin_gps, total_km, total_minutes, path_encoded, route_source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (user_id, client_request_id) DO NOTHING
        RETURNING id`,
-      [userId, body.clientRequestId, body.name ?? body.to.label, date, departedAt, body.arriveBy ?? null, ...routeColumns(route)],
+      [userId, body.clientRequestId, body.name ?? body.to.label, date, departedAt, body.arriveBy ?? null, ...routeColumns(route, body.from.gps)],
     )
     if (!rows[0]) return null // a parallel retry won the race
     await insertStops(db, rows[0].id, route)
@@ -275,9 +282,9 @@ export async function replaceTrip(userId: string, id: string, body: ReplaceTripB
 
     await db.query(
       `UPDATE trips SET name = $3, arrive_by = $4, origin_label = $5, origin_lat = $6, origin_lng = $7,
-         total_km = $8, total_minutes = $9, path_encoded = $10, route_source = $11, updated_at = now()
+         origin_gps = $8, total_km = $9, total_minutes = $10, path_encoded = $11, route_source = $12, updated_at = now()
        WHERE id = $1 AND user_id = $2`,
-      [id, userId, name, body.arriveBy ?? null, ...routeColumns(route)],
+      [id, userId, name, body.arriveBy ?? null, ...routeColumns(route, body.from.gps)],
     )
     await db.query(`DELETE FROM trip_stops WHERE trip_id = $1`, [id])
     await insertStops(db, id, route, keep)

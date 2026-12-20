@@ -1,6 +1,6 @@
 import { ApiError, requestJson } from "@/api/client"
 import type { Route, RoutePoint } from "@/domain/route"
-import { CURRENT_LOCATION, NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
+import { NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
 import type { SavedTrip, TripService } from "./trip-service"
 
 // What the backend sends (backend/src/schemas/trip.ts), only the fields used here.
@@ -16,6 +16,8 @@ interface ApiOrigin {
   label: string | null
   lat: number | null
   lng: number | null
+  /** Missing on a preview: the request's own flag applies. */
+  gps?: boolean
 }
 interface ApiPreview {
   origin: ApiOrigin
@@ -61,7 +63,9 @@ const toLeg = (l: ApiLeg): RouteLeg => ({
 })
 
 const originPoint = (o: ApiOrigin, fallback: RoutePoint): RoutePoint =>
-  o.lat !== null && o.lng !== null ? { label: o.label ?? fallback.label, lat: o.lat, lng: o.lng } : fallback
+  o.lat !== null && o.lng !== null
+    ? { label: o.label ?? fallback.label, lat: o.lat, lng: o.lng, ...((o.gps ?? fallback.gps) && { gps: true }) }
+    : fallback
 
 function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin, path: Route["path"], totalKm: number, totalMinutes: number): Route {
   const last = legs.at(-1)?.stop
@@ -88,10 +92,10 @@ function detailToRoute(req: TripRequest, d: ApiDetail): Route {
 
 const saved = (d: ApiDetail): SavedTrip => ({ id: d.id, legIds: d.legs.map((l) => l.id) })
 
-/** A trip that started at "Current location" (or has no origin) has from = null. */
+/** A trip with no origin has from = null. One that started from GPS carries `gps`, and its label is the address. */
 function tripFrom(o: ApiOrigin, label: string | null): RoutePoint | null {
-  if (o.lat === null || o.lng === null || !o.label || o.label === CURRENT_LOCATION) return null
-  return { label: label ?? o.label, lat: o.lat, lng: o.lng }
+  if (o.lat === null || o.lng === null || !o.label) return null
+  return { label: label ?? o.label, lat: o.lat, lng: o.lng, ...(o.gps && { gps: true }) }
 }
 
 /** A list item becomes a trip with its legs (no steps), enough to draw, open and repeat it. */

@@ -1,17 +1,17 @@
 import type { RoutePoint, RouteStep } from "./route"
 
-/** What a trip starting at the device's position is called. */
+/** The label of a GPS start when its street address is not known. */
 export const CURRENT_LOCATION = "Current location"
 
-/** The start of a trip made from a GPS fix, not a picked place. */
-export const isCurrentLocation = (p: RoutePoint) => p.label === CURRENT_LOCATION
+/** The start of a trip made from a GPS fix, not a picked place. Its label is the address (or "Current location"). */
+export const isGpsStart = (p: RoutePoint) => p.gps === true
 
 /**
  * Every place carries its coordinates: the app resolves a picked place (or the
  * GPS fix) before asking for a route, and the server never looks names up.
  */
 export interface TripRequest {
-  /** The GPS fix for "Current location". */
+  /** The start. Marked `gps` when it is the device's fix. */
   from: RoutePoint
   to: RoutePoint
   stops: RoutePoint[]
@@ -43,7 +43,7 @@ export interface Trip {
   /** ISO date */
   date: string
   km: number
-  /** null means the trip started from the current location (a repeat starts from where you are then). */
+  /** Where the trip started. A GPS start (`gps`) is repeated from where you are then; null means unknown, treated the same. */
   from: RoutePoint | null
   to: string
   /** Legs in order; the last one ends at `to`. */

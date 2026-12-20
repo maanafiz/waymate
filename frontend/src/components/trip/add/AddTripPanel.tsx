@@ -3,7 +3,8 @@ import { Route as RouteIcon } from "lucide-react"
 import { fieldErrors, type FieldErrors } from "@/api/client"
 import type { Route, RoutePoint } from "@/domain/route"
 import type { LatLng } from "@/lib/geo"
-import { isCurrentLocation, NoRouteError, type RouteResult, type TripRequest } from "@/domain/trip"
+import { useReverseGeocode } from "@/hooks/use-reverse-geocode"
+import { NoRouteError, type RouteResult, type TripRequest } from "@/domain/trip"
 import type { TripService } from "@/services/trip-service"
 import { Panel } from "@/components/shared/Panel"
 import type { TripDraft } from "./use-trip-draft"
@@ -30,6 +31,7 @@ export function AddTripPanel({
   service: TripService
   onClose: () => void
   /** `from` is null when the trip starts from the current location. */
+  /** `from` is the start the person chose (marked `gps` for the device position). */
   onStartTrip: (route: Route, from: RoutePoint | null) => void
   /** Owned by the parent so the text survives closing the panel. */
   draft: TripDraft
@@ -39,6 +41,8 @@ export function AddTripPanel({
   focusFrom?: boolean
 }) {
   const [state, setState] = useState<State>({ kind: "form" })
+  // Here, not in the form, so going back from the summary does not look the address up again.
+  const { address, status: addressStatus } = useReverseGeocode(position)
 
   async function find(req: TripRequest) {
     setState({ kind: "loading" })
@@ -59,7 +63,7 @@ export function AddTripPanel({
   async function start(req: TripRequest) {
     setState({ kind: "loading" })
     try {
-      onStartTrip(await service.getDrivingRoute(req), isCurrentLocation(req.from) ? null : req.from)
+      onStartTrip(await service.getDrivingRoute(req), req.from)
     } catch (e) {
       const errors = fieldErrors(e)
       setState(errors ? { kind: "form", errors } : { kind: "error", action: "start", req })
@@ -78,13 +82,13 @@ export function AddTripPanel({
     >
       <div className="flex flex-col gap-4 p-4">
       {state.kind === "form" && (
-        <AddTripForm draft={draft} serverErrors={state.errors} onSubmit={find} position={position} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
+        <AddTripForm draft={draft} gpsAddress={address} gpsAddressStatus={addressStatus} serverErrors={state.errors} onSubmit={find} position={position} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />
       )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
         <RouteSummary
           route={state.route}
-          from={isCurrentLocation(state.req.from) ? null : state.req.from.label}
+          from={state.req.from.label}
           arriveBy={state.req.arriveBy}
           onStart={() => start(state.req)}
         />
