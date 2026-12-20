@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MOVE_THRESHOLD_M, needsLookup, shortAddress, type GeocodeResult } from "./address"
+import { addressWithin, MOVE_THRESHOLD_M, needsLookup, shortAddress, type GeocodeResult } from "./address"
 import { distanceM } from "./geo"
 
 const result = (formatted: string, parts: Record<string, string> = {}): GeocodeResult => ({
@@ -59,5 +59,19 @@ describe("shortAddress", () => {
 
   it("is null with no results", () => {
     expect(shortAddress([])).toBeNull()
+  })
+})
+
+describe("addressWithin", () => {
+  it("gives the address when the lookup answers in time", async () => {
+    await expect(addressWithin(() => Promise.resolve("123 Water St"), 50)).resolves.toBe("123 Water St")
+  })
+
+  it("gives null when the lookup fails", async () => {
+    await expect(addressWithin(() => Promise.reject(new Error("REQUEST_DENIED")), 50)).resolves.toBeNull()
+  })
+
+  it("gives null when the lookup is too slow", async () => {
+    await expect(addressWithin(() => new Promise(() => {}), 20)).resolves.toBeNull()
   })
 })

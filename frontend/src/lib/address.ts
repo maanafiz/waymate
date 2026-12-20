@@ -24,3 +24,20 @@ export function shortAddress(results: GeocodeResult[]): string | null {
   }
   return results[0]?.formatted_address || null
 }
+
+/** The result of `lookup`, or null if it fails or takes longer than `ms`. Never throws. */
+export function addressWithin(lookup: () => Promise<string | null>, ms: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms)
+    lookup().then(
+      (a) => {
+        clearTimeout(timer)
+        resolve(a)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve(null)
+      },
+    )
+  })
+}
