@@ -5,18 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/shared/Panel";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/domain/route";
-import { TripCard, TripCardAction } from "@/components/trip/card/TripCard";
-import { routeTitle } from "@/components/trip/card/place";
+import type { TripService } from "@/components/trip";
+import { TripPlanBlock } from "./TripPlanBlock";
 import type { Chat } from "./use-chat";
 
 interface MateChatProps {
   chat: Chat;
   onClose: () => void;
+  /** Finds the route for a plan Mate suggests. */
+  service: TripService;
+  /** Called once when a suggested plan's route is found, so the map can show it. */
+  onPreview?: (route: Route) => void;
   /** Called when the user taps Start trip on a plan. */
   onStartTrip?: (route: Route) => void;
 }
 
-export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
+export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: MateChatProps) {
   const {
     agent,
     messages,
@@ -25,6 +29,8 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
     pending,
     error,
     send,
+    retry,
+    cancel,
     submit: onSubmit,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -77,53 +83,51 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
       }
     >
       <div className="space-y-3 p-4" aria-live="polite">
-        {messages.map((m) => {
-          const plan = m.tripPlan;
-          return (
+        {messages.map((m) => (
           <div
             key={m.id}
-            className={cn(
-              "flex flex-col gap-2",
-              m.role === "user" && "items-end",
-            )}
+            className={cn("flex flex-col gap-2", m.role === "user" && "items-end")}
           >
-            <p
-              className={cn(
-                "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
-                m.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background ring-1 ring-border",
-              )}
-            >
-              {m.text}
-            </p>
-            {plan && (
-              <div className="w-full">
-                <TripCard
-                  title={routeTitle(plan.route.origin.label, plan.route.legs)}
-                  from={plan.route.origin.label}
-                  legs={plan.route.legs}
-                  timing={{ kind: "scheduled", leaveAt: plan.departAt }}
-                  footer={
-                    <TripCardAction
-                      label="Start trip"
-                      onClick={() => onStartTrip?.(plan.route)}
-                    />
-                  }
-                />
-              </div>
+            {m.parts.map((part, i) =>
+              part.type === "text" ? (
+                <p
+                  key={i}
+                  className={cn(
+                    "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
+                    m.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background ring-1 ring-border",
+                  )}
+                >
+                  {part.text}
+                </p>
+              ) : (
+                <div key={i} className="w-full">
+                  <TripPlanBlock
+                    part={part}
+                    service={service}
+                    onResolved={onPreview}
+                    onStart={(route) => onStartTrip?.(route)}
+                  />
+                </div>
+              ),
             )}
           </div>
-          );
-        })}
+        ))}
         {pending && (
           <p className="w-fit rounded-2xl bg-background px-3 py-2 text-xs text-muted-foreground ring-1 ring-border">
-            Mate is thinking…
+            Mate is thinking…{" "}
+            <button type="button" onClick={cancel} className="font-medium text-primary underline">
+              Stop
+            </button>
           </p>
         )}
         {error && (
           <p role="alert" className="text-xs text-destructive">
-            {error}
+            {error}{" "}
+            <button type="button" onClick={retry} className="font-medium underline">
+              Try again
+            </button>
           </p>
         )}
         <div ref={bottomRef} />
