@@ -1,4 +1,5 @@
-import { ArrowLeft, Clock, Flag, MapPin, Navigation, Trash2 } from "lucide-react"
+import { ArrowLeft, Clock, Flag, MapPin, Navigation } from "lucide-react"
+import { DeleteButton } from "@/components/ui/delete-button"
 import { Button } from "@/components/ui/button"
 import type { Trip } from "./types"
 
@@ -96,14 +97,7 @@ export function TripDetail({
         <Button className="h-11 flex-1 rounded-2xl">
           <Navigation className="size-4" /> Open on map
         </Button>
-        <Button
-          variant="outline"
-          className="h-11 rounded-2xl"
-          aria-label={`Delete ${trip.name}`}
-          onClick={() => onDelete(trip)}
-        >
-          <Trash2 className="size-4" /> Delete
-        </Button>
+        <DeleteButton size="label" label="Delete" aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
       </div>
     </div>
   )

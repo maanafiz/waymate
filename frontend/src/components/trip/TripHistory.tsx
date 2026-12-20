@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { History, Route, Trash2 } from "lucide-react"
+import { History, Route } from "lucide-react"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
+import { DeleteButton } from "@/components/ui/delete-button"
 import { Panel } from "@/components/panel/Panel"
 import { RouteError } from "./TripStates"
 import { TripDetail } from "./TripDetail"
@@ -131,13 +132,7 @@ export function TripHistory({
                     </span>
                   </span>
                 </button>
-                <button
-                  className="flex size-11 items-center justify-center rounded-full border-2 border-red-500 bg-card text-red-600 transition hover:bg-red-50"
-                  aria-label={`Delete ${tripTitle(t)}`}
-                  onClick={() => remove(t)}
-                >
-                  <Trash2 className="size-4" />
-                </button>
+                <DeleteButton aria-label={`Delete ${tripTitle(t)}`} onClick={() => remove(t)} />
               </li>
             ))}
           </ul>
