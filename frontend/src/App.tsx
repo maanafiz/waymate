@@ -29,10 +29,14 @@ function App() {
   const gpsBlocked = location.status === "denied" || location.status === "unavailable"
   // Owned here so the Mate chat and the Add Trip form keep their text when their panels close.
   const tripDraft = useTripDraft()
-  const session = useTripSession(tripService, () => {
-    close()
-    tripDraft.reset()
-  })
+  const session = useTripSession(
+    tripService,
+    () => {
+      close()
+      tripDraft.reset()
+    },
+    location.position,
+  )
   const { route, driving } = session
   const chat = useChat(chatAgent)
 
@@ -109,7 +113,7 @@ function App() {
       {view === "chat" && (
         <MateChat chat={chat} onClose={close} service={tripService} onPreview={session.setRoute} onStartTrip={(r) => session.startTrip(r, null)} />
       )}
-      {view === "add" && <AddTripPanel service={tripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
+      {view === "add" && <AddTripPanel service={tripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} position={location.position} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory
           service={tripService}
           onSelect={session.showTripOnMap}

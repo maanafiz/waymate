@@ -1,4 +1,5 @@
 import type { MessagePart } from "@/domain/chat"
+import type { RoutePoint } from "@/domain/route"
 import type { TripRequest } from "@/domain/trip"
 
 const MAX_TEXT = 4000
@@ -8,19 +9,31 @@ const MAX_STOPS = 10
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v)
 
-const isPlace = (v: unknown): v is string =>
-  typeof v === "string" && v.trim().length > 0 && v.length <= MAX_PLACE
+const inRange = (v: unknown, max: number): v is number =>
+  typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max
+
+/** A place needs a label and real coordinates; extra fields are dropped. */
+function parsePlace(v: unknown): RoutePoint | null {
+  if (!isRecord(v)) return null
+  const { label, lat, lng } = v
+  if (typeof label !== "string" || label.trim().length === 0 || label.length > MAX_PLACE) return null
+  if (!inRange(lat, 90) || !inRange(lng, 180)) return null
+  return { label, lat, lng }
+}
 
 function parseRequest(v: unknown): TripRequest | null {
   if (!isRecord(v)) return null
   const { from, to, stops, arriveBy } = v
-  if (!isPlace(to)) return null
-  if (from !== null && !isPlace(from)) return null
-  if (!Array.isArray(stops) || stops.length > MAX_STOPS || !stops.every(isPlace)) return null
+  const start = parsePlace(from)
+  const end = parsePlace(to)
+  if (!start || !end) return null
+  if (!Array.isArray(stops) || stops.length > MAX_STOPS) return null
+  const stopPoints = stops.map(parsePlace)
+  if (!stopPoints.every((p): p is RoutePoint => p !== null)) return null
   if (arriveBy !== undefined && (typeof arriveBy !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(arriveBy))) {
     return null
   }
-  return { from, to, stops, ...(arriveBy !== undefined && { arriveBy }) }
+  return { from: start, to: end, stops: stopPoints, ...(arriveBy !== undefined && { arriveBy }) }
 }
 
 function parsePart(v: unknown): MessagePart | null {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { parseMessageParts } from "./message-parts"
 
-const plan = { from: null, to: "Avalon Mall", stops: ["Fuel"], arriveBy: "16:30" }
+const at = (label: string, lat = 47.55, lng = -52.77) => ({ label, lat, lng })
+const plan = { from: at("Current location"), to: at("Avalon Mall"), stops: [at("Fuel")], arriveBy: "16:30" }
 
 describe("parseMessageParts", () => {
   it("keeps valid text and trip-plan parts", () => {
@@ -31,12 +32,16 @@ describe("parseMessageParts", () => {
 
   it("turns a malformed plan into plain text", () => {
     const cases = [
-      { to: "" },
-      { from: null, to: "A", stops: "B" },
-      { from: 5, to: "A", stops: [] },
-      { from: null, to: "A", stops: [], arriveBy: "25:99" },
-      { from: null, to: "A", stops: Array(11).fill("X") },
-      { from: null, to: "x".repeat(201), stops: [] },
+      { to: at("") },
+      { from: at("A"), to: at("B"), stops: "B" },
+      { from: "A", to: at("B"), stops: [] },
+      { from: at("A"), to: at("B"), stops: [], arriveBy: "25:99" },
+      { from: at("A"), to: at("B"), stops: Array(11).fill(at("X")) },
+      { from: at("A"), to: at("x".repeat(201)), stops: [] },
+      { from: at("A"), to: at("B", 91, 0), stops: [] },
+      { from: at("A"), to: at("B", 0, -181), stops: [] },
+      { from: at("A"), to: { label: "B", lat: "47", lng: -52 }, stops: [] },
+      { from: at("A"), to: at("B"), stops: ["Fuel"] },
     ]
     for (const request of cases) {
       expect(parseMessageParts([{ type: "trip-plan", request }])[0].type).toBe("text")
@@ -46,9 +51,9 @@ describe("parseMessageParts", () => {
     ).toBe("text")
   })
 
-  it("strips fields the model was not asked for, such as coordinates", () => {
+  it("strips fields the app does not use, such as a path", () => {
     const [part] = parseMessageParts([
-      { type: "trip-plan", request: { ...plan, path: [{ lat: 1, lng: 2 }] }, route: { evil: true } },
+      { type: "trip-plan", request: { ...plan, from: { ...plan.from, extra: 1 }, path: [{ lat: 1, lng: 2 }] }, route: { evil: true } },
     ])
     expect(part).toEqual({ type: "trip-plan", request: plan })
   })

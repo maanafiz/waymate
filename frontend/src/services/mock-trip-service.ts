@@ -1,4 +1,5 @@
-import { NoRouteError, type Trip, type TripRequest } from "@/domain/trip"
+import type { RoutePoint } from "@/domain/route"
+import { NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
 import { mockRoute } from "@/lib/mockRoute"
 import type { TripService } from "./trip-service"
 
@@ -8,7 +9,27 @@ import type { TripService } from "./trip-service"
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-let trips: Trip[] = [
+/** MOCK: made-up coordinates near downtown St. John's, stable for a given name. */
+function mockPlace(label: string): RoutePoint {
+  let h = 2166136261
+  for (const c of label.toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  h >>>= 0
+  return {
+    label,
+    lat: 47.5615 + ((h % 1000) / 1000 - 0.5) * 0.08,
+    lng: -52.7126 + (((h >>> 10) % 1000) / 1000 - 0.5) * 0.12,
+  }
+}
+
+/** A fake trip written with place names; coordinates are filled in below. */
+type MockTrip = Omit<Trip, "from"> & { from: string | null }
+const withCoords = (t: MockTrip): Trip => ({
+  ...t,
+  from: t.from ? mockPlace(t.from) : null,
+  legs: t.legs.map((l): RouteLeg => ({ ...l, stop: mockPlace(l.label) })),
+})
+
+const seed: MockTrip[] = [
   {
     id: "1", name: "Avalon Mall", date: "2026-12-17", km: 8.4,
     from: null, to: "Avalon Mall", departedAt: "10:15",
@@ -38,7 +59,7 @@ const places = [
   "Memorial University", "Churchill Square", "Quidi Vidi Village", "Topsail Beach",
   "Bowring Park", "Logy Bay", "Paradise Superstore", "Mount Pearl Frosty Fest",
 ]
-const older: Trip[] = Array.from({ length: 40 }, (_, i) => {
+const older: MockTrip[] = Array.from({ length: 40 }, (_, i) => {
   const to = places[i % places.length]
   const d = new Date("2026-12-08T12:00:00")
   d.setDate(d.getDate() - i * 2)
@@ -50,15 +71,15 @@ const older: Trip[] = Array.from({ length: 40 }, (_, i) => {
     legs: [{ label: to, distanceKm: km, minutes: Math.round(km * 2.5), steps: [] }],
   }
 })
-trips = [...trips, ...older]
+let trips: Trip[] = [...seed, ...older].map(withCoords)
 
 export const mockTripService: TripService = {
   async findRoute(req: TripRequest) {
     await wait(900)
-    const to = req.to.trim().toLowerCase()
+    const to = req.to.label.trim().toLowerCase()
     if (to === "error") throw new Error("Mock failure")
     if (to === "nowhere") throw new NoRouteError()
-    const labels = [...req.stops, req.to]
+    const labels = [...req.stops, req.to].map((p) => p.label)
     const legs = labels.map((label, i) => ({
       label,
       distanceKm: Math.round((2 + ((i * 37 + label.length * 13) % 60) / 10) * 10) / 10,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import type { RoutePoint } from "@/domain/route"
 
 export type PlaceSuggestion = {
   placeId: string
@@ -6,6 +7,8 @@ export type PlaceSuggestion = {
   address: string
   /** Full single-line text, used to fill the field. */
   text: string
+  /** Fetching its location here, inside the autocomplete session, keeps the billing as one session. */
+  place: google.maps.places.Place
 }
 
 /** ready: Places loaded. unavailable: no key, load failure or request failure, so fields fall back to plain text. */
@@ -71,6 +74,7 @@ export function usePlaces() {
             name: p.mainText?.text ?? p.text.text,
             address: p.secondaryText?.text ?? "",
             text: p.text.text,
+            place: p.toPlace(),
           },
         ]
       })
@@ -78,5 +82,13 @@ export function usePlaces() {
     [],
   )
 
-  return { status, newToken, suggest }
+  /** The place's coordinates. Throws if Google cannot give them. */
+  const locate = useCallback(async (s: PlaceSuggestion): Promise<RoutePoint> => {
+    await s.place.fetchFields({ fields: ["location"] })
+    const loc = s.place.location
+    if (!loc) throw new Error("Place has no location")
+    return { label: s.name, lat: loc.lat(), lng: loc.lng() }
+  }, [])
+
+  return { status, newToken, suggest, locate }
 }
