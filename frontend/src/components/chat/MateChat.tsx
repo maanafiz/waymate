@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/shared/Panel";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/domain/route";
-import type { TripService } from "@/components/trip";
+import type { TripService } from "@/services";
 import { TripPlanBlock } from "./TripPlanBlock";
 import type { Chat } from "./use-chat";
 

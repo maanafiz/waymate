@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import type { Route } from "@/domain/route"
 import type { Trip } from "@/domain/trip"
-import type { TripService } from "@/components/trip"
+import type { TripService } from "@/services"
 
 /** A trip being driven, and where it started (null = current location). */
 export interface DrivingTrip {

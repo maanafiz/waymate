@@ -2,7 +2,7 @@ import { useState } from "react"
 import { SparklesIcon, XIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
-import { mockAgent } from "@/components/chat/agent/mock-agent"
+import { chatAgent, tripService } from "@/services"
 import { useChat } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
@@ -15,7 +15,7 @@ import { useCurrentLocation } from "@/hooks/use-current-location"
 import { useTripSession } from "@/hooks/use-trip-session"
 import { useViewport } from "@/hooks/use-viewport"
 import { DrivingScreen } from "@/components/nav"
-import { AddTripPanel, TripHistory, mockTripService, useTripDraft } from "@/components/trip"
+import { AddTripPanel, TripHistory, useTripDraft } from "@/components/trip"
 
 type View = "chat" | "add" | "history" | null
 
@@ -29,12 +29,12 @@ function App() {
   const gpsBlocked = location.status === "denied" || location.status === "unavailable"
   // Owned here so the Mate chat and the Add Trip form keep their text when their panels close.
   const tripDraft = useTripDraft()
-  const session = useTripSession(mockTripService, () => {
+  const session = useTripSession(tripService, () => {
     close()
     tripDraft.reset()
   })
   const { route, driving } = session
-  const chat = useChat(mockAgent)
+  const chat = useChat(chatAgent)
 
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
   const { desktop, height } = useViewport()
@@ -107,11 +107,11 @@ function App() {
         )}
       </WaymateMap>
       {view === "chat" && (
-        <MateChat chat={chat} onClose={close} service={mockTripService} onPreview={session.setRoute} onStartTrip={(r) => session.startTrip(r, null)} />
+        <MateChat chat={chat} onClose={close} service={tripService} onPreview={session.setRoute} onStartTrip={(r) => session.startTrip(r, null)} />
       )}
-      {view === "add" && <AddTripPanel service={mockTripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
+      {view === "add" && <AddTripPanel service={tripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory
-          service={mockTripService}
+          service={tripService}
           onSelect={session.showTripOnMap}
           onClose={() => {
             session.clearHistoryRoute()

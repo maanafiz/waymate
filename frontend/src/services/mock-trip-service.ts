@@ -1,6 +1,6 @@
 import { NoRouteError, type Trip, type TripRequest } from "@/domain/trip"
 import { mockRoute } from "@/lib/mockRoute"
-import type { TripService } from "./tripService"
+import type { TripService } from "./trip-service"
 
 // MOCK DATA: no backend exists yet. Everything here is fake.
 // Type "nowhere" as destination to see the no-route state,
