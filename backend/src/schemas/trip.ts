@@ -87,6 +87,8 @@ const originSchema = z.object({
 export const tripListItem = tripSummary.extend({
   origin: originSchema.optional(),
   legs: z.array(legSchema.omit({ steps: true })).optional(),
+  /** The route's shape cut down to about 30 points, for a small drawing on each card. */
+  thumb: z.array(latLng).optional(),
 })
 
 export const tripList = z.object({

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { AppError, notFound } from '../errors.js'
 import { type Db, inTransaction, pool } from '../db/pool.js'
-import { decodePath, encodePath } from '../lib/polyline.js'
+import { decodePath, encodePath, type LatLng } from '../lib/polyline.js'
 import type { CreateTripBody, ReplaceTripBody, TripDetail, TripSummary } from '../schemas/trip.js'
 import type { Place, TripRequest } from '../schemas/common.js'
 import type { ComputedRoute, RouteProvider } from './routeProvider.js'
@@ -74,6 +74,12 @@ export async function getTripDetail(
 
 // ---------- history ----------
 
+/** Keep about 30 evenly spaced points of a path (always the first and the last). */
+function thumbnail(path: LatLng[], max = 30): LatLng[] {
+  if (path.length <= max) return path
+  return Array.from({ length: max }, (_, i) => path[Math.round((i * (path.length - 1)) / (max - 1))])
+}
+
 export async function listTrips(userId: string, limit: number, cursor?: string, includeLegs = false) {
   let after: [string, string, string] | null = null
   if (cursor) {
@@ -103,7 +109,7 @@ export async function listTrips(userId: string, limit: number, cursor?: string, 
   if (includeLegs && page.length > 0) {
     const ids = page.map((r) => r.id)
     const [origins, stops] = await Promise.all([
-      pool.query(`SELECT id, origin_lat, origin_lng FROM trips WHERE id = ANY($1::uuid[])`, [ids]),
+      pool.query(`SELECT id, origin_lat, origin_lng, path_encoded FROM trips WHERE id = ANY($1::uuid[])`, [ids]),
       pool.query(
         `SELECT id, trip_id, label, kind, lat, lng, leg_km, leg_minutes, arrived_at
          FROM trip_stops WHERE trip_id = ANY($1::uuid[]) ORDER BY trip_id, position`,
@@ -118,6 +124,7 @@ export async function listTrips(userId: string, limit: number, cursor?: string, 
       ...summaryFrom(r),
       ...(includeLegs && {
         origin: { label: r.origin_label, lat: extras.get(r.id)?.origin_lat ?? null, lng: extras.get(r.id)?.origin_lng ?? null },
+        thumb: thumbnail(decodePath(extras.get(r.id)?.path_encoded ?? '')),
         legs: (legsByTrip.get(r.id) ?? []).map((s) => ({
           id: s.id,
           label: s.label,

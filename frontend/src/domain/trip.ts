@@ -50,6 +50,8 @@ export interface Trip {
   legs: RouteLeg[]
   /** "HH:mm" departure time */
   departedAt: string
+  /** A few points of the route's shape, for the small drawing in History. */
+  thumb?: { lat: number; lng: number }[]
 }
 
 /** Thrown by TripService.findRoute when no driving route exists. */
