@@ -51,12 +51,15 @@ export function TripDetail({
 
   return (
     <TripCard
-      eyebrow={`Left ${fmtTime(start)} · ${fmtDate(trip.date)}`}
+      eyebrow={fmtDate(trip.date)}
       title={trip.to}
       distanceKm={trip.km}
       currentIndex={trip.legs.length + 1}
       items={[
-        { title: trip.from ?? "Current location" },
+        {
+          title: trip.from ?? "Current location",
+          trailing: <b className="text-primary">left {fmtTime(start)}</b>,
+        },
         ...trip.legs.map((leg, i) => ({
           title: leg.label,
           sub: `${leg.distanceKm} km · ${leg.minutes} min`,
