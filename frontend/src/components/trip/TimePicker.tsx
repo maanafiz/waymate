@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronRight, Clock, X } from "lucide-react"
+import { Clock } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { WheelPicker, WheelPickerWrapper, type WheelPickerOption } from "@/components/wheel-picker"
 import { cn } from "@/lib/utils"
@@ -79,13 +79,6 @@ export function TimePicker({
             <Clock className="size-4 text-primary" />
             <span className={value ? "" : "text-muted-foreground"}>{value ? label(value) : "Set a time"}</span>
           </button>
-          {value ? (
-            <button type="button" aria-label="Clear arrive by time" onClick={() => onChange("")}>
-              <X className="size-4" />
-            </button>
-          ) : (
-            <ChevronRight className="size-4" aria-hidden />
-          )}
         </div>
       </PopoverAnchor>
       <PopoverContent
