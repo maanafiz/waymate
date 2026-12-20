@@ -75,7 +75,7 @@ export function AddTripPanel({
       )}
       {state.kind === "loading" && <RouteLoading />}
       {state.kind === "summary" && (
-        <RouteSummary route={state.route} from={req?.from ?? null} arriveBy={req?.arriveBy} onStart={start} />
+        <RouteSummary route={state.route} from={req?.from ?? null} onStart={start} />
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
       {state.kind === "error" && <RouteError onRetry={state.retry} />}
