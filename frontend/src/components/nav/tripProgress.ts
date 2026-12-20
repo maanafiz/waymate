@@ -1,37 +1,8 @@
-import type { Route, RouteStep } from "@/lib/route"
+import type { Route, RouteStep } from "@/domain/route"
 
-/**
- * The steps to drive, in order. Real steps are used when a leg has them.
- * Mock legs have none yet, so each gets two placeholder steps: carry on, then arrive.
- */
+/** The steps to drive, in order: each leg's own turn-by-turn steps, ending with its arrive step. */
 export function flattenSteps(route: Route): RouteStep[] {
-  const out: RouteStep[] = []
-  route.legs.forEach((leg) => {
-    if (leg.steps.length > 0) {
-      out.push(...leg.steps)
-      return
-    }
-    const metres = leg.distanceKm * 1000
-    const half = leg.minutes / 2
-    out.push(
-      {
-        instruction: "Continue straight",
-        maneuver: "straight",
-        distanceM: metres,
-        minutes: half,
-        pathIndex: 0,
-      },
-      {
-        instruction: `Arrive at ${leg.label}`,
-        maneuver: "arrive",
-        street: leg.label,
-        distanceM: 0,
-        minutes: leg.minutes - half,
-        pathIndex: 0,
-      }
-    )
-  })
-  return out
+  return route.legs.flatMap((leg) => leg.steps)
 }
 
 export interface Remaining {
@@ -49,55 +20,7 @@ export function remainingFrom(steps: RouteStep[], index: number): Remaining {
   }
 }
 
-const clock = (d: Date) =>
-  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-
-export const formatClock = clock
-
-export function formatDuration(min: number): string {
-  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
-}
-
-/** Next occurrence of "HH:mm" at or after `now`. */
-function parseArriveBy(hhmm: string, now: Date): Date {
-  const [h, m] = hhmm.split(":").map(Number)
-  const d = new Date(now)
-  d.setHours(h, m, 0, 0)
-  if (d.getTime() < now.getTime() - 12 * 3600_000) d.setDate(d.getDate() + 1)
-  return d
-}
-
-const ON_TRACK_MIN = 3
-
-export type Punctuality = "late" | "early" | "on-track"
-
-export interface ArriveByNote {
-  kind: Punctuality
-  text: string
-}
-
-/**
- * Compares the estimated arrival with the user's "arrive by" time.
- * Wording is hedged on purpose: it's an estimate, never a promise.
- */
-export function arriveByNote(
-  eta: Date,
-  arriveBy: string | undefined,
-  now: Date
-): ArriveByNote | null {
-  if (!arriveBy) return null
-  const target = parseArriveBy(arriveBy, now)
-  const diff = Math.round((eta.getTime() - target.getTime()) / 60000)
-  const when = clock(target)
-  if (diff > ON_TRACK_MIN)
-    return {
-      kind: "late",
-      text: `You may be about ${formatDuration(diff)} late for your ${when} arrival.`,
-    }
-  if (diff < -ON_TRACK_MIN)
-    return {
-      kind: "early",
-      text: `You should arrive about ${formatDuration(-diff)} before ${when}.`,
-    }
-  return { kind: "on-track", text: `On track for your ${when} arrival.` }
+/** How many legs are finished when the step at `index` is current (the arrive step itself doesn't count yet). */
+export function arrivedLegsBefore(steps: RouteStep[], index: number): number {
+  return steps.slice(0, index).filter((s) => s.maneuver === "arrive").length
 }

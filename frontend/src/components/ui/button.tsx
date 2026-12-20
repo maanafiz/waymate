@@ -33,7 +33,6 @@ const buttonVariants = cva(
         "icon-lg": "size-9",
         "icon-xl": "size-11 rounded-full",
         "icon-round": "size-8 rounded-full",
-        xl: "h-11 gap-2 rounded-2xl px-4",
       },
     },
     defaultVariants: {
@@ -66,4 +65,4 @@ function Button({
   )
 }
 
-export { Button, buttonVariants }
+export { Button }

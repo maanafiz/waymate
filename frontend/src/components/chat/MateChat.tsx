@@ -2,20 +2,25 @@ import { useEffect, useRef } from "react";
 import { CompassIcon, SendIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/components/panel/Panel";
+import { Panel } from "@/components/shared/Panel";
 import { cn } from "@/lib/utils";
-import type { Route } from "@/lib/route";
-import { TripPlanCard } from "./TripPlanCard";
+import type { Route } from "@/domain/route";
+import type { TripService } from "@/services";
+import { TripPlanBlock } from "./TripPlanBlock";
 import type { Chat } from "./use-chat";
 
 interface MateChatProps {
   chat: Chat;
   onClose: () => void;
+  /** Finds the route for a plan Mate suggests. */
+  service: TripService;
+  /** Called once when a suggested plan's route is found, so the map can show it. */
+  onPreview?: (route: Route) => void;
   /** Called when the user taps Start trip on a plan. */
   onStartTrip?: (route: Route) => void;
 }
 
-export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
+export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: MateChatProps) {
   const {
     agent,
     messages,
@@ -24,6 +29,8 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
     pending,
     error,
     send,
+    retry,
+    cancel,
     submit: onSubmit,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -47,7 +54,7 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
                   type="button"
                   disabled={pending}
                   onClick={() => void send(s)}
-                  className="rounded-2xl bg-background px-3 py-1.5 text-left text-[11px] font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
+                  className="rounded-2xl bg-background px-3 py-1.5 text-left type-meta font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
                 >
                   {s}
                 </button>
@@ -60,7 +67,7 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Ask Mate…"
               aria-label="Message Mate"
-              className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <Button
               type="submit"
@@ -79,39 +86,48 @@ export function MateChat({ chat, onClose, onStartTrip }: MateChatProps) {
         {messages.map((m) => (
           <div
             key={m.id}
-            className={cn(
-              "flex flex-col gap-2",
-              m.role === "user" && "items-end",
-            )}
+            className={cn("flex flex-col gap-2", m.role === "user" && "items-end")}
           >
-            <p
-              className={cn(
-                "max-w-[85%] rounded-2xl px-3 py-2 text-xs",
-                m.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background ring-1 ring-border",
-              )}
-            >
-              {m.text}
-            </p>
-            {m.tripPlan && (
-              <div className="w-full">
-                <TripPlanCard
-                  plan={m.tripPlan}
-                  onStartTrip={(plan) => onStartTrip?.(plan.route)}
-                />
-              </div>
+            {m.parts.map((part, i) =>
+              part.type === "text" ? (
+                <p
+                  key={i}
+                  className={cn(
+                    "max-w-[85%] rounded-2xl px-3 py-2 type-body",
+                    m.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-background ring-1 ring-border",
+                  )}
+                >
+                  {part.text}
+                </p>
+              ) : (
+                <div key={i} className="w-full">
+                  <TripPlanBlock
+                    part={part}
+                    service={service}
+                    onResolved={onPreview}
+                    onStart={(route) => onStartTrip?.(route)}
+                  />
+                </div>
+              ),
             )}
           </div>
         ))}
         {pending && (
-          <p className="w-fit rounded-2xl bg-background px-3 py-2 text-xs text-muted-foreground ring-1 ring-border">
-            Mate is thinking…
+          <p className="w-fit rounded-2xl bg-background px-3 py-2 type-body text-muted-foreground ring-1 ring-border">
+            Mate is thinking…{" "}
+            <button type="button" onClick={cancel} className="font-medium text-primary underline">
+              Stop
+            </button>
           </p>
         )}
         {error && (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
+          <p role="alert" className="type-body text-destructive">
+            {error}{" "}
+            <button type="button" onClick={retry} className="font-medium underline">
+              Try again
+            </button>
           </p>
         )}
         <div ref={bottomRef} />

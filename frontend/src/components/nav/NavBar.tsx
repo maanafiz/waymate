@@ -2,13 +2,12 @@ import { useState } from "react"
 import { ChevronUp, Flag } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import type { RouteStep } from "@/lib/route"
+import type { RouteStep } from "@/domain/route"
 import { cn } from "@/lib/utils"
-import { formatDistance } from "./format"
-import { StepTimeline } from "./StepTimeline"
+import { fmtTime, formatDistance, formatDuration } from "@/lib/format"
+import { Badge } from "@/components/ui/badge"
+import { StepTimeline } from "@/components/shared/StepTimeline"
 import {
-  formatClock,
-  formatDuration,
   type Remaining,
 } from "./tripProgress"
 
@@ -43,23 +42,23 @@ export function NavBar({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-lg leading-tight font-bold tabular-nums">
+          <p className="type-title tabular-nums">
             {formatDuration(remaining.minutes)} · {remaining.km} km
           </p>
         </div>
-        <span
-          className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground tabular-nums"
+        <Badge
+          className="px-3 text-accent-foreground tabular-nums"
           title="Estimated arrival"
         >
           <Flag className="size-4" aria-hidden />
           <span className="sr-only">Arrive about </span>
-          {formatClock(eta)}
-        </span>
+          {fmtTime(eta)}
+        </Badge>
       </div>
 
       {showSteps && (
         <StepTimeline
-          className="max-h-[30svh] overflow-y-auto rounded-2xl bg-background px-3 py-3 text-sm ring-1 ring-border"
+          className="max-h-[30svh] overflow-y-auto rounded-2xl bg-background px-3 py-3 ring-1 ring-border"
           currentIndex={currentIndex}
           items={steps.map((s) => ({
             title: s.instruction,
@@ -71,10 +70,10 @@ export function NavBar({
 
       {confirming ? (
         <div className="flex flex-col gap-2 rounded-2xl bg-red-50 p-3">
-          <p className="text-sm font-semibold text-destructive">
+          <p className="type-body font-semibold text-destructive">
             End this trip?
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="type-meta text-muted-foreground">
             It will be saved to your trip history.
           </p>
           <div className="mt-1 flex gap-2">

@@ -1,8 +1,8 @@
 import { CircleCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { TripStats } from "@/components/trip/TripStats"
-import { formatDuration } from "./tripProgress"
+import { TripStats } from "@/components/shared/TripStats"
+import { formatDuration } from "@/lib/format"
 
 export interface ArrivedCardProps {
   destination: string
@@ -29,8 +29,8 @@ export function ArrivedCard({
       >
         <CircleCheck className="size-12 text-green-600" aria-hidden />
         <div>
-          <h2 className="text-xl font-semibold">You've arrived</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{destination}</p>
+          <h2 className="type-title">You've arrived</h2>
+          <p className="mt-1 type-body text-muted-foreground">{destination}</p>
         </div>
         <TripStats
           className="w-full"
