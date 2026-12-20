@@ -3,6 +3,7 @@ import { Repeat } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
+import { TripStats } from "./TripStats"
 import type { Trip } from "./types"
 
 const fmtDate = (iso: string) =>
@@ -69,14 +70,7 @@ export function TripDetail({
           <DeleteButton aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {stats.map((s) => (
-            <div key={s.label} className="rounded-xl bg-background px-2 py-2 text-center">
-              <p className="text-base font-bold tabular-nums">{s.value}</p>
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-            </div>
-          ))}
-        </div>
+        <TripStats stats={stats} />
 
         <StepTimeline
           className="text-sm"
