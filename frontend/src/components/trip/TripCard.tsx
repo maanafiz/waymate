@@ -2,21 +2,35 @@ import type { ReactNode } from "react"
 import { RouteIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { StepTimeline, type TimelineItem } from "@/components/nav/StepTimeline"
+import { StepTimeline } from "@/components/nav/StepTimeline"
+
+const CURRENT_LOCATION = "Current location"
+
+const fmtTime = (d: Date) =>
+  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+
+export interface TripCardLeg {
+  label: string
+  distanceKm: number
+  minutes: number
+}
 
 export interface TripCardProps {
-  /** Small amber label above the title (optional), e.g. a date. */
+  /** Where the trip starts; null means the current location. */
+  from: string | null
+  /** In order; the last leg ends at the destination. */
+  legs: TripCardLeg[]
+  totalKm: number
+  /** When the trip leaves (planned) or left (completed). */
+  departAt: Date
+  /** "planned": hollow circles, "leave / arrive". "completed": filled circles, "left / arrived". */
+  status: "planned" | "completed"
+  /** Small label above the title, e.g. a date. */
   eyebrow?: string
-  /** Omit when the surrounding screen already shows the title (e.g. a panel header). */
-  title?: string
-  distanceKm: number
-  items: TimelineItem[]
-  /** Timeline progress: -1 = planned (all hollow), items.length = finished (all filled). */
-  currentIndex: number
+  /** Hide the "source to destination" title when the screen around it already shows it. */
+  hideTitle?: boolean
   /** A line between the timeline and the button, e.g. "On time". */
   note?: ReactNode
-  /** Extra control after the distance tag, e.g. a delete button. */
-  headerExtra?: ReactNode
   actionLabel: string
   actionIcon?: ReactNode
   actionDisabled?: boolean
@@ -26,23 +40,30 @@ export interface TripCardProps {
 }
 
 /**
- * The one trip view: Mate chat plan, Add Trip confirmation and Trip History
- * details all render this card.
+ * The one trip view, shared by the Mate chat plan, the Add Trip confirmation
+ * and Trip History details. Screens pass in the trip; the card builds the
+ * title, the timeline, the times and the progress state itself.
  */
 export function TripCard({
+  from,
+  legs,
+  totalKm,
+  departAt,
+  status,
   eyebrow,
-  title,
-  distanceKm,
-  items,
-  currentIndex,
+  hideTitle,
   note,
-  headerExtra,
   actionLabel,
   actionIcon,
   actionDisabled,
   onAction,
   actionError,
 }: TripCardProps) {
+  const done = status === "completed"
+  const source = from ?? CURRENT_LOCATION
+  const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
+  const arriveAt = new Date(departAt.getTime() + totalMinutes * 60000)
+
   return (
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-center justify-between gap-2">
@@ -52,18 +73,42 @@ export function TripCard({
               {eyebrow}
             </p>
           )}
-          {title && <h3 className="text-base font-semibold">{title}</h3>}
+          {!hideTitle && (
+            <h3 className="text-base font-semibold">
+              {source} to {legs.at(-1)?.label}
+            </h3>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="flex items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 text-xs font-semibold text-amber-900">
-            <RouteIcon className="size-3" />
-            {distanceKm} km
-          </span>
-          {headerExtra}
-        </div>
+        <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-accent px-2.5 py-1 text-xs font-semibold text-amber-900">
+          <RouteIcon className="size-3" />
+          {totalKm} km
+        </span>
       </div>
 
-      <StepTimeline className="mt-3 text-xs" currentIndex={currentIndex} items={items} />
+      <StepTimeline
+        className="mt-3 text-xs"
+        currentIndex={done ? legs.length + 1 : -1}
+        items={[
+          {
+            title: source,
+            trailing: (
+              <b className="text-primary">
+                {done ? "left" : "leave"} {fmtTime(departAt)}
+              </b>
+            ),
+          },
+          ...legs.map((leg, i) => ({
+            title: leg.label,
+            sub: `${leg.distanceKm} km · ${leg.minutes} min`,
+            trailing:
+              i === legs.length - 1 ? (
+                <b className="text-primary">
+                  {done ? "arrived" : "arrive"} {fmtTime(arriveAt)}
+                </b>
+              ) : undefined,
+          })),
+        ]}
+      />
 
       {note}
 

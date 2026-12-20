@@ -12,9 +12,6 @@ const fmtDate = (iso: string) =>
     year: "numeric",
   })
 
-const fmtTime = (d: Date) =>
-  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-
 /** Detail body for one past trip. Rendered inside the Trip History panel. */
 export function TripDetail({
   trip,
@@ -33,11 +30,6 @@ export function TripDetail({
   const start = new Date(trip.date + "T00:00:00")
   start.setHours(h, m, 0, 0)
 
-  const arrivals = trip.legs.map((_, i) => {
-    const min = trip.legs.slice(0, i + 1).reduce((s, l) => s + l.minutes, 0)
-    return new Date(start.getTime() + min * 60000)
-  })
-
   async function repeat() {
     setRepeating(true)
     setRepeatFailed(false)
@@ -51,37 +43,27 @@ export function TripDetail({
 
   return (
     <div className="flex flex-col gap-3">
-    <TripCard
-      eyebrow={fmtDate(trip.date)}
-      distanceKm={trip.km}
-      currentIndex={trip.legs.length + 1}
-      items={[
-        {
-          title: trip.from ?? "Current location",
-          trailing: <b className="text-primary">left {fmtTime(start)}</b>,
-        },
-        ...trip.legs.map((leg, i) => ({
-          title: leg.label,
-          sub: `${leg.distanceKm} km · ${leg.minutes} min`,
-          trailing:
-            i === trip.legs.length - 1 ? (
-              <b className="text-primary">arrived {fmtTime(arrivals[i])}</b>
-            ) : undefined,
-        })),
-      ]}
-      actionLabel={repeating ? "Planning route…" : "Repeat this trip"}
-      actionIcon={<Repeat className="size-4" />}
-      actionDisabled={repeating}
-      onAction={repeat}
-      actionError={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
-    />
-    <DeleteButton
-      size="xl"
-      label="Delete trip"
-      className="w-full"
-      aria-label={`Delete ${trip.name}`}
-      onClick={() => onDelete(trip)}
-    />
+      <TripCard
+        from={trip.from}
+        legs={trip.legs}
+        totalKm={trip.km}
+        departAt={start}
+        status="completed"
+        eyebrow={fmtDate(trip.date)}
+        hideTitle
+        actionLabel={repeating ? "Planning route…" : "Repeat this trip"}
+        actionIcon={<Repeat className="size-4" />}
+        actionDisabled={repeating}
+        onAction={repeat}
+        actionError={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
+      />
+      <DeleteButton
+        size="xl"
+        label="Delete trip"
+        className="w-full"
+        aria-label={`Delete ${trip.name}`}
+        onClick={() => onDelete(trip)}
+      />
     </div>
   )
 }

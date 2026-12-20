@@ -5,6 +5,12 @@ import type { ChatAgent } from "./types"
  * returns the same canned Avalon Mall plan from the Figma design.
  * Replace with a real ChatAgent once the backend exists.
  */
+const todayAt = (h: number, m: number) => {
+  const d = new Date()
+  d.setHours(h, m, 0, 0)
+  return d
+}
+
 export const mockAgent: ChatAgent = {
   greeting: "Where are we going today?",
   suggestions: [
@@ -16,8 +22,7 @@ export const mockAgent: ChatAgent = {
       text: "Here's a plan that fits. (mock reply)",
       tripPlan: {
         destination: "Avalon Mall",
-        departAt: "3:57 PM",
-        arriveAt: "4:22 PM",
+        departAt: todayAt(15, 57),
         route: mockRoute,
       },
     }
