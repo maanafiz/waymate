@@ -17,13 +17,11 @@ const moveBtn =
 export function AddTripForm({
   draft,
   onSubmit,
-  disabled,
   gpsBlocked,
   focusFrom,
 }: {
   draft: TripDraft
   onSubmit: (req: TripRequest) => void
-  disabled?: boolean
   /** Location is denied or unavailable, so From must be typed. */
   gpsBlocked?: boolean
   /** Start with From open for typing and focused (e.g. from the location banner). */
@@ -46,7 +44,7 @@ export function AddTripForm({
   // If suggestions are unavailable, typed text is accepted so the app stays usable.
   const needsPick = places.status === "ready"
   const ok = (p: PlaceValue) => p.text.trim().length > 0 && (!needsPick || !!p.placeId)
-  const canSubmit = (useGps || ok(from)) && ok(to) && stops.every(ok) && !disabled
+  const canSubmit = (useGps || ok(from)) && ok(to) && stops.every(ok)
   const pickError = (p: PlaceValue) =>
     tried && p.text.trim() && !ok(p) ? "Choose a place from the list" : undefined
 

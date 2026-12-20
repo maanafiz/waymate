@@ -67,7 +67,6 @@ export const mockTripService: TripService = {
     }))
     return {
       legs,
-      totalKm: Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10,
       totalMinutes: legs.reduce((s, l) => s + l.minutes, 0),
     }
   },
