@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ChevronRight, History, Route, Trash2 } from "lucide-react"
+import { History, Route, Trash2 } from "lucide-react"
 import type { Trip } from "./types"
 import type { TripService } from "./tripService"
 import { Panel } from "@/components/panel/Panel"
@@ -111,7 +111,7 @@ export function TripHistory({
             {trips.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2"
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2 transition hover:border-primary/40 hover:bg-accent/50 hover:shadow-md"
               >
                 <button
                   className="flex flex-1 items-center gap-3 text-left"
@@ -128,10 +128,9 @@ export function TripHistory({
                       {date(t.date)} · {t.km} km
                     </span>
                   </span>
-                  <ChevronRight className="size-4" />
                 </button>
                 <button
-                  className="flex size-11 items-center justify-center rounded-full border border-border bg-accent text-primary"
+                  className="flex size-11 items-center justify-center rounded-full border-2 border-red-500 bg-card text-red-600 transition hover:bg-red-50"
                   aria-label={`Delete ${t.name}`}
                   onClick={() => remove(t)}
                 >
