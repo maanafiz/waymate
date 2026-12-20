@@ -11,7 +11,7 @@ export function TripPlanCard({ plan, onStartTrip }: TripPlanCardProps) {
   const legs = plan.route.legs
   return (
     <TripCard
-      eyebrow="Trip plan"
+      eyebrow={`Leave ${plan.departAt}`}
       title={plan.destination}
       distanceKm={plan.route.totalKm}
       currentIndex={-1}

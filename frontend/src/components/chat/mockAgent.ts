@@ -16,6 +16,7 @@ export const mockAgent: ChatAgent = {
       text: "Here's a plan that fits. (mock reply)",
       tripPlan: {
         destination: "Avalon Mall",
+        departAt: "3:57 PM",
         arriveAt: "4:22 PM",
         route: mockRoute,
       },
