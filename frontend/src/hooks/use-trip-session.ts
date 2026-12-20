@@ -4,6 +4,7 @@ import type { RoutePoint } from "@/domain/route"
 import { toast } from "sonner"
 import { CURRENT_LOCATION, type Trip, type TripRequest, type TripStatus } from "@/domain/trip"
 import type { LatLng } from "@/lib/geo"
+import { addressForStart } from "@/lib/reverse-geocode"
 import type { SavedTrip, TripService } from "@/services"
 
 /** A trip being driven, and where it started (null = unknown, treated as the current location). */
@@ -117,16 +118,20 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     const request = requestFromRoute(r, from)
     const startedAt = new Date()
     const clientRequestId = crypto.randomUUID()
+    // A start with no address yet (null = current location) looks it up, once, without holding up the drive.
+    const address = request && !from ? addressForStart(request.from) : null
     saving.current = request && {
-      create: () =>
-        service.startTrip({
+      create: async () => {
+        const label = await address
+        return service.startTrip({
           clientRequestId,
-          request,
+          request: label ? { ...request, from: { ...request.from, label } } : request,
           route: r,
           name: r.destination.label,
           date: startedAt.toLocaleDateString("en-CA"),
           departedAt: startedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-        }),
+        })
+      },
     }
     saved()?.catch(() => toast.error("Couldn't save this trip. We'll try again."))
   }
@@ -134,8 +139,12 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
   async function repeatTrip(t: Trip) {
     const request = requestFor(t)
     if (!request) throw new Error("This trip needs your location or its places' coordinates")
-    const r = await service.getDrivingRoute(request)
-    startTrip(r, request.from)
+    // A GPS start gets the address of where you are now, looked up while the route is worked out.
+    const [r, address] = await Promise.all([
+      service.getDrivingRoute(request),
+      request.from.gps ? addressForStart(request.from) : null,
+    ])
+    startTrip(r, address ? { ...request.from, label: address } : request.from)
   }
 
   /** The driver reached stop `legIndex` (the last one is the destination). Best effort. */
