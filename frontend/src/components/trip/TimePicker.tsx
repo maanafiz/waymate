@@ -3,8 +3,7 @@ import { Clock } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { WheelPicker, WheelPickerWrapper, type WheelPickerOption } from "@/components/wheel-picker"
 import { cn } from "@/lib/utils"
-
-const pad = (n: number) => String(n).padStart(2, "0")
+import { defaultArriveBy, fmtClock12, from12h, pad2, to12h } from "./time"
 
 const HOURS: WheelPickerOption<number>[] = Array.from({ length: 12 }, (_, i) => ({
   value: i + 1,
@@ -12,61 +11,42 @@ const HOURS: WheelPickerOption<number>[] = Array.from({ length: 12 }, (_, i) => 
 }))
 const MINUTES: WheelPickerOption<number>[] = Array.from({ length: 12 }, (_, i) => ({
   value: i * 5,
-  label: pad(i * 5),
+  label: pad2(i * 5),
 }))
 const PERIODS: WheelPickerOption<string>[] = [
   { value: "AM", label: "AM" },
   { value: "PM", label: "PM" },
 ]
 
-/** "HH:mm" (24 h) into 12 h parts. */
-function parts(value: string) {
-  const [h, m] = value.split(":").map(Number)
-  return { hour: h % 12 || 12, minute: m, period: h >= 12 ? "PM" : "AM" }
-}
-
-function toValue(hour: number, minute: number, period: string) {
-  return `${pad((hour % 12) + (period === "PM" ? 12 : 0))}:${pad(minute)}`
-}
-
-function label(value: string) {
-  const { hour, minute, period } = parts(value)
-  return `${hour}:${pad(minute)} ${period}`
-}
-
-/** One hour from now, rounded up to the next 5 minutes. */
-function defaultTime() {
-  const d = new Date(Date.now() + 60 * 60000)
-  d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 /** Time-of-day field with a wheel picker. value is "HH:mm" or "". */
 export function TimePicker({
   value,
   onChange,
-  field,
+  label,
+  className,
 }: {
   value: string
   onChange: (v: string) => void
-  field: string
+  /** Names the field, e.g. "Arrive by". */
+  label: string
+  className?: string
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value || "")
-  const cur = parts(draft || defaultTime())
+  const cur = to12h(draft || defaultArriveBy())
 
   function set(next: Partial<typeof cur>) {
     const n = { ...cur, ...next }
-    setDraft(toValue(n.hour, n.minute, n.period))
+    setDraft(from12h(n.hour, n.minute, n.period))
   }
 
   function handleOpenChange(next: boolean) {
-    if (next) setDraft(value || defaultTime()) // wheels start from the saved time
+    if (next) setDraft(value || defaultArriveBy()) // wheels start from the saved time
     setOpen(next) // closing any other way cancels: draft is dropped
   }
 
   function done() {
-    onChange(draft || defaultTime())
+    onChange(draft || defaultArriveBy())
     setOpen(false)
   }
 
@@ -78,24 +58,24 @@ export function TimePicker({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverAnchor asChild>
-        <div className={cn(field, "relative")}>
+        <div className={cn(className, "relative")}>
           <button
             type="button"
-            aria-label="Arrive by"
+            aria-label={label}
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={() => handleOpenChange(!open)}
             className="flex h-full flex-1 items-center gap-3 text-left text-base font-normal"
           >
             <Clock className="size-4 text-primary" />
-            <span className={value ? "" : "text-muted-foreground"}>{value ? label(value) : "Set a time"}</span>
+            <span className={value ? "" : "text-muted-foreground"}>{value ? fmtClock12(value) : "Set a time"}</span>
           </button>
         </div>
       </PopoverAnchor>
       <PopoverContent
         align="start"
         role="dialog"
-        aria-label="Choose arrival time"
+        aria-label={`Choose ${label.toLowerCase()} time`}
         className="w-(--radix-popover-trigger-width) p-2"
       >
         <WheelPickerWrapper>

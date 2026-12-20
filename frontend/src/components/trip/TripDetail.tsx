@@ -16,19 +16,16 @@ export function TripDetail({
   /** Plans the same trip again and starts it. Rejects if no route can be found. */
   onRepeat: (trip: Trip) => Promise<void>
 }) {
-  const [repeating, setRepeating] = useState(false)
-  const [repeatFailed, setRepeatFailed] = useState(false)
+  const [repeat, setRepeat] = useState<"idle" | "planning" | "failed">("idle")
 
   const start = atClock(new Date(trip.date + "T00:00:00"), trip.departedAt)
 
-  async function repeat() {
-    setRepeating(true)
-    setRepeatFailed(false)
+  async function repeatTrip() {
+    setRepeat("planning")
     try {
       await onRepeat(trip)
     } catch {
-      setRepeatFailed(true)
-      setRepeating(false)
+      setRepeat("failed")
     }
   }
 
@@ -42,11 +39,11 @@ export function TripDetail({
         timing={{ kind: "completed", leftAt: start }}
         footer={
           <TripCardAction
-            label={repeating ? "Planning route…" : "Repeat this trip"}
+            label={repeat === "planning" ? "Planning route…" : "Repeat this trip"}
             icon={<Repeat className="size-4" />}
-            disabled={repeating}
-            onClick={repeat}
-            error={repeatFailed ? "Couldn't find a route for this trip. Try again." : undefined}
+            disabled={repeat === "planning"}
+            onClick={repeatTrip}
+            error={repeat === "failed" ? "Couldn't find a route for this trip. Try again." : undefined}
           />
         }
       />
