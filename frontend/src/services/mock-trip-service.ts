@@ -1,5 +1,5 @@
 import type { RoutePoint } from "@/domain/route"
-import { NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
+import { isCurrentLocation, NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
 import { mockRoute } from "@/lib/mockRoute"
 import type { TripService } from "./trip-service"
 
@@ -72,6 +72,8 @@ const older: MockTrip[] = Array.from({ length: 40 }, (_, i) => {
   }
 })
 let trips: Trip[] = [...seed, ...older].map(withCoords)
+/** MOCK: deleted trips, kept so Undo can bring one back by id. */
+let removed: Trip[] = []
 
 export const mockTripService: TripService = {
   async findRoute(req: TripRequest) {
@@ -106,13 +108,39 @@ export const mockTripService: TripService = {
       nextCursor: end < trips.length ? String(end) : null,
     }
   },
-  async saveTrip(trip) {
-    trips = [trip, ...trips]
+  async startTrip({ clientRequestId, request, route, name, date, departedAt }) {
+    // Same id twice means a retry: don't add the trip again.
+    if (!trips.some((t) => t.id === clientRequestId)) {
+      trips = [
+        {
+          id: clientRequestId,
+          name,
+          date,
+          km: route.totalKm,
+          from: isCurrentLocation(request.from) ? null : request.from,
+          to: route.destination.label,
+          legs: route.legs,
+          departedAt,
+        },
+        ...trips,
+      ]
+    }
+    return { id: clientRequestId, legIds: route.legs.map((_, i) => `${clientRequestId}-${i}`) }
+  },
+  async markArrived() {},
+  async endTrip() {},
+  async rerouteTrip(tripId) {
+    await wait(900)
+    return { route: mockRoute, trip: { id: tripId, legIds: mockRoute.legs.map((_, i) => `${tripId}-${i}`) } }
   },
   async deleteTrip(id) {
+    removed = [...removed, ...trips.filter((t) => t.id === id)]
     trips = trips.filter((t) => t.id !== id)
   },
-  async restoreTrip(trip) {
+  async restoreTrip(id) {
+    const trip = removed.find((t) => t.id === id)
+    if (!trip) return
+    removed = removed.filter((t) => t !== trip)
     trips = [...trips, trip].sort((a, b) => b.date.localeCompare(a.date))
   },
 }

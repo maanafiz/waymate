@@ -83,7 +83,7 @@ export function useTripHistory(service: TripService) {
 
   const restore = useCallback(
     async (trip: Trip) => {
-      await service.restoreTrip(trip)
+      await service.restoreTrip(trip.id)
       reload()
     },
     [service, reload],

@@ -33,6 +33,6 @@ export interface Route {
   totalMinutes: number
   /** "HH:mm" in local time. */
   arriveBy?: string
-  /** Where the route came from. Becomes "google" when the real routing exists. */
-  source: "mock"
+  /** Where the route came from. "google" when the backend used the real routing provider. */
+  source: "mock" | "google"
 }

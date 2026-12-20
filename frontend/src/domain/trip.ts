@@ -29,6 +29,9 @@ export interface RouteLeg {
   steps: RouteStep[]
 }
 
+/** How a drive ended. */
+export type TripStatus = "completed" | "cancelled"
+
 export interface RouteResult {
   legs: RouteLeg[]
   totalMinutes: number

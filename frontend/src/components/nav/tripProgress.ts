@@ -48,3 +48,8 @@ export function remainingFrom(steps: RouteStep[], index: number): Remaining {
       Math.round((left.reduce((s, x) => s + x.distanceM, 0) / 1000) * 10) / 10,
   }
 }
+
+/** How many legs are finished when the step at `index` is current (the arrive step itself doesn't count yet). */
+export function arrivedLegsBefore(steps: RouteStep[], index: number): number {
+  return steps.slice(0, index).filter((s) => s.maneuver === "arrive").length
+}

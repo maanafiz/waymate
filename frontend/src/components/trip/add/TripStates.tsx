@@ -25,12 +25,12 @@ export function NoRoute({ onBack }: { onBack: () => void }) {
   )
 }
 
-export function RouteError({ onRetry }: { onRetry: () => void }) {
+export function RouteError({ onRetry, detail }: { onRetry: () => void; /** What the server rejected, if it said. */ detail?: string }) {
   return (
     <StateMessage
       icon={<AlertTriangle />}
       title="Something went wrong"
-      body="We couldn't reach the route service. Try again."
+      body={detail ? `The route service rejected this trip (${detail}).` : "We couldn't reach the route service. Try again."}
       action={<Button onClick={onRetry}>Try again</Button>}
     />
   )

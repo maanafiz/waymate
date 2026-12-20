@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Route as RouteIcon } from "lucide-react"
+import { validationMessage } from "@/api/client"
 import type { Route, RoutePoint } from "@/domain/route"
 import type { LatLng } from "@/lib/geo"
 import { isCurrentLocation, NoRouteError, type RouteResult, type TripRequest } from "@/domain/trip"
@@ -15,7 +16,7 @@ type State =
   | { kind: "loading" }
   | { kind: "summary"; route: RouteResult; req: TripRequest }
   | { kind: "no-route" }
-  | { kind: "error"; action: "find" | "start"; req: TripRequest }
+  | { kind: "error"; action: "find" | "start"; req: TripRequest; detail?: string }
 
 export function AddTripPanel({
   service,
@@ -47,7 +48,7 @@ export function AddTripPanel({
       setState(
         e instanceof NoRouteError
           ? { kind: "no-route" }
-          : { kind: "error", action: "find", req }
+          : { kind: "error", action: "find", req, detail: validationMessage(e) }
       )
     }
   }
@@ -56,8 +57,8 @@ export function AddTripPanel({
     setState({ kind: "loading" })
     try {
       onStartTrip(await service.getDrivingRoute(req), isCurrentLocation(req.from) ? null : req.from)
-    } catch {
-      setState({ kind: "error", action: "start", req })
+    } catch (e) {
+      setState({ kind: "error", action: "start", req, detail: validationMessage(e) })
     }
   }
 
@@ -86,7 +87,7 @@ export function AddTripPanel({
       )}
       {state.kind === "no-route" && <NoRoute onBack={back} />}
       {state.kind === "error" && (
-        <RouteError onRetry={() => (state.action === "find" ? find(state.req) : start(state.req))} />
+        <RouteError detail={state.detail} onRetry={() => (state.action === "find" ? find(state.req) : start(state.req))} />
       )}
     </div>
     </Panel>
