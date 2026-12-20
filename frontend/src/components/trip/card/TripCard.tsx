@@ -18,8 +18,6 @@ export type TripTiming =
 
 export interface TripCardProps {
   title: string
-  /** Small caption above the title, e.g. "Trip on Thu, Dec 17". */
-  eyebrow?: string
   /** Where the trip starts; null means the current location. */
   from: string | null
   /** In order; the last leg ends at the destination. */
@@ -36,7 +34,6 @@ export interface TripCardProps {
  */
 export function TripCard({
   title,
-  eyebrow,
   from,
   legs,
   timing,
@@ -65,11 +62,6 @@ export function TripCard({
     <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          {eyebrow && (
-            <p className="text-[10px] font-bold tracking-wider text-amber-800 uppercase">
-              {eyebrow}
-            </p>
-          )}
           <h3 className="text-base font-semibold">{title}</h3>
         </div>
         <Badge>
