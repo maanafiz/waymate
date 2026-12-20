@@ -37,10 +37,13 @@ function Thumb() {
 export function TripHistory({
   service,
   onOpen,
+  onRepeat,
   onClose,
 }: {
   service: TripService
   onOpen?: (trip: Trip) => void
+  /** Plan the same trip again and start it. */
+  onRepeat: (trip: Trip) => Promise<void>
   onClose: () => void
 }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
@@ -133,7 +136,7 @@ export function TripHistory({
     >
       <div className="flex flex-col gap-4 p-4">
       {selected ? (
-        <TripDetail trip={selected} onBack={() => setSelected(null)} onDelete={remove} />
+        <TripDetail trip={selected} onBack={() => setSelected(null)} onDelete={remove} onRepeat={onRepeat} />
       ) : failed ? (
         <RouteError
           onRetry={() => {
