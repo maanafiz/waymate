@@ -4,7 +4,7 @@ import type { MessagePart } from "@/domain/chat"
 import type { Route } from "@/domain/route"
 import { TripCard, TripCardAction } from "@/components/trip/card/TripCard"
 import { routeTitle } from "@/components/trip/card/place"
-import type { TripService } from "@/components/trip"
+import type { TripService } from "@/services"
 
 type PlanPart = Extract<MessagePart, { type: "trip-plan" }>
 

@@ -1,4 +1,4 @@
-import type { ChatAgent } from "./agent"
+import type { ChatAgent } from "./chat-agent"
 
 /**
  * MOCK DATA: this is NOT a real agent. It ignores what you ask and always
@@ -11,7 +11,7 @@ const todayAt = (h: number, m: number) => {
   return d.toISOString()
 }
 
-export const mockAgent: ChatAgent = {
+export const mockChatAgent: ChatAgent = {
   greeting: "Where are we going today?",
   suggestions: [
     "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",

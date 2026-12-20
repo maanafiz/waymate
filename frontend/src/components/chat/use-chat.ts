@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react"
 import type { ChatMessage } from "@/domain/chat"
 import { parseMessageParts } from "@/lib/message-parts"
-import type { ChatAgent } from "./agent/agent"
+import type { ChatAgent } from "@/services/chat-agent"
 
 /** The Mate conversation. App owns it so the chat survives closing the panel. */
 export function useChat(agent: ChatAgent) {

@@ -1,5 +1,3 @@
 export { AddTripPanel } from "./add/AddTripPanel"
 export { TripHistory } from "./history/TripHistory"
-export { mockTripService } from "./mockTripService"
 export { useTripDraft } from "./add/use-trip-draft"
-export type { TripService } from "./tripService"
