@@ -3,7 +3,7 @@ import { Clock } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { WheelPicker, WheelPickerWrapper, type WheelPickerOption } from "@/components/wheel-picker"
 import { cn } from "@/lib/utils"
-import { defaultArriveBy, fmtClock12, from12h, pad2, to12h } from "./time"
+import { defaultArriveBy, fmtClock12, from12h, pad2, to12h } from "@/lib/format"
 
 const HOURS: WheelPickerOption<number>[] = Array.from({ length: 12 }, (_, i) => ({
   value: i + 1,

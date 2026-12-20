@@ -48,10 +48,3 @@ export function remainingFrom(steps: RouteStep[], index: number): Remaining {
       Math.round((left.reduce((s, x) => s + x.distanceM, 0) / 1000) * 10) / 10,
   }
 }
-
-export const formatClock = (d: Date) =>
-  d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-
-export function formatDuration(min: number): string {
-  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
-}

@@ -48,3 +48,16 @@ export function defaultArriveBy() {
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0)
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
 }
+
+/** Rounds a distance so the banner doesn't flicker: 10 m steps under 100 m, 50 m steps under 1 km, then 0.1 km. */
+export function formatDistance(metres: number): string {
+  const m = Math.max(0, metres)
+  if (m < 100) return `${Math.round(m / 10) * 10} m`
+  if (m < 1000) return `${Math.round(m / 50) * 50} m`
+  return `${(m / 1000).toFixed(1)} km`
+}
+
+/** "45 min" or "1 h 5 min". */
+export function formatDuration(min: number): string {
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
+}
