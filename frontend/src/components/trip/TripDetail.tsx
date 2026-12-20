@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { MoreHorizontal, Repeat, Trash2 } from "lucide-react"
+import { Repeat } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DeleteButton } from "@/components/ui/delete-button"
 import { StepTimeline } from "@/components/nav/StepTimeline"
 import type { Trip } from "./types"
 
@@ -30,7 +30,6 @@ export function TripDetail({
   /** Plans the same trip again and starts it. Rejects if no route can be found. */
   onRepeat: (trip: Trip) => Promise<void>
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
   const [repeating, setRepeating] = useState(false)
   const [repeatFailed, setRepeatFailed] = useState(false)
 
@@ -67,24 +66,7 @@ export function TripDetail({
           <p className="text-xs font-bold tracking-wider text-brand-amber">
             {fmtDate(trip.date).toUpperCase()}
           </p>
-          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon-round" aria-label="More actions">
-                <MoreHorizontal />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-44 p-1">
-              <button
-                className="flex h-10 items-center gap-2 rounded-md px-3 text-left font-semibold text-destructive hover:bg-red-50"
-                onClick={() => {
-                  setMenuOpen(false)
-                  onDelete(trip)
-                }}
-              >
-                <Trash2 className="size-4" /> Delete trip
-              </button>
-            </PopoverContent>
-          </Popover>
+          <DeleteButton aria-label={`Delete ${trip.name}`} onClick={() => onDelete(trip)} />
         </div>
 
         <div className="grid grid-cols-2 gap-2">
