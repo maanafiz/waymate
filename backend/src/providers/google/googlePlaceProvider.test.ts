@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it, mock } from 'node:test'
 
-// env.ts exits without these; set them before the module loads. Nothing here calls Google or the database.
-process.env.DATABASE_URL ||= 'postgres://test'
-process.env.GOOGLE_MAPS_API_KEY ||= 'test-key'
-const { googlePlaceProvider, searchBody } = await import('./googlePlaceProvider.js')
-const { UpstreamError } = await import('../../errors.js')
+import { UpstreamError } from '../../core/errors.js'
+import { createGooglePlaceProvider, searchBody } from './googlePlaceProvider.js'
+
+// No real network: fetch is mocked per test.
+const googlePlaceProvider = createGooglePlaceProvider({ apiKey: 'test-key' })
 
 const stJohns = { lat: 47.5615, lng: -52.7126 }
 const avalon = {
@@ -39,7 +39,9 @@ describe('googlePlaceProvider.searchPlaces', () => {
     const places = await googlePlaceProvider.searchPlaces({ text: 'avalon mall', near: stJohns })
     assert.deepEqual(places.map((p) => p.placeId), ['ChIJavalon'])
     const init = fetchMock.mock.calls[0].arguments[1] as RequestInit
-    assert.match((init.headers as Record<string, string>)['X-Goog-FieldMask'], /places\.location/)
+    const headers = init.headers as Record<string, string>
+    assert.match(headers['X-Goog-FieldMask'], /places\.location/)
+    assert.equal(headers['X-Goog-Api-Key'], 'test-key')
   })
 
   it('turns a malformed Google reply into a 502 PROVIDER_BAD_RESPONSE', async () => {

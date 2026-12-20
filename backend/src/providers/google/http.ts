@@ -1,4 +1,4 @@
-import { UpstreamError } from '../../errors.js'
+import { UpstreamError } from '../../core/errors.js'
 
 const TIMEOUT_MS = 5000
 const RETRIES = 1

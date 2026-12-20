@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { distanceM } from '../../lib/geo.js'
-import type { PlaceResult, PlaceSearchRequest } from '../../schemas/placeSearch.js'
+import { distanceM } from '../../core/lib/geo.js'
+import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
 
 /** The most places we ask Google for and pass on. */
 export const MAX_RESULTS = 5

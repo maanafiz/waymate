@@ -1,22 +1,31 @@
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
-import { after, afterEach, before, describe, it, mock } from 'node:test'
-import express from 'express'
+import { after, before, beforeEach, describe, it } from 'node:test'
+import { DEMO_USER } from '../../core/config/demoUser.js'
+import type { Pool } from '../../core/db/pool.js'
+import { UpstreamError } from '../../core/errors.js'
+import { createApp } from '../../createApp.js'
+import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { RouteProvider } from '../../providers/routeProvider.js'
+import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
 
-// env.ts exits without these; set them before the modules load. Bad input fails before any Google call.
-process.env.DATABASE_URL ||= 'postgres://test'
-process.env.GOOGLE_MAPS_API_KEY ||= 'test-key'
-const { placesRouter } = await import('./places.js')
-const { errorHandler } = await import('../middleware/errorHandler.js')
-const { placeProvider } = await import('../providers/index.js')
-const { UpstreamError } = await import('../errors.js')
+// The whole app, built through the composition root with fakes: no database, no Google.
+// The fake pool only answers the demo-user lookup that every /api request makes.
+const fakePool = { query: async () => ({ rows: [{ id: DEMO_USER.id }] }) } as unknown as Pool
+const unusedRoutes: RouteProvider = { computeRoute: async () => assert.fail('no routing in these tests') }
 
-// Only the places router and the error handler: the full app needs the database for the demo user.
-const app = express()
-app.use(express.json())
-app.use('/api/places', placesRouter)
-app.use(errorHandler)
+/** A place provider whose answer each test sets, and that records what it was asked. */
+let answer: () => Promise<PlaceResult[]>
+const calls: PlaceSearchRequest[] = []
+const fakePlaces: PlaceProvider = {
+  source: 'fake',
+  searchPlaces: async (req) => {
+    calls.push(req)
+    return answer()
+  },
+}
 
+const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, routeProvider: unusedRoutes, placeProvider: fakePlaces })
 let base = ''
 let server: ReturnType<typeof app.listen>
 before(() => {
@@ -24,6 +33,10 @@ before(() => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 })
 after(() => server.close())
+beforeEach(() => {
+  calls.length = 0
+  answer = async () => []
+})
 
 const search = (body: unknown) =>
   fetch(`${base}/api/places/search`, {
@@ -46,34 +59,33 @@ describe('POST /api/places/search: bad input is a 400', () => {
       assert.equal(res.status, 400)
       const json = (await res.json()) as { error: { code: string } }
       assert.equal(json.error.code, 'VALIDATION_ERROR')
+      assert.equal(calls.length, 0, 'the provider is never called with bad input')
     })
   }
 })
 
 describe('POST /api/places/search: through the place provider', () => {
-  afterEach(() => mock.restoreAll())
   const place = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75, distanceM: 3000 }
 
   it('returns { places, source } from the provider', async () => {
-    const stub = mock.method(placeProvider, 'searchPlaces', async () => [place])
+    answer = async () => [place]
     const res = await search({ text: '  avalon mall ', near: { lat: 47.56, lng: -52.71 } })
     assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { places: [place], source: 'google' })
+    assert.deepEqual(await res.json(), { places: [place], source: 'fake' })
     // The provider gets the checked input: text trimmed.
-    assert.equal((stub.mock.calls[0].arguments[0] as { text: string }).text, 'avalon mall')
+    assert.equal(calls[0].text, 'avalon mall')
   })
 
   it('returns an empty list when nothing matches', async () => {
-    mock.method(placeProvider, 'searchPlaces', async () => [])
     const res = await search({ text: 'zzzz' })
     assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { places: [], source: 'google' })
+    assert.deepEqual(await res.json(), { places: [], source: 'fake' })
   })
 
   it('passes a provider outage through as 503 with the usual error shape', async () => {
-    mock.method(placeProvider, 'searchPlaces', async () => {
+    answer = async () => {
       throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'The place search is not available right now')
-    })
+    }
     const res = await search({ text: 'cafe' })
     assert.equal(res.status, 503)
     assert.deepEqual(await res.json(), {

@@ -1,7 +1,6 @@
-import { env } from '../../config/env.js'
-import { UpstreamError } from '../../errors.js'
-import type { Place, TripRequest } from '../../schemas/common.js'
-import { NoRouteError, type ComputedRoute, type RouteProvider } from '../routeProvider.js'
+import { NoRouteError, UpstreamError } from '../../core/errors.js'
+import type { Place, TripRequest } from '../../shared/schemas.js'
+import type { ComputedRoute, RouteProvider } from '../routeProvider.js'
 import { postJson } from './http.js'
 import { googleResponse, mapRoute } from './routeMapping.js'
 
@@ -20,19 +19,20 @@ const FIELD_MASK = [
 const waypoint = (p: Place) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } })
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-export const googleRouteProvider: RouteProvider = {
+/** Google Routes API behind the RouteProvider adapter. `traffic` turns on traffic-aware (pricier) durations. */
+export const createGoogleRouteProvider = ({ apiKey, traffic }: { apiKey: string; traffic: boolean }): RouteProvider => ({
   async computeRoute(req: TripRequest, signal?: AbortSignal): Promise<ComputedRoute> {
     const body = {
       origin: waypoint(req.from),
       destination: waypoint(req.to),
       intermediates: req.stops.map(waypoint),
       travelMode: 'DRIVE',
-      routingPreference: env.ROUTE_TRAFFIC ? 'TRAFFIC_AWARE' : 'TRAFFIC_UNAWARE',
+      routingPreference: traffic ? 'TRAFFIC_AWARE' : 'TRAFFIC_UNAWARE',
       polylineEncoding: 'ENCODED_POLYLINE',
       languageCode: 'en-CA',
       units: 'METRIC',
     }
-    const raw = await postJson(URL, env.GOOGLE_MAPS_API_KEY!, { 'X-Goog-FieldMask': FIELD_MASK }, body, signal)
+    const raw = await postJson(URL, apiKey, { 'X-Goog-FieldMask': FIELD_MASK }, body, signal)
     const parsed = googleResponse.safeParse(raw)
     if (!parsed.success) {
       console.error(JSON.stringify({ upstream: 'google-routes', problem: 'unexpected response shape' }))
@@ -64,4 +64,4 @@ export const googleRouteProvider: RouteProvider = {
       source: 'google',
     }
   },
-}
+})

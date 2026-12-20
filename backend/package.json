@@ -11,7 +11,7 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "migrate": "node-pg-migrate up -m migrations --envPath .env",
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
-    "seed": "tsx src/db/seed.ts",
+    "seed": "tsx src/core/db/seed.ts",
     "smoke:google": "tsx src/scripts/smokeGoogle.ts"
   },
   "dependencies": {
