@@ -27,7 +27,7 @@ replaces `src/middleware/currentUser.ts` only; routes read `req.user.id`.
 | GET | `/api/health` | Liveness check |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
-| GET | `/api/trips?limit=&cursor=` | History, newest first, no paths |
+| GET | `/api/trips?limit=&cursor=&include=legs` | History, newest first, no paths. `include=legs` adds each trip's `origin` and `legs` (no steps) |
 | GET | `/api/trips/:id` | Full trip: legs, steps, path |
 | PUT | `/api/trips/:id` | Replace the plan (stops, start, destination, arrive time). Only `in_progress` trips |
 | PATCH | `/api/trips/:id` | Change `name` or `status` |

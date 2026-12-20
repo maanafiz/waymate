@@ -60,7 +60,7 @@ export function useTripHistory(service: TripService) {
     service.listTrips({ cursor, limit: PAGE }).then(
       (p) => {
         if (g !== gen.current) return
-        setTrips((prev) => [...prev, ...p.trips])
+        setTrips((prev) => [...prev, ...p.trips.filter((n) => !prev.some((t) => t.id === n.id))])
         setCursor(p.nextCursor)
         busy.current = false
         setMore("idle")
@@ -76,17 +76,28 @@ export function useTripHistory(service: TripService) {
   const remove = useCallback(
     async (trip: Trip) => {
       await service.deleteTrip(trip.id)
-      reload()
+      // Drop it in place, so the pages already scrolled through stay on screen.
+      setTrips((prev) => prev.filter((t) => t.id !== trip.id))
     },
-    [service, reload],
+    [service],
   )
 
   const restore = useCallback(
     async (trip: Trip) => {
       await service.restoreTrip(trip.id)
-      reload()
+      // Put it back where it sorts (newest first, like the server's list).
+      setTrips((prev) =>
+        prev.some((t) => t.id === trip.id)
+          ? prev
+          : [...prev, trip].sort(
+              (a, b) =>
+                b.date.localeCompare(a.date) ||
+                b.departedAt.localeCompare(a.departedAt) ||
+                b.id.localeCompare(a.id),
+            ),
+      )
     },
-    [service, reload],
+    [service],
   )
 
   return { trips, status, more, hasMore: cursor !== null, loadMore, retry, remove, restore }

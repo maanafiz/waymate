@@ -28,6 +28,8 @@ export const patchTripBody = z
 export const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().optional(),
+  /** include=legs adds each trip's origin and legs (no steps), so History needs no per-trip request. */
+  include: z.enum(['legs']).optional(),
 })
 
 export const idParam = z.object({ id: z.uuid() })
@@ -75,8 +77,20 @@ export const tripDetail = tripSummary.extend({
   createdAt: z.string(),
 })
 
+const originSchema = z.object({
+  label: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+})
+
+/** A summary, plus origin and legs (without steps) when the list was asked with include=legs. */
+export const tripListItem = tripSummary.extend({
+  origin: originSchema.optional(),
+  legs: z.array(legSchema.omit({ steps: true })).optional(),
+})
+
 export const tripList = z.object({
-  trips: z.array(tripSummary),
+  trips: z.array(tripListItem),
   total: z.number().int(),
   nextCursor: z.string().nullable(),
 })

@@ -35,6 +35,11 @@ interface ApiSummary {
   from: string | null
   to: string
 }
+/** A list item asked with include=legs: origin and legs, but no steps or path. */
+interface ApiListItem extends ApiSummary {
+  origin?: ApiOrigin
+  legs?: Omit<ApiLeg, "steps">[]
+}
 interface ApiDetail extends ApiSummary {
   arriveBy: string | null
   origin: ApiOrigin
@@ -90,22 +95,18 @@ function tripFrom(o: ApiOrigin, label: string | null): RoutePoint | null {
   return { label: label ?? o.label, lat: o.lat, lng: o.lng }
 }
 
-function detailToTrip(d: ApiDetail): Trip {
+/** A list item becomes a trip with its legs (no steps), enough to draw, open and repeat it. */
+function listItemToTrip(s: ApiListItem): Trip {
   return {
-    id: d.id,
-    name: d.name,
-    date: d.date,
-    km: d.km,
-    from: tripFrom(d.origin, d.from),
-    to: d.to,
-    legs: d.legs.map(toLeg),
-    departedAt: d.departedAt,
+    id: s.id,
+    name: s.name,
+    date: s.date,
+    km: s.km,
+    from: s.origin ? tripFrom(s.origin, s.from) : null,
+    to: s.to,
+    legs: (s.legs ?? []).map((l) => toLeg({ ...l, steps: [] })),
+    departedAt: s.departedAt,
   }
-}
-
-/** The list has no legs, so a summary alone becomes a trip that can't be repeated or drawn. */
-function summaryToTrip(s: ApiSummary): Trip {
-  return { id: s.id, name: s.name, date: s.date, km: s.km, from: null, to: s.to, legs: [], departedAt: s.departedAt }
 }
 
 /** Route calls turn "no route" into the error the UI already handles. */
@@ -118,7 +119,6 @@ async function preview(req: TripRequest): Promise<ApiPreview> {
   }
 }
 
-const getDetail = (id: string) => requestJson<ApiDetail>("GET", `/api/trips/${id}`, undefined, SAFE)
 
 export const httpTripService: TripService = {
   async findRoute(req) {
@@ -131,14 +131,10 @@ export const httpTripService: TripService = {
   },
 
   async listTrips({ cursor, limit }) {
-    const query = new URLSearchParams({ limit: String(limit) })
+    const query = new URLSearchParams({ limit: String(limit), include: "legs" })
     if (cursor) query.set("cursor", cursor)
-    const page = await requestJson<{ trips: ApiSummary[]; nextCursor: string | null }>("GET", `/api/trips?${query}`, undefined, SAFE)
-    // The list has no legs or coordinates; fetch each trip so History can draw and repeat it.
-    const trips = await Promise.all(
-      page.trips.map((s) => getDetail(s.id).then(detailToTrip, () => summaryToTrip(s))),
-    )
-    return { trips, nextCursor: page.nextCursor }
+    const page = await requestJson<{ trips: ApiListItem[]; nextCursor: string | null }>("GET", `/api/trips?${query}`, undefined, SAFE)
+    return { trips: page.trips.map(listItemToTrip), nextCursor: page.nextCursor }
   },
 
   async startTrip({ clientRequestId, request, name, date, departedAt }) {
