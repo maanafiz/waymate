@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { googleSearchResponse, mapSearchResults } from './placeMapping.js'
 
-// env.ts exits without these; set them before the module loads. Nothing here calls Google or the database.
-process.env.DATABASE_URL ||= 'postgres://test'
-process.env.GOOGLE_MAPS_API_KEY ||= 'test-key'
-const { googleSearchResponse, mapSearchResults, searchBody } = await import('./placeSearch.js')
-
+// Pure mapping: no env, no network.
 const stJohns = { lat: 47.5615, lng: -52.7126 }
 const avalon = {
   id: 'ChIJavalon',
@@ -13,21 +10,6 @@ const avalon = {
   formattedAddress: '48 Kenmount Rd, St. John\'s, NL A1B 1W3, Canada',
   location: { latitude: 47.5605, longitude: -52.7525 },
 }
-
-describe('searchBody', () => {
-  it('sends a 50 km circle bias around near', () => {
-    const body = searchBody({ text: 'cafe', near: stJohns })
-    assert.deepEqual(body.locationBias, {
-      circle: { center: { latitude: 47.5615, longitude: -52.7126 }, radius: 50_000 },
-    })
-    assert.equal(body.textQuery, 'cafe')
-    assert.equal(body.pageSize, 5)
-  })
-
-  it('sends no bias without near', () => {
-    assert.equal('locationBias' in searchBody({ text: 'cafe' }), false)
-  })
-})
 
 describe('mapSearchResults', () => {
   it('maps a Google place to our shape, with straight-line distance from near', () => {

@@ -4,7 +4,7 @@ import { type Db, inTransaction, pool } from '../db/pool.js'
 import { decodePath, encodePath, type LatLng } from '../lib/polyline.js'
 import type { CreateTripBody, ReplaceTripBody, TripDetail, TripSummary } from '../schemas/trip.js'
 import type { Place, TripRequest } from '../schemas/common.js'
-import type { ComputedRoute, RouteProvider } from './routeProvider.js'
+import type { ComputedRoute, RouteProvider } from '../providers/routeProvider.js'
 import type { z } from 'zod'
 import type { patchTripBody } from '../schemas/trip.js'
 

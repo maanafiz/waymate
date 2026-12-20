@@ -3,7 +3,7 @@ import 'dotenv/config'
 // Manual check: routes one St. John's trip with a stop through the real Google provider.
 // Needs GOOGLE_MAPS_API_KEY in backend/.env. Run: npm run smoke:google
 process.env.DATABASE_URL ??= 'unused://smoke'
-const { googleRouteProvider } = await import('../services/google/googleRouteProvider.js')
+const { googleRouteProvider } = await import('../providers/google/googleRouteProvider.js')
 
 const route = await googleRouteProvider.computeRoute({
   from: { label: 'Memorial University', lat: 47.5727, lng: -52.7332, gps: false },

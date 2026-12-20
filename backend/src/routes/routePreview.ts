@@ -3,7 +3,7 @@ import { tripRequestSchema } from '../schemas/common.js'
 import { routePreview } from '../schemas/trip.js'
 import { requestSignal } from '../lib/requestSignal.js'
 import { routeCostLimit } from '../middleware/rateLimit.js'
-import { routeProvider } from '../services/currentProvider.js'
+import { routeProvider } from '../providers/index.js'
 
 export const routesRouter = Router()
 

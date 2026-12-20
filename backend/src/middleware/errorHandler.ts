@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { z, ZodError } from 'zod'
 import { AppError, UpstreamError } from '../errors.js'
-import { NoRouteError } from '../services/routeProvider.js'
+import { NoRouteError } from '../providers/routeProvider.js'
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } })

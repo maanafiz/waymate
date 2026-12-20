@@ -12,7 +12,7 @@ import {
   tripList,
 } from '../schemas/trip.js'
 import { requestSignal } from '../lib/requestSignal.js'
-import { routeProvider } from '../services/currentProvider.js'
+import { routeProvider } from '../providers/index.js'
 import * as trips from '../services/tripService.js'
 import { getTripDetail } from '../services/tripService.js'
 import { pool } from '../db/pool.js'
