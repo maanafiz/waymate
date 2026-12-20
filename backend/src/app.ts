@@ -6,6 +6,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import { requestLog } from './middleware/requestId.js'
 import { generalLimit } from './middleware/rateLimit.js'
 import { health } from './routes/health.js'
+import { placesRouter } from './routes/places.js'
 import { routesRouter } from './routes/routePreview.js'
 import { tripsRouter } from './routes/trips.js'
 
@@ -19,6 +20,7 @@ export function createApp() {
   app.use('/api/health', health)
   // Everything below acts as the stubbed demo user (see middleware/currentUser.ts).
   app.use('/api', currentUser, generalLimit)
+  app.use('/api/places', placesRouter)
   app.use('/api/routes', routesRouter)
   app.use('/api/trips', tripsRouter)
 
