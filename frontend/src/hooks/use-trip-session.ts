@@ -1,9 +1,10 @@
 import { useRef, useState } from "react"
 import type { Route } from "@/domain/route"
 import type { RoutePoint } from "@/domain/route"
-import { CURRENT_LOCATION, type Trip, type TripRequest } from "@/domain/trip"
+import { toast } from "sonner"
+import { CURRENT_LOCATION, type Trip, type TripRequest, type TripStatus } from "@/domain/trip"
 import type { LatLng } from "@/lib/geo"
-import type { TripService } from "@/services"
+import type { SavedTrip, TripService } from "@/services"
 
 /** A trip being driven, and where it started (null = current location). */
 export interface DrivingTrip {
@@ -11,9 +12,28 @@ export interface DrivingTrip {
   from: RoutePoint | null
 }
 
+/** The request that makes this route again (used to save the trip), or null if a stop has no coordinates. */
+function requestFromRoute(r: Route, from: RoutePoint | null): TripRequest | null {
+  const points = r.legs.flatMap((l) => (l.stop ? [l.stop] : []))
+  if (points.length !== r.legs.length) return null
+  return {
+    from: from ?? { ...r.origin, label: CURRENT_LOCATION },
+    stops: points.slice(0, -1),
+    to: r.destination,
+    arriveBy: r.arriveBy,
+  }
+}
+
+/** A trip being saved: made at the start of the drive, and made again if that failed. */
+interface Saving {
+  create: () => Promise<SavedTrip>
+  promise?: Promise<SavedTrip>
+}
+
 /**
- * Owns the route on the main map and the trip being driven: starting a trip,
- * previewing a past trip from History, repeating one, saving one when it ends.
+ * Owns the route on the main map and the trip being driven: starting a trip
+ * (which saves it), previewing a past trip from History, repeating one,
+ * recording stops reached, rerouting and ending it.
  * `onStarted` runs when a trip starts (App closes the panel and resets the draft).
  */
 export function useTripSession(service: TripService, onStarted: () => void, position: LatLng | null) {
@@ -24,6 +44,27 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
   // True while the map is showing a past trip opened from History.
   const historyRoute = useRef(false)
   const historyReq = useRef(0)
+
+  // The server copy of the trip being driven, if the route had coordinates to save.
+  const saving = useRef<Saving | null>(null)
+  // Calls about the trip go one at a time, in order (an arrival before "completed").
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const enqueue = <T,>(op: () => Promise<T>): Promise<T> => {
+    const next = queue.current.then(op, op)
+    queue.current = next.catch(() => {})
+    return next
+  }
+
+  /** The saved trip; a failed save is tried again by the next call that needs it. */
+  function saved(): Promise<SavedTrip> | null {
+    const s = saving.current
+    if (!s) return null
+    s.promise ??= s.create().catch((e) => {
+      s.promise = undefined
+      throw e
+    })
+    return s.promise
+  }
 
   function clearHistoryRoute() {
     historyReq.current++
@@ -63,12 +104,30 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     }
   }
 
+  /** `from` is null when the trip starts from the current location. */
   function startTrip(r: Route, from: RoutePoint | null) {
     historyReq.current++
     historyRoute.current = false
     setRoute(r)
     setDriving({ route: r, from })
     onStarted()
+
+    // Save the trip now, so it survives a crash. The same id is reused on every retry.
+    const request = requestFromRoute(r, from)
+    const startedAt = new Date()
+    const clientRequestId = crypto.randomUUID()
+    saving.current = request && {
+      create: () =>
+        service.startTrip({
+          clientRequestId,
+          request,
+          route: r,
+          name: r.destination.label,
+          date: startedAt.toLocaleDateString("en-CA"),
+          departedAt: startedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        }),
+    }
+    saved()?.catch(() => toast.error("Couldn't save this trip. We'll try again."))
   }
 
   async function repeatTrip(t: Trip) {
@@ -78,23 +137,58 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     startTrip(r, t.from)
   }
 
-  /** Called when driving ends, finished or not. */
-  function saveTrip(startedAt: Date) {
-    if (!driving) return
-    const { route: d, from } = driving
-    void service.saveTrip({
-      id: crypto.randomUUID(),
-      name: d.destination.label,
-      date: startedAt.toLocaleDateString("en-CA"),
-      km: d.totalKm,
-      from,
-      to: d.destination.label,
-      legs: d.legs,
-      departedAt: startedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-    })
+  /** The driver reached stop `legIndex` (the last one is the destination). Best effort. */
+  function arrived(legIndex: number) {
+    const p = saved()
+    if (!p) return
+    void enqueue(async () => {
+      const trip = await p
+      const legId = trip.legIds[legIndex]
+      if (legId) await service.markArrived(trip.id, legId)
+    }).catch(() => {})
+  }
+
+  /** Called once when driving ends. */
+  function finishTrip(status: TripStatus) {
+    const p = saved()
+    if (!p) return
+    void enqueue(async () => service.endTrip((await p).id, status)).catch(() =>
+      toast.error("Couldn't update this trip in your history."),
+    )
+  }
+
+  /**
+   * Route again from the current position through the stops not reached yet.
+   * The old route stays on screen until the new one arrives; a failure rejects.
+   */
+  async function reroute(arrivedLegs: number) {
+    if (!driving || !position) throw new Error("No position to reroute from")
+    const stops = driving.route.legs.slice(arrivedLegs).flatMap((l) => (l.stop ? [l.stop] : []))
+    const to = stops.at(-1)
+    if (!to) throw new Error("Nothing left to reroute to")
+    const request: TripRequest = {
+      from: { label: CURRENT_LOCATION, ...position },
+      stops: stops.slice(0, -1),
+      to,
+      arriveBy: driving.route.arriveBy,
+    }
+    // A trip that never got saved is rerouted without the server storing it.
+    const trip = await saved()?.catch(() => null)
+    let next: Route
+    if (trip) {
+      const result = await enqueue(() => service.rerouteTrip(trip.id, request))
+      next = result.route
+      // The new route has new leg ids.
+      if (saving.current) saving.current.promise = Promise.resolve(result.trip)
+    } else {
+      next = await service.getDrivingRoute(request)
+    }
+    setRoute(next)
+    setDriving({ route: next, from: null })
   }
 
   function endDriving() {
+    saving.current = null
     setDriving(null)
     setRoute(null)
   }
@@ -107,7 +201,9 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     repeatTrip,
     showTripOnMap,
     clearHistoryRoute,
-    saveTrip,
+    arrived,
+    finishTrip,
+    reroute,
     endDriving,
   }
 }

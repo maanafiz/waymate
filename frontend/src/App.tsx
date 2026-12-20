@@ -59,7 +59,9 @@ function App() {
             <DrivingScreen
               route={driving.route}
               location={location}
-              onSave={session.saveTrip}
+              onFinish={session.finishTrip}
+              onArrived={session.arrived}
+              onReroute={session.reroute}
               onClose={session.endDriving}
             />
           ) : (
