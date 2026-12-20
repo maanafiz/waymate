@@ -21,7 +21,6 @@ export interface RouteLeg {
 
 export interface RouteResult {
   legs: RouteLeg[]
-  totalKm: number
   totalMinutes: number
 }
 
