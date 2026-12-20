@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Repeat } from "lucide-react"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { atClock, fmtDate } from "./time"
+import { atClock, fmtDate } from "@/lib/format"
 import { TripCard, TripCardAction } from "./TripCard"
 import type { Trip } from "@/domain/trip"
 

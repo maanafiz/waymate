@@ -2,7 +2,7 @@ import { CircleCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { TripStats } from "@/components/shared/TripStats"
-import { formatDuration } from "./tripProgress"
+import { formatDuration } from "@/lib/format"
 
 export interface ArrivedCardProps {
   destination: string

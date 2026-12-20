@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { minuteOf } from "./time"
+import { minuteOf } from "@/lib/format"
 
 /** Browsers fire a timeout set past this many ms immediately. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1

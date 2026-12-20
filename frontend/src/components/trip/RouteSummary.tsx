@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { atClock } from "./time"
+import { atClock } from "@/lib/format"
 import { routeTitle } from "./place"
 import { TripCard, TripCardAction, type TripTiming } from "./TripCard"
 import type { RouteResult } from "@/domain/trip"

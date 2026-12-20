@@ -4,12 +4,10 @@ import { ChevronUp, Flag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { RouteStep } from "@/domain/route"
 import { cn } from "@/lib/utils"
-import { formatDistance } from "./format"
+import { fmtTime, formatDistance, formatDuration } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
 import { StepTimeline } from "@/components/shared/StepTimeline"
 import {
-  formatClock,
-  formatDuration,
   type Remaining,
 } from "./tripProgress"
 
@@ -54,7 +52,7 @@ export function NavBar({
         >
           <Flag className="size-4" aria-hidden />
           <span className="sr-only">Arrive about </span>
-          {formatClock(eta)}
+          {fmtTime(eta)}
         </Badge>
       </div>
 

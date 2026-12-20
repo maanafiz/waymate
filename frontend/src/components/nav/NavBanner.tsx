@@ -13,7 +13,7 @@ import {
 
 import type { RouteStep } from "@/domain/route"
 import { cn } from "@/lib/utils"
-import { formatDistance } from "./format"
+import { formatDistance } from "@/lib/format"
 
 export type Maneuver = RouteStep["maneuver"]
 
