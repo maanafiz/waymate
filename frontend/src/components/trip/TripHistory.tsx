@@ -36,12 +36,13 @@ function Thumb() {
 
 export function TripHistory({
   service,
-  onOpen,
+  onSelect,
   onRepeat,
   onClose,
 }: {
   service: TripService
-  onOpen?: (trip: Trip) => void
+  /** Called when a trip is opened (the trip) or left (null). */
+  onSelect?: (trip: Trip | null) => void
   /** Plan the same trip again and start it. */
   onRepeat: (trip: Trip) => Promise<void>
   onClose: () => void
@@ -54,7 +55,11 @@ export function TripHistory({
   const sentinel = useRef<HTMLLIElement | null>(null)
   const busy = useRef(false)
   const gen = useRef(0)
-  const [selected, setSelected] = useState<Trip | null>(null)
+  const [selected, setSelectedState] = useState<Trip | null>(null)
+  const setSelected = (t: Trip | null) => {
+    setSelectedState(t)
+    onSelect?.(t)
+  }
   const [undo, setUndo] = useState<Trip | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
@@ -172,7 +177,6 @@ export function TripHistory({
                   className="flex flex-1 items-center gap-3 text-left"
                   onClick={() => {
                     setSelected(t)
-                    onOpen?.(t)
                   }}
                   aria-label={`Open ${tripTitle(t)}`}
                 >
