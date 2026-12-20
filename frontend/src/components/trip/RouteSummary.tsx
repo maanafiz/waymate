@@ -41,23 +41,11 @@ export function RouteSummary({
 
   return (
     <TripCard
-      title={`${from ?? "Current location"} to ${route.legs.at(-1)?.label ?? ""}`}
-      distanceKm={route.totalKm}
-      currentIndex={-1}
-      items={[
-        {
-          title: from ?? "Current location",
-          trailing: <b className="text-primary">leave {fmt(now)}</b>,
-        },
-        ...route.legs.map((leg, i) => ({
-          title: leg.label,
-          sub: `${leg.distanceKm} km · ${leg.minutes} min`,
-          trailing:
-            i === route.legs.length - 1 ? (
-              <b className="text-primary">arrive {fmt(eta)}</b>
-            ) : undefined,
-        })),
-      ]}
+      from={from}
+      legs={route.legs}
+      totalKm={route.totalKm}
+      departAt={now}
+      status="planned"
       note={
         diffMin !== null && (
           <p
