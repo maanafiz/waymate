@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { RouteIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,19 @@ const CURRENT_LOCATION = "Current location"
 
 const fmtTime = (d: Date) =>
   d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+
+const minute = (d: Date) => Math.floor(d.getTime() / 60000)
+
+/** Current time, refreshed every 30 seconds while `active`. */
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!active) return
+    const id = window.setInterval(() => setNow(new Date()), 30000)
+    return () => window.clearInterval(id)
+  }, [active])
+  return now
+}
 
 export interface TripCardLeg {
   label: string
@@ -60,6 +73,9 @@ export function TripCard({
   actionError,
 }: TripCardProps) {
   const done = status === "completed"
+  const now = useNow(!done)
+  // A planned trip whose leave time has already passed.
+  const leaveMissed = !done && minute(departAt) < minute(now)
   const source = from ?? CURRENT_LOCATION
   const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
   const arriveAt = new Date(departAt.getTime() + totalMinutes * 60000)
@@ -92,7 +108,7 @@ export function TripCard({
           {
             title: source,
             trailing: (
-              <b className="text-primary">
+              <b className={leaveMissed ? "text-destructive" : "text-primary"}>
                 {done ? "left" : "leave"} {fmtTime(departAt)}
               </b>
             ),
