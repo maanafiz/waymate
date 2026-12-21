@@ -25,6 +25,15 @@ export function fmtDate(iso: string, opts: { weekday?: boolean } = {}) {
 
 export const pad2 = (n: number) => String(n).padStart(2, "0")
 
+/** Local time with its offset, e.g. "2026-12-21T14:05:00-03:30". */
+export function localIso(d: Date) {
+  const offset = -d.getTimezoneOffset()
+  const abs = Math.abs(offset)
+  const day = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+  return `${day}T${time}${offset < 0 ? "-" : "+"}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`
+}
+
 /** "HH:mm" (24 h) into 12 h parts. */
 export function to12h(hhmm: string) {
   const [h, m] = hhmm.split(":").map(Number)

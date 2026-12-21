@@ -6,6 +6,7 @@ import {
   formatDistance,
   formatDuration,
   from12h,
+  localIso,
   minuteOf,
   to12h,
 } from "./format"
@@ -72,5 +73,15 @@ describe("distance and duration", () => {
     expect(formatDuration(45)).toBe("45 min")
     expect(formatDuration(60)).toBe("1 h 0 min")
     expect(formatDuration(125)).toBe("2 h 5 min")
+  })
+})
+
+describe("localIso", () => {
+  it("writes the local time with an offset that points at the same moment", () => {
+    const at = new Date("2026-12-21T17:35:09.400Z")
+    const iso = localIso(at)
+    expect(iso).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/)
+    expect(Date.parse(iso)).toBe(at.getTime() - 400)
+    expect(Number(iso.slice(11, 13))).toBe(at.getHours())
   })
 })

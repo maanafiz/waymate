@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
+import { ApiError } from "@/api/client"
 import type { ChatAgent } from "@/services"
 import { useChat } from "./use-chat"
 
@@ -117,5 +118,90 @@ describe("useChat", () => {
     const last = result.current.messages.at(-1)
     expect(last?.parts).toHaveLength(1)
     expect(last?.parts[0].type).toBe("text")
+  })
+
+  it("shows what Mate is doing until text arrives", async () => {
+    let input!: Parameters<ChatAgent["send"]>[0]
+    let resolve!: (r: typeof reply) => void
+    const send = vi.fn().mockImplementation((i: Parameters<ChatAgent["send"]>[0]) => {
+      input = i
+      return new Promise<typeof reply>((r) => (resolve = r))
+    })
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    act(() => void result.current.send("hello"))
+    act(() => input.onStatus?.("Searching for places…"))
+    expect(result.current.progress).toBe("Searching for places…")
+    act(() => input.onText?.("Found"))
+    expect(result.current.progress).toBeNull()
+    act(() => input.onStatus?.("x".repeat(500)))
+    expect(result.current.progress).toHaveLength(100)
+    await act(async () => resolve(reply))
+    expect(result.current.progress).toBeNull()
+  })
+
+  it("sends the current location, and none without a fix", async () => {
+    const send = vi.fn().mockResolvedValue(reply)
+    const here = { lat: 47.5, lng: -52.7 }
+    const { result, rerender } = renderHook(({ at }) => useChat(agentWith(send), at), {
+      initialProps: { at: null as typeof here | null },
+    })
+    await act(() => result.current.send("one"))
+    expect(send.mock.calls[0][0]).not.toHaveProperty("location")
+    rerender({ at: here })
+    await act(() => result.current.send("two"))
+    expect(send.mock.calls[1][0].location).toEqual(here)
+  })
+
+  it("sends back the places found, and keeps them through a stop and a retry", async () => {
+    const places = [{ placeId: "p", name: "Mall", address: "1 Rd", lat: 47.5, lng: -52.7 }]
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ...reply, places })
+      .mockImplementationOnce(
+        ({ signal }: { signal: AbortSignal }) =>
+          new Promise((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("x", "AbortError")))),
+      )
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    await act(() => result.current.send("one"))
+    expect(send.mock.calls[0][0]).not.toHaveProperty("places")
+    act(() => void result.current.send("two"))
+    await act(async () => result.current.cancel())
+    await waitFor(() => expect(result.current.pending).toBe(false))
+    await act(() => result.current.send("three"))
+    await act(async () => result.current.retry())
+    await act(() => result.current.send("four"))
+    expect(send.mock.calls.slice(1).map(([input]) => input.places)).toEqual([places, places, places, places])
+  })
+
+  it("keeps the failed message and the destination for the form", async () => {
+    const destination = { placeId: "p", name: "Mall", address: "1 Rd", lat: 47.5, lng: -52.7 }
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(0, "x", "INTERNAL", { destination }))
+      .mockRejectedValueOnce(new ApiError(503, "x", "CHAT_UNAVAILABLE"))
+      .mockRejectedValueOnce(new ApiError(0, "x", "INTERNAL", { destination: { name: "half" } }))
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    await act(() => result.current.send("go"))
+    expect(result.current.error).toEqual({ message: "go", destination })
+    await act(() => result.current.send("again"))
+    expect(result.current.error).toEqual({ message: "again", destination: null })
+    await act(() => result.current.send("more"))
+    expect(result.current.error).toEqual({ message: "more", destination: null })
+  })
+
+  it("leaves typed text alone when a message is sent some other way than the input", async () => {
+    const send = vi.fn().mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+    act(() => result.current.setDraft("half typed"))
+    await act(() => result.current.send("Avalon Mall, 48 Kenmount Rd"))
+    expect(result.current.draft).toBe("half typed")
+    await act(async () => result.current.submit({ preventDefault() {} } as Parameters<typeof result.current.submit>[0]))
+    expect(result.current.draft).toBe("")
+    expect(send.mock.calls[1][0].message).toBe("half typed")
   })
 })

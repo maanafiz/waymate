@@ -1,9 +1,11 @@
 import { useState } from "react"
 import { XIcon } from "lucide-react"
+import { toast } from "sonner"
 
+import { fallbackDestination } from "@/components/chat/fallback-destination"
 import { MateChat } from "@/components/chat/MateChat"
 import { chatAgent, tripService } from "@/services"
-import { useChat } from "@/components/chat/use-chat"
+import { useChat, type ChatFailure } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
 import { OfflineNotice } from "@/components/shared/OfflineNotice"
@@ -39,7 +41,21 @@ function App() {
     location.position,
   )
   const { route, driving } = session
-  const chat = useChat(chatAgent)
+  const chat = useChat(chatAgent, location.status === "denied" ? null : location.position)
+
+  // Chat failed: open the form with the destination filled in. The rest of the form is left as typed.
+  function openAddTrip(failure: ChatFailure) {
+    const before = tripDraft.to
+    const to = fallbackDestination(failure)
+    tripDraft.setTo(to)
+    if (before.text && before.text !== to.text) {
+      toast(`Replaced "${before.text}" in To`, {
+        action: { label: "Undo", onClick: () => tripDraft.setTo(before) },
+      })
+    }
+    setFocusFrom(false)
+    setView("add")
+  }
 
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
   const { desktop, height } = useViewport()
@@ -114,7 +130,14 @@ function App() {
         )}
       </WaymateMap>
       {view === "chat" && (
-        <MateChat chat={chat} onClose={close} service={tripService} onPreview={session.setRoute} onStartTrip={(r) => session.startTrip(r, null)} />
+        <MateChat
+          chat={chat}
+          onClose={close}
+          service={tripService}
+          onPreview={session.setRoute}
+          onStartTrip={session.startTrip}
+          onFallback={openAddTrip}
+        />
       )}
       {view === "add" && <AddTripPanel service={tripService} onClose={close} onStartTrip={session.startTrip} draft={tripDraft} position={location.position} gpsBlocked={gpsBlocked} focusFrom={focusFrom} />}
       {view === "history" && <TripHistory

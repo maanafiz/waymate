@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react"
 
-import type { MessagePart } from "@/domain/chat"
-import type { Route } from "@/domain/route"
+import type { ArrivalCheck, MessagePart } from "@/domain/chat"
+import type { Route, RoutePoint } from "@/domain/route"
+import { isGpsStart } from "@/domain/trip"
+import { fmtTime, formatDuration } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { TripCard } from "@/components/trip/card/TripCard"
 import { routeTitle } from "@/components/trip/card/place"
@@ -22,8 +25,28 @@ interface TripPlanBlockProps {
   service: TripService
   /** The route was found: App can preview it on the map. Runs once per plan. */
   onResolved?: (route: Route) => void
-  /** The user pressed Start trip. A plan never starts a trip by itself. */
-  onStart: (route: Route) => void
+  /**
+   * The user pressed Start trip. A plan never starts a trip by itself.
+   * `from` is the start they named, or null when it is their current location.
+   */
+  onStart: (route: Route, from: RoutePoint | null) => void
+}
+
+/** "Arrive 4:12 PM · 18 min to spare", from the check the server made when Mate answered. */
+function Arrival({ arrival }: { arrival: ArrivalCheck }) {
+  const { at, stopMinutes, spareMinutes, lateMinutes } = arrival
+  const late = lateMinutes !== undefined
+  return (
+    <p className={cn("px-1 type-meta", late ? "text-destructive" : "text-muted-foreground")}>
+      <span className="font-semibold">
+        Arrive {fmtTime(new Date(at))}
+        {late && ` · ${formatDuration(lateMinutes)} late`}
+        {!late && spareMinutes !== undefined && ` · ${formatDuration(spareMinutes)} to spare`}
+      </span>
+      {stopMinutes > 0 && ` · includes about ${formatDuration(stopMinutes)} stopped`}
+      {" · if you leave when Mate replied"}
+    </p>
+  )
 }
 
 /** A suggested trip. The model gives places and a time; our service finds the route. */
@@ -69,9 +92,18 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
         title={routeTitle(route.origin.label, route.legs)}
         from={route.origin.label}
         legs={route.legs}
-        timing={part.departAt ? { kind: "scheduled", leaveAt: new Date(part.departAt) } : { kind: "now" }}
+        timing={
+          part.departAt
+            ? { kind: "scheduled", leaveAt: new Date(part.departAt) }
+            : { kind: "now", stopMinutes: part.arrival?.stopMinutes }
+        }
       />
-      <Button size="lg" className="w-full rounded-xl" onClick={() => onStart(route)}>
+      {part.arrival && <Arrival arrival={part.arrival} />}
+      <Button
+        size="lg"
+        className="w-full rounded-xl"
+        onClick={() => onStart(route, isGpsStart(part.request.from) ? null : part.request.from)}
+      >
         Start trip
       </Button>
     </div>
