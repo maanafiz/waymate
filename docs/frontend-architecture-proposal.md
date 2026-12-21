@@ -186,7 +186,7 @@ No component snapshot tests, no browser test runner.
 ## 8. How to tell it is working
 
 - No file under `lib/` or `domain/` imports from `components/`.
-- The mock agent and the HTTP agent are interchangeable via `services/index.ts`.
+- The agent is swappable through the `ChatAgent` interface in `services/`.
 - A malformed or hostile agent reply produces a plain text message, never a crash or a started trip.
 - Tests for the type guard, `useChat` and the time helpers run with one command.
 
@@ -207,7 +207,7 @@ Reviewed by an independent staff-level pass against the code on `develop`. What 
 ## As built
 
 - T1 to T4 and A1 to A3 are all done. Moves were checked with `tsc -b`, `oxlint`, `npm run build`; the app was **not** clicked through in the browser, so open Add Trip, History, a trip detail, Ask Mate, Start trip and the driving screen on `http://localhost:5173` before trusting it.
-- **Agents live in `services/`**, not `components/chat/agent/`: `services/chat-agent.ts` (interface), `mock-chat-agent.ts`, `http-chat-agent.ts`. That keeps `services/index.ts` the single mock-or-http switch without `services` importing from `components`. `VITE_USE_MOCK_AGENT=false` selects the real agent; the trip service stays mock.
+- **Agents live in `services/`**, not `components/chat/agent/`: `services/chat-agent.ts` (interface), `http-chat-agent.ts`. `services/index.ts` wires them up, without `services` importing from `components`.
 - **Trip-plan resolution** is in `chat/TripPlanBlock.tsx`: it calls `TripService.getDrivingRoute(request)`, shows the card, and only the Start button starts a trip. Lookups are cached per plan so closing and reopening the chat does not redraw the map.
 - **Trip session logic** is `hooks/use-trip-session.ts` (route on map, driving, history preview, repeat, save). `App.tsx` is about 125 lines.
 - **Guard** is `lib/message-parts.ts`; it also caps text length, limits stops and drops extra fields.
