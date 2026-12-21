@@ -47,7 +47,7 @@ function remembered(parts: Part[]): string {
 function withContext(message: string, places: PlaceRegistry, localNow: RunContext['localNow']): string {
   const context = {
     ...(localNow && { localTime: localLabel(localNow.at, localNow.offset) }),
-    ...(places.location && { here: 'available' }),
+    ...(places.location && { here: places.address || 'available' }),
     ...(places.list().length && { knownPlaces: places.list() }),
   }
   // JSON keeps a place name on the context line, whatever it holds.
@@ -120,8 +120,12 @@ export function createAgentService({
       const timeLimit = AbortSignal.timeout(runMs)
       const runSignal = signal ? AbortSignal.any([signal, timeLimit]) : timeLimit
 
-      const history = await store.recent(userId, conversationId, HISTORY_LIMIT)
-      const places = createPlaceRegistry(request.location, request.places)
+      // Looked up on every message, so it follows someone who is on the move. Not one of the model's provider calls.
+      const [history, address] = await Promise.all([
+        store.recent(userId, conversationId, HISTORY_LIMIT),
+        request.location ? placeProvider.addressAt(request.location, runSignal) : null,
+      ])
+      const places = createPlaceRegistry(request.location, request.places, address)
       let providerCalls = 0
       const ctx: RunContext = {
         places,

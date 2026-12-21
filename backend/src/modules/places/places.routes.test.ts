@@ -25,6 +25,7 @@ const fakePlaces: PlaceProvider = {
     return answer()
   },
   searchAlongRoute: async () => assert.fail('no route search in these tests'),
+  addressAt: async () => assert.fail('no address lookup in these tests'),
 }
 
 const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces, llmProvider: null })

@@ -145,7 +145,7 @@ built once in `deps.ts` and passed in; nothing logs through a global.
 
 Routes come from the Google Routes API (`computeRoutes`): real roads, steps and minutes. There is no mock provider; the server will not start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
 
-Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** and **Places API (New)** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
+Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API**, **Places API (New)** and **Geocoding API** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
 
 Check it end to end with `npm run smoke:google`: it routes one St. John's trip with a stop, prints legs and steps with `source: google`, and checks every step's `pathIndex` lies inside the path and never goes backwards.
 

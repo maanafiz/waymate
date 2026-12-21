@@ -8,7 +8,7 @@ export const HERE = 'here'
  * One turn's map of place ids to real places: the ones the client sent back and the ones tools find.
  * The model passes ids, never coordinates, so it cannot make a place up.
  */
-export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = []) {
+export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [], address?: string | null) {
   const byId = new Map<string, KnownPlace>()
   const ids = new Map<string, string>()
   /** Ids in the order last used, oldest first. */
@@ -40,6 +40,8 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [])
 
   return {
     location,
+    /** The street address at `location`, when it could be looked up. */
+    address: address?.slice(0, 200) || undefined,
     add,
     /** A trip's start: an id, or `here` for where the person is now. */
     start(id: string) {
@@ -47,7 +49,8 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [])
         const place = this.get(id)
         return place && { label: place.name, lat: place.lat, lng: place.lng, gps: false }
       }
-      return location && { label: 'Current location', lat: location.lat, lng: location.lng, gps: true }
+      // The placeholder is only for when the address lookup failed: a start still needs a label.
+      return location && { label: this.address || 'Current location', lat: location.lat, lng: location.lng, gps: true }
     },
     /** The place behind an id, or undefined for an id no one handed out. `here` is not in this list. */
     get(id: string): KnownPlace | undefined {

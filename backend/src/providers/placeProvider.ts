@@ -15,4 +15,6 @@ export interface PlaceProvider {
   searchPlaces(req: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceCandidate[]>
   /** Like searchPlaces, but for places on the way along `path`. `near` only fills in `distanceM`. */
   searchAlongRoute(req: { text: string; path: LatLng[]; near?: LatLng }, signal?: AbortSignal): Promise<PlaceCandidate[]>
+  /** The short street address at a position, such as "48 Kenmount Rd". Null when it cannot be found; never throws. */
+  addressAt(position: LatLng, signal?: AbortSignal): Promise<string | null>
 }
