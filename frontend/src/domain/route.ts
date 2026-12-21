@@ -5,6 +5,8 @@ export interface RoutePoint {
   label: string
   lat: number
   lng: number
+  /** Set on the start of a trip made from the device's GPS fix; the label is then its address. */
+  gps?: boolean
 }
 
 export interface RouteStep {

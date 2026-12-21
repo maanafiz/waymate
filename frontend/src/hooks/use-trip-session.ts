@@ -4,9 +4,10 @@ import type { RoutePoint } from "@/domain/route"
 import { toast } from "sonner"
 import { CURRENT_LOCATION, type Trip, type TripRequest, type TripStatus } from "@/domain/trip"
 import type { LatLng } from "@/lib/geo"
+import { addressForStart } from "@/lib/reverse-geocode"
 import type { SavedTrip, TripService } from "@/services"
 
-/** A trip being driven, and where it started (null = current location). */
+/** A trip being driven, and where it started (null = unknown, treated as the current location). */
 export interface DrivingTrip {
   route: Route
   from: RoutePoint | null
@@ -17,7 +18,7 @@ function requestFromRoute(r: Route, from: RoutePoint | null): TripRequest | null
   const points = r.legs.flatMap((l) => (l.stop ? [l.stop] : []))
   if (points.length !== r.legs.length) return null
   return {
-    from: from ?? { ...r.origin, label: CURRENT_LOCATION },
+    from: from ?? { ...r.origin, label: CURRENT_LOCATION, gps: true },
     stops: points.slice(0, -1),
     to: r.destination,
     arriveBy: r.arriveBy,
@@ -75,12 +76,13 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
   }
 
   /**
-   * The request for a past trip. A trip that started from the current location
-   * starts from where you are now. Returns null when a place has no coordinates
+   * The request for a past trip. A trip that started from GPS (or has no known
+   * start) starts from where you are now, and one that started at a picked place
+   * starts there. Returns null when a place has no coordinates
    * or there is no GPS fix to start from.
    */
   function requestFor(t: Trip): TripRequest | null {
-    const from = t.from ?? (position ? { label: CURRENT_LOCATION, ...position } : null)
+    const from = !t.from || t.from.gps ? (position ? { label: CURRENT_LOCATION, ...position, gps: true } : null) : t.from
     const points = t.legs.flatMap((l) => (l.stop ? [l.stop] : []))
     const to = points.at(-1)
     if (!from || !to || points.length !== t.legs.length) return null
@@ -104,7 +106,7 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     }
   }
 
-  /** `from` is null when the trip starts from the current location. */
+  /** `from` is where the trip starts; null means the current location. */
   function startTrip(r: Route, from: RoutePoint | null) {
     historyReq.current++
     historyRoute.current = false
@@ -116,16 +118,20 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     const request = requestFromRoute(r, from)
     const startedAt = new Date()
     const clientRequestId = crypto.randomUUID()
+    // A start with no address yet (null = current location) looks it up, once, without holding up the drive.
+    const address = request && !from ? addressForStart(request.from) : null
     saving.current = request && {
-      create: () =>
-        service.startTrip({
+      create: async () => {
+        const label = await address
+        return service.startTrip({
           clientRequestId,
-          request,
+          request: label ? { ...request, from: { ...request.from, label } } : request,
           route: r,
           name: r.destination.label,
           date: startedAt.toLocaleDateString("en-CA"),
           departedAt: startedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-        }),
+        })
+      },
     }
     saved()?.catch(() => toast.error("Couldn't save this trip. We'll try again."))
   }
@@ -133,8 +139,12 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
   async function repeatTrip(t: Trip) {
     const request = requestFor(t)
     if (!request) throw new Error("This trip needs your location or its places' coordinates")
-    const r = await service.getDrivingRoute(request)
-    startTrip(r, t.from)
+    // A GPS start gets the address of where you are now, looked up while the route is worked out.
+    const [r, address] = await Promise.all([
+      service.getDrivingRoute(request),
+      request.from.gps ? addressForStart(request.from) : null,
+    ])
+    startTrip(r, address ? { ...request.from, label: address } : request.from)
   }
 
   /** The driver reached stop `legIndex` (the last one is the destination). Best effort. */
@@ -167,7 +177,8 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     const to = stops.at(-1)
     if (!to) throw new Error("Nothing left to reroute to")
     const request: TripRequest = {
-      from: { label: CURRENT_LOCATION, ...position },
+      // The trip keeps the address it started from; a typed start becomes "Current location".
+      from: { label: driving.from?.gps ? driving.from.label : CURRENT_LOCATION, ...position, gps: true },
       stops: stops.slice(0, -1),
       to,
       arriveBy: driving.route.arriveBy,
@@ -184,7 +195,7 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
       next = await service.getDrivingRoute(request)
     }
     setRoute(next)
-    setDriving({ route: next, from: null })
+    setDriving({ route: next, from: request.from })
   }
 
   function endDriving() {

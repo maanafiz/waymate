@@ -5,20 +5,33 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "arch": "depcruise src && tsx src/scripts/archGraph.ts",
+    "arch:graph": "tsx src/scripts/archGraph.ts",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "migrate": "node-pg-migrate up -m migrations --envPath .env",
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
-    "seed": "tsx src/db/seed.ts",
-    "smoke:google": "tsx src/scripts/smokeGoogle.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "smoke:google": "tsx src/scripts/smokeGoogle.ts",
+    "db:types": "kysely-codegen",
+    "db:types:check": "kysely-codegen --verify"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.3.0",
+    "@google/genai": "^3.12.0",
+    "@googlemaps/polyline-codec": "^1.0.28",
+    "@scalar/express-api-reference": "^0.10.51",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "kysely": "^0.29.10",
+    "openai": "^7.80.0",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -26,7 +39,10 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "dependency-cruiser": "^18.9.1",
+    "kysely-codegen": "^0.20.0",
     "node-pg-migrate": "^9.0.1",
+    "pino-pretty": "^13.2.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }

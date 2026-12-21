@@ -11,6 +11,7 @@ import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
 import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
 import type { FieldErrors } from "@/api/client"
+import type { AddressStatus } from "@/hooks/use-reverse-geocode"
 import type { LatLng } from "@/lib/geo"
 import type { TripDraft } from "./use-trip-draft"
 
@@ -21,6 +22,8 @@ export function AddTripForm({
   gpsBlocked,
   focusFrom,
   serverErrors,
+  gpsAddress,
+  gpsAddressStatus,
 }: {
   draft: TripDraft
   onSubmit: (req: TripRequest) => void
@@ -32,8 +35,11 @@ export function AddTripForm({
   focusFrom?: boolean
   /** What the server rejected last time, by field. Cleared per field as the person edits it. */
   serverErrors?: FieldErrors
+  /** The street address of `position`, once looked up. */
+  gpsAddress: string | null
+  gpsAddressStatus: AddressStatus
 }) {
-  const places = usePlaces()
+  const places = usePlaces(position)
   const { from, setFrom, typedFrom, setTypedFrom, to, setTo, stops, setStops, arriveBy, setArriveBy, newStopId } = draft
   const [tried, setTried] = useState(false)
   const [rejected, setRejected] = useState<FieldErrors>(serverErrors ?? {})
@@ -52,7 +58,7 @@ export function AddTripForm({
       onSubmit={(e) => {
         e.preventDefault()
         setTried(true)
-        const start = useGps && position ? { label: CURRENT_LOCATION, ...position } : from.point
+        const start = useGps && position ? { label: gpsAddress ?? CURRENT_LOCATION, ...position, gps: true } : from.point
         if (!canSubmit || !start || !to.point) return
         const stopPoints = stops.flatMap((s) => (s.point ? [s.point] : []))
         onSubmit({
@@ -73,6 +79,8 @@ export function AddTripForm({
         error={pickError(from, "from")}
         useGps={useGps}
         locating={!position}
+        address={gpsAddress}
+        addressStatus={gpsAddressStatus}
         gpsBlocked={gpsBlocked}
         startFocused={focusFrom}
         onType={() => setTypedFrom(true)}

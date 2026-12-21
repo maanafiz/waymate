@@ -5,10 +5,11 @@ import { fieldClass, placeInputClass } from "./form-style"
 import { Field } from "./Field"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import type { usePlaces } from "./use-places"
+import type { AddressStatus } from "@/hooks/use-reverse-geocode"
 
 /**
- * The From field. It shows "Current location" (GPS) until the user taps it to
- * type an address, and offers a way back to GPS when location is available.
+ * The From field. It shows the street address of the GPS fix (or "Current
+ * location" until it is known) until the user taps it to type an address, and offers a way back to GPS when location is available.
  */
 export function FromField({
   places,
@@ -17,6 +18,8 @@ export function FromField({
   error,
   useGps,
   locating,
+  address,
+  addressStatus,
   gpsBlocked,
   startFocused,
   onType,
@@ -30,6 +33,9 @@ export function FromField({
   useGps: boolean
   /** There is no GPS fix yet, so a trip cannot start from here. */
   locating?: boolean
+  /** The street address of the GPS fix, or null while looking it up or if that failed. */
+  address: string | null
+  addressStatus: AddressStatus
   /** Location is denied or unavailable, so there is no way back to GPS. */
   gpsBlocked?: boolean
   /** Focus the typed field when it first appears (e.g. from the location banner). */
@@ -45,7 +51,7 @@ export function FromField({
       {useGps ? (
         <button
           type="button"
-          aria-label="From: current location. Tap to type an address"
+          aria-label={`From: ${address ?? "current location"}. Tap to type an address`}
           className={`${fieldClass} w-full text-left font-normal`}
           onClick={() => {
             setFocusOnType(true)
@@ -53,9 +59,9 @@ export function FromField({
           }}
         >
           <LocateFixed className="size-4 text-primary" />
-          <span className="flex-1">Current location</span>
+          <span className="min-w-0 flex-1 truncate">{address ?? "Current location"}</span>
           <span className="rounded-full bg-secondary px-2 py-0.5 type-meta font-semibold text-primary">
-            {locating ? "Waiting for GPS" : "GPS"}
+            {locating ? "Waiting for GPS" : addressStatus === "loading" ? "Locating…" : "GPS"}
           </span>
         </button>
       ) : (

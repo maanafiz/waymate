@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { SparklesIcon, XIcon } from "lucide-react"
+import { XIcon } from "lucide-react"
 
 import { MateChat } from "@/components/chat/MateChat"
 import { chatAgent, tripService } from "@/services"
@@ -7,6 +7,7 @@ import { useChat } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
 import { OfflineNotice } from "@/components/shared/OfflineNotice"
+import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles"
 import { Toaster } from "@/components/ui/sonner"
 import { ZoomButtons } from "@/components/map/controls/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
@@ -80,7 +81,7 @@ function App() {
                 className="h-11 rounded-full px-4 shadow-lg"
                 onClick={() => setView("chat")}
               >
-                <SparklesIcon /> Ask Mate
+                <TwinklingSparkles /> Ask Mate
               </Button>
             </LocationControls>
             {route && (

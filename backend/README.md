@@ -14,17 +14,69 @@ npm run seed                 # create the demo user
 npm run dev                  # API on http://localhost:3001
 ```
 
+## Code layout
+
+```
+src/
+  app.ts          Vercel entry: default-exports the real app
+  index.ts        Local entry (npm run dev): loads .env, builds the app, listens
+  createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
+  deps.ts         Builds the real dependencies: the logger, one pg pool and the Google providers
+  modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
+                  a repository only if it stores data (no layers added for symmetry)
+    trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
+                  trips.mapper.ts turns records into API shapes and owns the list cursor
+    places/       Place search (routes -> place provider, no service: there are no rules)
+    routing/      Route preview (routes -> mapper -> route provider, no service)
+    agent/        AI trip planner (skeleton). Its tools call the providers, and the trips service
+                  through an interface the agent owns, wired in createApp.ts
+    health/
+  providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
+  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
+  core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
+  scripts/        One-off commands: seed, smoke:google
+```
+
+Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
+
+`npm run arch` checks the layer rules in `.dependency-cruiser.cjs` and redraws [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
+
+## Database access
+
+Queries use [Kysely](https://kysely.dev), a typed SQL builder, on the same `pg` pool. It is not an ORM:
+each repository method is one SQL statement you can read, and the compiler checks every table, column
+and type against the real schema. Columns are `snake_case` in Postgres and `camelCase` in TypeScript.
+
+The database types in `src/core/db/schema.ts` are **generated** from the migrated database; don't edit
+them by hand. After changing a migration:
+
+```powershell
+npm run migrate
+npm run db:types           # regenerate src/core/db/schema.ts (settings in .kysely-codegenrc.json)
+npm run db:types:check     # fails if the committed types no longer match the database
+```
+
+`trips.status`, `trip_stops.kind` and `trip_stops.steps` get exact types through overrides in
+`.kysely-codegenrc.json`, because Postgres stores them as `text` and `jsonb`. The generator may print
+"Failed to parse type expression" for those overrides; that warning is harmless, the file is still correct.
+
+Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
+
 ## Auth assumption
 
-Auth is **stubbed**. Every request under `/api` (except `/api/health`) acts as one
-seeded fake user (`Demo User`, id in `src/config/demoUser.ts`). Real login later
-replaces `src/middleware/currentUser.ts` only; routes read `req.user.id`.
+Auth is **stubbed**. Every request under `/api` (except `/api/health` and `/api/docs`) acts as one
+seeded fake user (`Demo User`, id in `src/core/auth/demoUser.ts`). Real login later
+replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 
 ## Endpoints
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness check |
+| GET | `/api/docs` | Scalar API reference: every endpoint with request and response examples, open without auth |
+| GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the reference page reads |
+| POST | `/api/chat` | Send Mate a message (text only, see "Chat: Gemini or OpenAI") |
+| POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
 | GET | `/api/trips?limit=&cursor=&include=legs` | History, newest first, no paths. `include=legs` adds each trip's `origin` and `legs` (no steps) |
@@ -34,6 +86,8 @@ replaces `src/middleware/currentUser.ts` only; routes read `req.user.id`.
 | POST | `/api/trips/:id/stops/:stopId/arrive` | Mark a stop reached |
 | DELETE | `/api/trips/:id` | Soft delete |
 | POST | `/api/trips/:id/restore` | Undo a delete |
+
+The docs are built from the same zod schemas the routes validate with (`src/docs/openapi.ts`), so they match the code. When you add or change a route, register it there too and add it to the operation list in `src/docs/openapi.test.ts`.
 
 Errors always look like `{ "error": { "code", "message", "details?" } }`.
 
@@ -51,17 +105,43 @@ POST /api/routes/preview   (POST /api/trips adds clientRequestId, name?, date?, 
 }
 ```
 
+`date` and `departedAt` are the user's **local** date and time (the app always sends them). If a client
+leaves them out, the server fills both from its own clock in **UTC**, so the pair never mixes time zones.
+
 `label` is 1 to 200 characters, `lat` -90..90, `lng` -180..180, `stops` 0 to 8. A missing or out-of-range value is a `400 VALIDATION_ERROR` whose `details.issues` names each field (for example `from.lat`).
 
 A reroute is the same preview call with the current position as `from` and only the stops not yet reached. Save a trip when the drive starts (`POST /api/trips`), call `arrive` per stop, and `PATCH` the status at the end.
 
 Provider failures use the standard shape with `details.retryable`: `503 PROVIDER_UNAVAILABLE` and `504 PROVIDER_TIMEOUT` are retryable, `502 PROVIDER_BAD_RESPONSE` is not, and `422 NO_ROUTE` means no driving route exists. Responses carry `X-Request-Id`, and each request writes one JSON log line.
 
+## Chat: Gemini or OpenAI
+
+`POST /api/chat` `{ conversationId, message }` answers with `{ parts: [{ type: "text", text }] }`. Text only: no tools yet, so Mate cannot search, route or save.
+
+Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.7-flash`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`. To use it from the app, set `VITE_USE_MOCK_AGENT=false` in `frontend/.env`.
+
+The model gets the last 10 messages and has 10 seconds. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
+
+## Logging
+
+[pino](https://getpino.io) writes JSON lines to stdout, which is what Vercel collects. The logger is
+built once in `deps.ts` and passed in; nothing logs through a global.
+
+- **One line per request:** `reqId`, `method`, `route` (the pattern, such as `/api/trips/:id`), `status`, `ms`.
+- **Request id:** every response has `X-Request-Id`. A caller's own `X-Request-Id` is reused if it is at most
+  64 letters, digits, `.`, `_` or `-`; otherwise the server makes a new one. Errors logged while handling a
+  request carry the same `reqId`.
+- **Unexpected errors (500):** logged with their stack; the client only sees `INTERNAL`.
+- **Never logged:** request and response bodies (they hold places and positions), headers, and any `key`
+  query value. Authorization, cookie and `X-Goog-Api-Key` headers are also redacted as a fallback.
+- **Settings:** `LOG_LEVEL` (`info` by default; `debug`, `warn`, `silent`, ...). `LOG_PRETTY=true` prints
+  readable lines in local dev only: it needs the `pino-pretty` dev dependency, so leave it off in production.
+
 ## Route provider: Google
 
 Routes come from the Google Routes API (`computeRoutes`): real roads, steps and minutes. There is no mock provider; the server will not start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
 
-Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** only (no Maps JavaScript or Places), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
+Getting the server key: in Google Cloud Console create an API key **separate from the browser key**, restrict it to the **Routes API** and **Places API (New)** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
 
 Check it end to end with `npm run smoke:google`: it routes one St. John's trip with a stop, prints legs and steps with `source: google`, and checks every step's `pathIndex` lies inside the path and never goes backwards.
 

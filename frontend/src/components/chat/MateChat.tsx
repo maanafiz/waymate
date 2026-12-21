@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { CompassIcon, SendIcon } from "lucide-react";
+import { SendIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/shared/Panel";
+import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles";
 import { cn } from "@/lib/utils";
 import type { Route } from "@/domain/route";
 import type { TripService } from "@/services";
@@ -42,7 +43,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
   return (
     <Panel
       title="Mate"
-      icon={<CompassIcon className="size-4" />}
+      icon={<TwinklingSparkles className="size-4" />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
