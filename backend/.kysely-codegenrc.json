@@ -7,6 +7,8 @@
   "outFile": "./src/core/db/schema.ts",
   "overrides": {
     "columns": {
+      "agent_runs.outcome": "\"answered\" | \"asked\" | \"proposed\" | \"timeout\" | \"cancelled\" | \"limit\" | \"bad_args\" | \"model_error\" | \"error\"",
+      "agent_runs.tool_calls": "ColumnType<{ name: string; ok: boolean; ms: number }[], string, string>",
       "chat_messages.role": "\"assistant\" | \"user\"",
       "trips.status": "Generated<\"in_progress\" | \"completed\" | \"cancelled\">",
       "trip_stops.kind": "\"stop\" | \"destination\"",

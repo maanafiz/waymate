@@ -35,8 +35,8 @@ const log = createLogger({ level: 'silent' })
 const noSearch = async () => assert.fail('no search expected')
 const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: noSearch, searchAlongRoute: noSearch }
 const noRoutes: RouteProvider = { computeRoute: async () => assert.fail('no route expected') }
-const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider' | 'routeProvider'>) =>
-  createService({ ...deps, placeProvider: noPlaces, routeProvider: noRoutes })
+const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider' | 'routeProvider' | 'runLog'>) =>
+  createService({ ...deps, placeProvider: noPlaces, routeProvider: noRoutes, runLog: { save: async () => {} } })
 const conversationId = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
 
 describe('chat', () => {

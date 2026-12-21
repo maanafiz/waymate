@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import { UpstreamError } from '../../core/errors.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
-import { call, fakePlaces, fakeRoutes, lastResults, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { call, fakePlaces, fakeRoutes, lastResults, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import type { ChatRequest } from './agent.schemas.js'
 import { createAgentService, MAX_PROVIDER_CALLS, MAX_ROUNDS } from './agent.service.js'
 
@@ -19,11 +19,21 @@ const search = (query = 'mall') => call('geocode_place', { query })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
-  const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
-  return { agent, saved }
+  const { runLog, runs } = memoryRunLog()
+  const agent = createAgentService({ llm, store, log: silent, runLog, placeProvider: provider, routeProvider: fakeRoutes().provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
+  return { agent, saved, runs }
 }
 
 const timedOut = (e: unknown) => e instanceof UpstreamError && e.status === 504 && e.code === 'PROVIDER_TIMEOUT'
+
+/** Waits until the signal aborts, like a real call that never answers. */
+const hang = (signal?: AbortSignal) =>
+  new Promise<never>((_resolve, reject) => {
+    const alive = setInterval(() => {}, 1000)
+    const stop = () => (clearInterval(alive), reject(signal?.reason))
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop, { once: true })
+  })
 
 describe('tool loop', () => {
   it('offers choices for an ambiguous place and ends the turn', async () => {
@@ -185,15 +195,6 @@ describe('tool loop', () => {
     assert.equal(results.at(-2)?.isError, undefined)
   })
 
-  /** Waits until the signal aborts, like a real call that never answers. */
-  const hang = (signal?: AbortSignal) =>
-    new Promise<never>((_resolve, reject) => {
-      const alive = setInterval(() => {}, 1000)
-      const stop = () => (clearInterval(alive), reject(signal?.reason))
-      if (signal?.aborted) stop()
-      else signal?.addEventListener('abort', stop, { once: true })
-    })
-
   it('gives a timeout when the turn runs out of time, in the model or in a tool', async () => {
     const slowModel: LlmProvider = { model: 'fake', reply: (_req, opts) => hang(opts?.signal) }
     const first = setup(slowModel, fakePlaces(), 20)
@@ -216,5 +217,78 @@ describe('tool loop', () => {
     await assert.rejects(agent.chat('u1', request(), { signal: gone.signal }), (e: unknown) => !timedOut(e))
     assert.equal(requests.length, 1)
     assert.equal(saved.length, 0)
+  })
+})
+
+describe('run log', () => {
+  it('records counts, tool names and the outcome, never what was said or where', async () => {
+    const { llm } = scriptedLlm(
+      { toolCalls: [search('secret mall'), call('Jane Doe lives here', {})] },
+      { toolCalls: [call('ask_user', { question: 'Which mall?', placeIds: ['p1', 'p2'] })] },
+    )
+    const { agent, runs } = setup(llm)
+    await agent.chat('u1', request({ location: here }))
+    const [{ toolCalls, latencyMs, ...run }] = runs
+    assert.deepEqual(run, {
+      userId: 'u1',
+      conversationId: request().conversationId,
+      promptVersion: 'agent-1',
+      model: 'fake',
+      rounds: 2,
+      inputTokens: 2,
+      outputTokens: 2,
+      outcome: 'asked',
+      errorCode: null,
+    })
+    assert.ok(latencyMs >= 0)
+    assert.deepEqual(
+      toolCalls.map(({ name, ok }) => [name, ok]),
+      [['geocode_place', true], ['unknown', false], ['ask_user', true]],
+    )
+    assert.doesNotMatch(JSON.stringify(runs), /mall|Mall|Jane|47\./)
+  })
+
+  it('says how a failed turn ended', async () => {
+    const outcomes: string[] = []
+    const turn = async (llm: LlmProvider, extra: { provider?: PlaceProvider; runMs?: number; signal?: AbortSignal } = {}) => {
+      const { agent, runs } = setup(llm, extra.provider, extra.runMs)
+      await assert.rejects(agent.chat('u1', request(), { signal: extra.signal }))
+      outcomes.push(`${runs[0].outcome} ${runs[0].errorCode}`)
+    }
+    const failing = (error: Error): LlmProvider => ({ model: 'fake', reply: async () => Promise.reject(error) })
+
+    await turn(failing(new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)))
+    await turn(failing(new UpstreamError(504, 'PROVIDER_TIMEOUT', true)))
+    await turn({ model: 'fake', reply: (_req, opts) => hang(opts?.signal) }, { runMs: 20 })
+    await turn(scriptedLlm(...Array.from({ length: MAX_ROUNDS }, () => ({ toolCalls: [search()] }))).llm)
+    await turn(scriptedLlm({ toolCalls: [call('x')] }, { toolCalls: [call('x')] }, { toolCalls: [call('x')] }).llm)
+    const gone = new AbortController()
+    await turn({ model: 'fake', reply: async () => (gone.abort(), Promise.reject(new Error('aborted'))) }, { signal: gone.signal })
+    await turn(failing(new TypeError('bug')))
+
+    assert.deepEqual(outcomes, [
+      'model_error PROVIDER_UNAVAILABLE',
+      'timeout PROVIDER_TIMEOUT',
+      'timeout PROVIDER_TIMEOUT',
+      'limit PROVIDER_BAD_RESPONSE',
+      'bad_args PROVIDER_BAD_RESPONSE',
+      'cancelled null',
+      'error null',
+    ])
+  })
+
+  it('answers even when the log cannot be written', async () => {
+    const { store, saved } = memoryStore()
+    const { llm } = scriptedLlm({ text: 'Hi.' })
+    const agent = createAgentService({
+      llm,
+      store,
+      log: silent,
+      placeProvider: fakePlaces(),
+      routeProvider: fakeRoutes().provider,
+      runLog: { save: async () => Promise.reject(new Error('database is down')) },
+    })
+    assert.deepEqual((await agent.chat('u1', request())).parts, [{ type: 'text', text: 'Hi.' }])
+    assert.equal(saved.length, 2)
   })
 })

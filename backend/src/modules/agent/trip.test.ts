@@ -5,7 +5,7 @@ import { NoRouteError, UpstreamError } from '../../core/errors.js'
 import type { LlmProvider, LlmReply } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
-import { call, fakePlaces, fakeRoutes, lastResults, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { call, fakePlaces, fakeRoutes, lastResults, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import { chatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
 import { createAgentService } from './agent.service.js'
 import { minutesUntil, offsetMinutes } from './localTime.js'
@@ -33,7 +33,8 @@ const propose = (args: object = {}) => call('propose_trip', { from: 'here', stop
 
 function setup(llm: LlmProvider, routes: RouteProvider = fakeRoutes().provider, at = clock) {
   const { store, saved } = memoryStore()
-  const agent = createAgentService({ llm, store, log: silent, placeProvider: fakePlaces(), routeProvider: routes, clock: at })
+  const { runLog } = memoryRunLog()
+  const agent = createAgentService({ llm, store, log: silent, placeProvider: fakePlaces(), routeProvider: routes, runLog, clock: at })
   return { agent, saved }
 }
 
@@ -193,7 +194,8 @@ describe('search_nearby_places', () => {
     const routes = fakeRoutes()
     const { llm, requests } = scriptedLlm({ toolCalls: [call('search_nearby_places', { query: 'fuel', ...args })] }, { text: 'ok' })
     const { store } = memoryStore()
-    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: routes.provider, clock })
+    const { runLog } = memoryRunLog()
+    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: routes.provider, runLog, clock })
     const destinations: KnownPlace[] = []
     const reply = await agent.chat('u1', request(extra), { onRoute: (p) => destinations.push(p) })
     const result = lastResults(requests[1].messages)[0]

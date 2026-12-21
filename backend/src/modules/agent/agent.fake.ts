@@ -6,6 +6,7 @@ import type { PlaceCandidate, PlaceProvider } from '../../providers/placeProvide
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
+import type { AgentRun, RunLogStore } from './runLog.js'
 
 export const silent = createLogger({ level: 'silent' })
 
@@ -16,6 +17,12 @@ export function memoryStore() {
     append: async (_user, _id, messages) => void saved.push(...messages),
   }
   return { store, saved }
+}
+
+export function memoryRunLog() {
+  const runs: AgentRun[] = []
+  const runLog: RunLogStore = { save: async (run) => void runs.push(structuredClone(run)) }
+  return { runLog, runs }
 }
 
 export const call = (name: string, args: unknown = {}, id = `${name}-${Math.random()}`) => ({ id, name, args })
