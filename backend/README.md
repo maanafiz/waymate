@@ -58,7 +58,7 @@ Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
 
 ## Auth assumption
 
-Auth is **stubbed**. Every request under `/api` (except `/api/health`) acts as one
+Auth is **stubbed**. Every request under `/api` (except `/api/health` and `/api/docs`) acts as one
 seeded fake user (`Demo User`, id in `src/core/auth/demoUser.ts`). Real login later
 replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 
@@ -67,6 +67,8 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness check |
+| GET | `/api/docs` | Swagger UI: every endpoint with request and response examples, open without auth |
+| GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the UI reads |
 | POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
@@ -77,6 +79,8 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | POST | `/api/trips/:id/stops/:stopId/arrive` | Mark a stop reached |
 | DELETE | `/api/trips/:id` | Soft delete |
 | POST | `/api/trips/:id/restore` | Undo a delete |
+
+The docs are built from the same zod schemas the routes validate with (`src/docs/openapi.ts`), so they match the code. When you add or change a route, register it there too and add it to the operation list in `src/docs/openapi.test.ts`.
 
 Errors always look like `{ "error": { "code", "message", "details?" } }`.
 

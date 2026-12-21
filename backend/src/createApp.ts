@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import swaggerUi from 'swagger-ui-express'
 import type { Config } from './core/config/env.js'
 import { createDatabase } from './core/db/kysely.js'
 import type { Pool } from './core/db/pool.js'
@@ -7,6 +8,7 @@ import { createCurrentUser } from './core/auth/currentUser.js'
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js'
 import { createRateLimits } from './core/middleware/rateLimit.js'
 import { createRequestLogger, type Logger } from './core/logger.js'
+import { buildOpenApiDocument } from './docs/openapi.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
@@ -25,6 +27,7 @@ export type AppDeps = Providers & {
 /** The composition root: wires modules to their dependencies. Builds nothing from the environment itself. */
 export function createApp({ config, pool, logger, routeProvider, placeProvider }: AppDeps) {
   const limits = createRateLimits()
+  const openApiDocument = buildOpenApiDocument()
   const trips = createTripsService({ repo: createTripsRepository(createDatabase(pool)), routeProvider })
 
   const app = express()
@@ -34,6 +37,11 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider }
   app.use(express.json({ limit: '100kb' }))
 
   app.use('/api/health', createHealthRouter())
+  // The API docs are public like health: they sit before the stubbed auth.
+  app.get('/api/docs/openapi.json', (_req, res) => {
+    res.json(openApiDocument)
+  })
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Waymate API' }))
   // Everything below acts as the stubbed demo user (see core/auth/currentUser.ts).
   app.use('/api', createCurrentUser(pool), limits.general)
   app.use('/api/places', createPlacesRouter({ placeProvider }))
