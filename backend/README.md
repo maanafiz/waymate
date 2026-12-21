@@ -29,11 +29,14 @@ src/
     routing/      Route preview
     health/
   providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
-  shared/         Schemas used by more than one module and by the providers
-  core/           Config, auth stub, database pool, logger, middleware, errors, small libraries
+  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
+  core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
+  scripts/        One-off commands: seed, smoke:google
 ```
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
+
+`npm run arch` checks the layer rules in `.dependency-cruiser.cjs` (for example, nothing outside `providers/` may import the Google adapters).
 
 ## Database access
 

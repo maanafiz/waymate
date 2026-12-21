@@ -1,7 +1,7 @@
 import 'dotenv/config'
-import { DEMO_USER } from '../auth/demoUser.js'
-import { loadConfig } from '../config/env.js'
-import { createPool } from './pool.js'
+import { DEMO_USER } from '../core/auth/demoUser.js'
+import { loadConfig } from '../core/config.js'
+import { createPool } from '../core/db/pool.js'
 
 // Safe to run any number of times: it updates the one demo user in place.
 const pool = createPool(loadConfig())

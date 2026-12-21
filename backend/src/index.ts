@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { ConfigError, loadConfig } from './core/config/env.js'
+import { ConfigError, loadConfig } from './core/config.js'
 import { createApp } from './createApp.js'
 import { createDeps } from './deps.js'
 

@@ -1,4 +1,4 @@
-import type { Config } from '../core/config/env.js'
+import type { Config } from '../core/config.js'
 import type { Logger } from '../core/logger.js'
 import { createGooglePlaceProvider } from './google/googlePlaceProvider.js'
 import { createGoogleRouteProvider } from './google/googleRouteProvider.js'

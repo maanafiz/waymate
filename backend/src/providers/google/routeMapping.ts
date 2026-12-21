@@ -1,9 +1,14 @@
+import codec from '@googlemaps/polyline-codec'
 import { z } from 'zod'
-import type { LatLng } from '../../core/lib/geo.js'
-import { decodePath } from '../../core/lib/polyline.js'
+import type { LatLng } from '../../shared/geo.js'
 import type { RouteStep } from '../routeProvider.js'
 
 // The only code that knows Google's response shape (Routes API computeRoutes).
+
+/** Google Routes sends encoded polylines at precision 5. An adapter detail: other providers may differ (Valhalla uses 6). */
+const GOOGLE_POLYLINE_PRECISION = 5
+const decodeGooglePolyline = (encoded: string): LatLng[] =>
+  codec.decode(encoded, GOOGLE_POLYLINE_PRECISION).map(([lat, lng]) => ({ lat, lng }))
 
 const polyline = z.object({ encodedPolyline: z.string() }).optional()
 
@@ -59,7 +64,7 @@ export function mapRoute(
   const path: LatLng[] = []
   const legs: MappedLeg[] = route.legs.map((leg, li) => {
     const steps: RouteStep[] = leg.steps.map((s) => {
-      const points = s.polyline ? decodePath(s.polyline.encodedPolyline) : []
+      const points = s.polyline ? decodeGooglePolyline(s.polyline.encodedPolyline) : []
       // Steps share their joining point with the previous one: do not repeat it.
       const last = path.at(-1)
       const joins = !!last && !!points[0] && points[0].lat === last.lat && points[0].lng === last.lng
@@ -88,7 +93,7 @@ export function mapRoute(
   })
 
   const usedFallback = path.length < 2 && !!route.polyline
-  const finalPath = usedFallback ? decodePath(route.polyline!.encodedPolyline) : path
+  const finalPath = usedFallback ? decodeGooglePolyline(route.polyline!.encodedPolyline) : path
   const lastIndex = Math.max(0, finalPath.length - 1)
   legs.forEach((leg) => {
     leg.steps.forEach((s) => (s.pathIndex = usedFallback ? 0 : Math.min(s.pathIndex, lastIndex)))

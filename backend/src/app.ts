@@ -1,4 +1,4 @@
-import { loadConfig } from './core/config/env.js'
+import { loadConfig } from './core/config.js'
 import { createApp } from './createApp.js'
 import { createDeps } from './deps.js'
 

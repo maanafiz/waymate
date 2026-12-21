@@ -1,5 +1,5 @@
 import pg from 'pg'
-import type { Config } from '../config/env.js'
+import type { Config } from '../config.js'
 
 export type Pool = pg.Pool
 export type Db = Pick<pg.Pool, 'query'>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { AppError } from '../../core/errors.js'
-import { createFakeTripsRepository, fakeRouteProvider } from './trips.fakeRepository.js'
+import { createFakeTripsRepository, fakeRouteProvider } from './trips.repository.fake.js'
 import type { TripsRepository } from './trips.repository.js'
 import type { CreateTripBody } from './trips.schemas.js'
 import { createTripsService } from './trips.service.js'

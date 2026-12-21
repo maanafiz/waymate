@@ -1,4 +1,4 @@
-import type { Config } from './core/config/env.js'
+import type { Config } from './core/config.js'
 import { createPool } from './core/db/pool.js'
 import { createLogger } from './core/logger.js'
 import type { AppDeps } from './createApp.js'

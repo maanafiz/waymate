@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express'
-import { requestSignal } from '../../core/lib/requestSignal.js'
+import { requestSignal } from '../../core/http/requestSignal.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
 import { toRoutePreview } from './routing.mapper.js'
 import { routePreview, routePreviewRequest } from './routing.schemas.js'
