@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
-import { SendIcon } from "lucide-react";
+import { RouteIcon, SendIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/shared/Panel";
 import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles";
 import { cn } from "@/lib/utils";
-import type { Route } from "@/domain/route";
+import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
+import { PlaceChoices } from "./PlaceChoices";
 import { TripPlanBlock } from "./TripPlanBlock";
-import type { Chat } from "./use-chat";
+import type { Chat, ChatFailure } from "./use-chat";
 
 interface MateChatProps {
   chat: Chat;
@@ -18,10 +19,12 @@ interface MateChatProps {
   /** Called once when a suggested plan's route is found, so the map can show it. */
   onPreview?: (route: Route) => void;
   /** Called when the user taps Start trip on a plan. */
-  onStartTrip?: (route: Route) => void;
+  onStartTrip?: (route: Route, from: RoutePoint | null) => void;
+  /** Called when the user gives up on a failed turn and opens the form instead. */
+  onFallback?: (failure: ChatFailure) => void;
 }
 
-export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: MateChatProps) {
+export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFallback }: MateChatProps) {
   const {
     agent,
     messages,
@@ -29,6 +32,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
     setDraft,
     pending,
     streaming,
+    progress,
     error,
     send,
     retry,
@@ -39,7 +43,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, pending]);
+  }, [messages, pending, error]);
 
   return (
     <Panel
@@ -95,7 +99,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
                 <p
                   key={i}
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-3 py-2 type-body",
+                    "max-w-[85%] rounded-2xl px-3 py-2 type-body whitespace-pre-wrap",
                     m.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "bg-background ring-1 ring-border",
@@ -105,12 +109,16 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
                 </p>
               ) : (
                 <div key={i} className="w-full">
-                  <TripPlanBlock
-                    part={part}
-                    service={service}
-                    onResolved={onPreview}
-                    onStart={(route) => onStartTrip?.(route)}
-                  />
+                  {part.type === "place-choices" ? (
+                    <PlaceChoices part={part} disabled={pending} onPick={(text) => void send(text)} />
+                  ) : (
+                    <TripPlanBlock
+                      part={part}
+                      service={service}
+                      onResolved={onPreview}
+                      onStart={(route, from) => onStartTrip?.(route, from)}
+                    />
+                  )}
                 </div>
               ),
             )}
@@ -118,19 +126,24 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
         ))}
         {pending && (
           <p className="w-fit rounded-2xl bg-background px-3 py-2 type-body text-muted-foreground ring-1 ring-border">
-            {streaming ? "Mate is replying…" : "Mate is thinking…"}{" "}
+            {progress ?? (streaming ? "Mate is replying…" : "Mate is thinking…")}{" "}
             <button type="button" onClick={cancel} className="font-medium text-primary underline">
               Stop
             </button>
           </p>
         )}
         {error && (
-          <p role="alert" className="type-body text-destructive">
-            {error}{" "}
-            <button type="button" onClick={retry} className="font-medium underline">
-              Try again
-            </button>
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="type-body text-destructive">
+              Mate couldn't answer.{" "}
+              <button type="button" onClick={retry} className="font-medium underline">
+                Try again
+              </button>
+            </p>
+            <Button variant="outline" size="lg" className="rounded-xl" onClick={() => onFallback?.(error)}>
+              <RouteIcon /> Open Add Trip
+            </Button>
+          </div>
         )}
         <div ref={bottomRef} />
       </div>

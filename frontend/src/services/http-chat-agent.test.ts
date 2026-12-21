@@ -35,3 +35,40 @@ describe("httpChatAgent", () => {
     await expect(send()).rejects.toMatchObject({ code: "NETWORK" })
   })
 })
+
+describe("httpChatAgent: what it sends and reads", () => {
+  const done = 'event: done\ndata: {"parts":[]}\n\n'
+  const sent = () => JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)
+
+  it("sends the local time, and the location and places only when there are some", async () => {
+    answer([done])
+    await httpChatAgent.send({ conversationId: "c", message: "hi" })
+    expect(Object.keys(sent()).sort()).toEqual(["conversationId", "message", "now"])
+    expect(sent().now).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/)
+
+    answer([done])
+    const location = { lat: 47.5, lng: -52.7 }
+    const places = [{ placeId: "p", name: "Mall", address: "1 Rd", lat: 47.5, lng: -52.7 }]
+    await httpChatAgent.send({ conversationId: "c", message: "hi", location, places: [] })
+    expect(sent()).toMatchObject({ location })
+    expect(sent().places).toBeUndefined()
+
+    answer([done])
+    await httpChatAgent.send({ conversationId: "c", message: "hi", places })
+    expect(sent().places).toEqual(places)
+  })
+
+  it("hands over status lines apart from the reply's text", async () => {
+    answer(['event: status\ndata: {"text":"Searching for places…"}\n\nevent: status\ndata: {"text":5}\n\n', done])
+    const onStatus = vi.fn()
+    const onText = vi.fn()
+    await httpChatAgent.send({ conversationId: "c", message: "hi", onStatus, onText })
+    expect(onStatus.mock.calls).toEqual([["Searching for places…"]])
+    expect(onText).not.toHaveBeenCalled()
+  })
+
+  it("keeps the destination that came with an error", async () => {
+    answer(['event: error\ndata: {"code":"INTERNAL","message":"x","destination":{"name":"Mall"}}\n\n'])
+    await expect(send()).rejects.toMatchObject({ details: { destination: { name: "Mall" } } })
+  })
+})
