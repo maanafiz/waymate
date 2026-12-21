@@ -15,6 +15,7 @@
     "smoke:google": "tsx src/scripts/smokeGoogle.ts"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.3.0",
     "@googlemaps/polyline-codec": "^1.0.28",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -23,6 +24,7 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -30,6 +32,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/swagger-ui-express": "^4.1.8",
     "node-pg-migrate": "^9.0.1",
     "pino-pretty": "^13.2.0",
     "tsx": "^4.23.16",
