@@ -67,8 +67,8 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness check |
-| GET | `/api/docs` | Swagger UI: every endpoint with request and response examples, open without auth |
-| GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the UI reads |
+| GET | `/api/docs` | Scalar API reference: every endpoint with request and response examples, open without auth |
+| GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the reference page reads |
 | POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |

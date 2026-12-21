@@ -71,10 +71,12 @@ describe('GET /api/docs', () => {
     assert.equal(body.info.title, 'Waymate API')
   })
 
-  it('serves the Swagger UI page', async () => {
+  it('serves the Scalar API reference page', async () => {
     const res = await fetch(`${base}/api/docs/`)
     assert.equal(res.status, 200)
     assert.match(res.headers.get('content-type') ?? '', /text\/html/)
-    assert.match(await res.text(), /swagger-ui/i)
+    const html = await res.text()
+    assert.match(html, /scalar/i)
+    assert.match(html, /\/api\/docs\/openapi\.json/)
   })
 })

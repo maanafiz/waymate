@@ -1,6 +1,6 @@
 import cors from 'cors'
 import express from 'express'
-import swaggerUi from 'swagger-ui-express'
+import { Scalar } from '@scalar/express-api-reference'
 import type { Config } from './core/config/env.js'
 import { createDatabase } from './core/db/kysely.js'
 import type { Pool } from './core/db/pool.js'
@@ -41,7 +41,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider }
   app.get('/api/docs/openapi.json', (_req, res) => {
     res.json(openApiDocument)
   })
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Waymate API' }))
+  app.get('/api/docs', Scalar({ url: '/api/docs/openapi.json', pageTitle: 'Waymate API' }))
   // Everything below acts as the stubbed demo user (see core/auth/currentUser.ts).
   app.use('/api', createCurrentUser(pool), limits.general)
   app.use('/api/places', createPlacesRouter({ placeProvider }))
