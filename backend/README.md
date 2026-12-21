@@ -34,7 +34,7 @@ src/
   providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
   shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
   core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
-  scripts/        One-off commands: seed, smoke:google
+  scripts/        One-off commands: seed, smoke:google, smoke:llm
 ```
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
@@ -116,9 +116,11 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 ## Chat: Gemini or OpenAI
 
-`POST /api/chat` `{ conversationId, message }` streams the reply as Server-Sent Events: `delta` events `{ text }`, then `done` with `{ parts: [{ type: "text", text }] }`, or `error` with `{ code, message }` if it fails halfway. Text only: no tools yet, so Mate cannot search, route or save.
+`POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, `delta` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message }` if it fails halfway. Text only for now: no tools yet, so Mate cannot search, route or save, sends no `status` events and ignores `location`, `now` and `places`.
 
-Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.7-flash`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
+Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.1-flash-lite`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
+
+Check the real models with `npm run smoke:llm`: for each vendor whose key is set, the model asks for a tool, gets a made-up result and answers.
 
 The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
 

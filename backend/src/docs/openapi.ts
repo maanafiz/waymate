@@ -142,9 +142,15 @@ export function buildOpenApiDocument() {
     tags: ['Chat'],
     summary: 'Send Mate a message',
     description:
-      'Text only: Mate cannot search places, compute routes or save trips yet. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps the history and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user. The reply is streamed as Server-Sent Events: `delta` events `{ text }`, then one `done` with the whole reply. A failure before the first piece is an ordinary error response; after it, an `error` event `{ code, message }`. The model has 10 seconds to start and 30 to finish.',
+      'Text only for now: Mate cannot search places, compute routes or save trips yet. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps the history and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user.\n\nOptional in the request: `location` (where the user is), `now` (their local time with its offset) and `places` (up to 10 places from earlier replies). They are checked, but Mate does not use them yet.\n\nThe reply is streamed as Server-Sent Events: `status` events `{ text }` saying what Mate is doing, `delta` events `{ text }`, then one `done` with the whole reply. A failure before the first event is an ordinary error response; after it, an `error` event `{ code, message }`. The model has 10 seconds to start and 30 to finish.\n\nA reply is a list of `parts` (`text`, `place-choices` with at most 5 places, or `trip-plan`), plus optional `places` to send back next time. Only `text` is sent until Mate has tools, and no `status` events.',
     request: {
-      body: { required: true, content: json(chatRequest, { conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'I need to get to the mall before 4:30' }) },
+      body: { required: true, content: json(chatRequest, {
+          conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10',
+          message: 'I need to get to the mall before 4:30',
+          location: { lat: 47.5727, lng: -52.7332 },
+          now: '2026-12-21T14:05:00-03:30',
+        }),
+      },
     },
     responses: {
       200: {

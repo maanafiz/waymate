@@ -4,10 +4,10 @@ import { AppError, UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider } from '../../providers/llmProvider.js'
 import { createAgentService, HISTORY_LIMIT } from './agent.service.js'
-import type { ConversationStore } from './conversationStore.js'
+import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
 function memoryStore() {
-  const saved = new Map<string, LlmMessage[]>()
+  const saved = new Map<string, ChatTurn[]>()
   const store: ConversationStore = {
     recent: async (user, id, limit) => (saved.get(`${user}/${id}`) ?? []).slice(-limit),
     append: async (user, id, messages) => {
@@ -23,7 +23,7 @@ function fakeLlm(text = 'ok') {
     model: 'fake',
     reply: async ({ messages }) => {
       seen.push(messages)
-      return { text, inputTokens: 1, outputTokens: 1 }
+      return { text, toolCalls: [], inputTokens: 1, outputTokens: 1 }
     },
   }
   return { llm, seen }
@@ -43,7 +43,7 @@ describe('chat', () => {
 
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'Which mall?' }] })
     assert.deepEqual(
-      seen[1].map((m) => m.content),
+      seen[1].map((m) => (m as ChatTurn).content),
       ['take me to the mall', 'Which mall?', 'Avalon'],
     )
   })
@@ -67,7 +67,7 @@ describe('chat', () => {
       reply: async (_req, opts) => {
         opts?.onText?.(long)
         opts?.onText?.(long)
-        return { text: long + long, inputTokens: 1, outputTokens: 1 }
+        return { text: long + long, toolCalls: [], inputTokens: 1, outputTokens: 1 }
       },
     }
     let got = ''
@@ -85,6 +85,22 @@ describe('chat', () => {
       },
     }
     await assert.rejects(createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }), UpstreamError)
+    assert.equal(saved.size, 0)
+  })
+
+  it('treats a tool call without text as no answer, as no tools are offered yet', async () => {
+    const { store, saved } = memoryStore()
+    const llm: LlmProvider = {
+      model: 'fake',
+      reply: async (req) => {
+        assert.equal(req.tools, undefined)
+        return { text: '', toolCalls: [{ id: '1', name: 'search_places', args: {} }], inputTokens: 1, outputTokens: 1 }
+      },
+    }
+    await assert.rejects(
+      createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }),
+      (e: unknown) => e instanceof UpstreamError && e.status === 502,
+    )
     assert.equal(saved.size, 0)
   })
 

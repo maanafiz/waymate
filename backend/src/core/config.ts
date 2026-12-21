@@ -27,7 +27,7 @@ const schema = z.object({
     .trim()
     .optional()
     .transform((v) => v || undefined),
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.7-flash'),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.1-flash-lite'),
   OPENAI_API_KEY: z
     .string()
     .trim()

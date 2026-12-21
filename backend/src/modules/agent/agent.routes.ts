@@ -5,7 +5,7 @@ import { chatReply, chatRequest } from './agent.schemas.js'
 import type { AgentService } from './agent.service.js'
 
 /** One Server-Sent Event. The first one also sends the headers. */
-function sendEvent(res: Response, event: 'delta' | 'done' | 'error', data: unknown) {
+function sendEvent(res: Response, event: 'status' | 'delta' | 'done' | 'error', data: unknown) {
   if (!res.headersSent) {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -18,8 +18,9 @@ function sendEvent(res: Response, event: 'delta' | 'done' | 'error', data: unkno
 }
 
 /**
- * The reply is streamed: `delta` events with pieces of text, then one `done` with the whole reply.
- * A failure before the first piece is an ordinary JSON error; after it, an `error` event.
+ * The reply is streamed: `status` events saying what Mate is doing and `delta` events with pieces of text,
+ * then one `done` with the whole reply. A failure before the first event is an ordinary JSON error; after it,
+ * an `error` event.
  */
 export function createChatRouter({ agent, chatLimit }: { agent: AgentService; chatLimit: RequestHandler }) {
   const router = Router()
@@ -29,6 +30,7 @@ export function createChatRouter({ agent, chatLimit }: { agent: AgentService; ch
       const reply = await agent.chat(req.user.id, body, {
         signal: requestSignal(req, res),
         onText: (text) => sendEvent(res, 'delta', { text }),
+        onStatus: (text) => sendEvent(res, 'status', { text }),
       })
       sendEvent(res, 'done', chatReply.parse(reply))
     } catch (err) {
