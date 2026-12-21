@@ -44,7 +44,7 @@ const tripPlanPart = z.object({
   departAt: z.iso.datetime({ offset: true }).optional(),
 })
 
-/** Matches the chat screen's reply shape (frontend/src/domain/chat.ts). Only text parts are sent until Mate has tools. */
+/** Matches the chat screen's reply shape (frontend/src/domain/chat.ts). Trip plans are not sent yet. */
 export const chatReply = z.object({
   parts: z.array(z.discriminatedUnion('type', [textPart, placeChoicesPart, tripPlanPart])).min(1),
   /** For the client to send back with its next message. */

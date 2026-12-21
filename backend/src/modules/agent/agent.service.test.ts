@@ -3,7 +3,8 @@ import { describe, it } from 'node:test'
 import { AppError, UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider } from '../../providers/llmProvider.js'
-import { createAgentService, HISTORY_LIMIT } from './agent.service.js'
+import type { PlaceProvider } from '../../providers/placeProvider.js'
+import { createAgentService as createService, HISTORY_LIMIT } from './agent.service.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
 function memoryStore() {
@@ -30,6 +31,9 @@ function fakeLlm(text = 'ok') {
 }
 
 const log = createLogger({ level: 'silent' })
+const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: async () => assert.fail('no search expected') }
+const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider'>) =>
+  createService({ ...deps, placeProvider: noPlaces })
 const conversationId = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
 
 describe('chat', () => {
@@ -85,22 +89,6 @@ describe('chat', () => {
       },
     }
     await assert.rejects(createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }), UpstreamError)
-    assert.equal(saved.size, 0)
-  })
-
-  it('treats a tool call without text as no answer, as no tools are offered yet', async () => {
-    const { store, saved } = memoryStore()
-    const llm: LlmProvider = {
-      model: 'fake',
-      reply: async (req) => {
-        assert.equal(req.tools, undefined)
-        return { text: '', toolCalls: [{ id: '1', name: 'search_places', args: {} }], inputTokens: 1, outputTokens: 1 }
-      },
-    }
-    await assert.rejects(
-      createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }),
-      (e: unknown) => e instanceof UpstreamError && e.status === 502,
-    )
     assert.equal(saved.size, 0)
   })
 

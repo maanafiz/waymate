@@ -1,2 +1,30 @@
-// geocode_place: turn a named place into verified Google candidates.
-export {}
+// geocode_place: turn a named place into verified candidates from the place provider.
+import { z } from 'zod'
+import type { PlaceProvider } from '../../../providers/placeProvider.js'
+import type { PlaceResult } from '../../../shared/schemas.js'
+import type { PlaceRegistry } from '../placeRegistry.js'
+import { defineTool } from './registry.js'
+
+/** Registers found places and describes them to the model. No coordinates: the model works with ids. */
+export function describePlaces(found: PlaceResult[], places: PlaceRegistry) {
+  return found.map((p) => ({
+    id: places.add(p),
+    name: p.name,
+    address: p.address,
+    ...(p.distanceM === null ? {} : { straightLineKm: Math.round(p.distanceM / 100) / 10 }),
+  }))
+}
+
+export const geocodePlace = (provider: PlaceProvider) =>
+  defineTool({
+    name: 'geocode_place',
+    description:
+      'Find real places for a name, address or kind of place, nearest first when the person\'s location is known. Returns up to 5 with their ids.',
+    status: 'Searching for places…',
+    args: z.object({ query: z.string().trim().min(2).max(200).describe('What to search for, e.g. "Avalon Mall"') }),
+    async run({ query }, ctx) {
+      ctx.spend()
+      const found = await provider.searchPlaces({ text: query, near: ctx.places.location }, ctx.signal)
+      return { output: { places: describePlaces(found, ctx.places) } }
+    },
+  })
