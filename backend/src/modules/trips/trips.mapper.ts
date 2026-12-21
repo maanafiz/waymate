@@ -1,6 +1,7 @@
 import { AppError } from '../../core/errors.js'
 import type { LatLng } from '../../core/lib/geo.js'
 import type { LegRecord, StopRecord, TripListRecord, TripRecord, TripSummaryRecord } from './trips.repository.js'
+import { toLegFields } from '../../shared/schemas.js'
 import { cursorKey, type CursorKey, type TripDetail, type TripListItem, type TripSummary } from './trips.schemas.js'
 
 // Domain records -> API shapes. No database and no rules here.
@@ -21,11 +22,8 @@ export const toTripSummary = (t: TripSummaryRecord): TripSummary => ({
 
 const toLeg = (s: Omit<StopRecord, 'steps'>) => ({
   id: s.id,
-  label: s.label,
+  ...toLegFields(s),
   kind: s.kind,
-  distanceKm: s.legKm,
-  minutes: s.legMinutes,
-  stop: { label: s.label, lat: s.lat, lng: s.lng },
   arrivedAt: iso(s.arrivedAt),
 })
 
