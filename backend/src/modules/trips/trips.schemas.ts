@@ -1,13 +1,30 @@
 import { z } from 'zod'
 import { hhmm, isoDate, latLng, placeName, routeStepSchema, tripRequestSchema } from '../../shared/schemas.js'
 
+// ---------- shared values ----------
+
+export const tripStatus = z.enum(['in_progress', 'completed', 'cancelled'])
+export type TripStatus = z.infer<typeof tripStatus>
+
+export const stopKind = z.enum(['stop', 'destination'])
+export type StopKind = z.infer<typeof stopKind>
+
+/** A list cursor, decoded: the last trip's date, departure time and id (the keyset). */
+export const cursorKey = z.tuple([isoDate, hhmm, z.uuid()])
+export type CursorKey = z.infer<typeof cursorKey>
+
+const isoDateTime = z.iso.datetime()
+
 // ---------- requests ----------
 
 export const createTripBody = tripRequestSchema.extend({
   /** A new random uuid per "add trip" action, reused on every retry of it. */
   clientRequestId: z.uuid(),
   name: placeName.optional(),
-  /** Local date and time of departure. Default to the server's clock. */
+  /**
+   * The user's local date and time of departure. The app always sends both. When missing,
+   * the server fills them from its own clock in UTC (both from the same instant and zone).
+   */
   date: isoDate.optional(),
   departedAt: hhmm.optional(),
 })
@@ -19,11 +36,12 @@ export type ReplaceTripBody = z.infer<typeof replaceTripBody>
 export const patchTripBody = z
   .object({
     name: placeName.optional(),
-    status: z.enum(['in_progress', 'completed', 'cancelled']).optional(),
+    status: tripStatus.optional(),
   })
   .refine((b) => b.name !== undefined || b.status !== undefined, {
     message: 'Send at least one of name or status',
   })
+export type PatchTripBody = z.infer<typeof patchTripBody>
 
 export const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -37,52 +55,46 @@ export const stopParams = z.object({ id: z.uuid(), stopId: z.uuid() })
 
 // ---------- responses ----------
 
-const status = z.enum(['in_progress', 'completed', 'cancelled'])
-
 export const tripSummary = z.object({
   id: z.uuid(),
   name: z.string(),
-  date: z.string(),
-  departedAt: z.string(),
+  date: isoDate,
+  departedAt: hhmm,
   km: z.number(),
   minutes: z.number(),
   from: z.string().nullable(),
   to: z.string(),
-  status,
+  status: tripStatus,
+})
+
+/** Where the trip started. All null for trips saved before the start was recorded. */
+const originSchema = z.object({
+  label: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  gps: z.boolean(),
 })
 
 export const legSchema = z.object({
   /** Use this id with the arrive endpoint. */
   id: z.uuid(),
   label: z.string(),
-  kind: z.enum(['stop', 'destination']),
+  kind: stopKind,
   distanceKm: z.number(),
   minutes: z.number(),
   stop: latLng.extend({ label: z.string() }),
   steps: z.array(routeStepSchema),
-  arrivedAt: z.string().nullable(),
+  arrivedAt: isoDateTime.nullable(),
 })
 
 export const tripDetail = tripSummary.extend({
-  arriveBy: z.string().nullable(),
-  origin: z.object({
-    label: z.string().nullable(),
-    lat: z.number().nullable(),
-    lng: z.number().nullable(),
-    gps: z.boolean(),
-  }),
+  arriveBy: hhmm.nullable(),
+  origin: originSchema,
   legs: z.array(legSchema),
   path: z.array(latLng),
   routeSource: z.string(),
-  endedAt: z.string().nullable(),
-  createdAt: z.string(),
-})
-
-const originSchema = z.object({
-  label: z.string().nullable(),
-  lat: z.number().nullable(),
-  lng: z.number().nullable(),
-  gps: z.boolean(),
+  endedAt: isoDateTime.nullable(),
+  createdAt: isoDateTime,
 })
 
 /** A summary, plus origin and legs (without steps) when the list was asked with include=legs. */
@@ -99,5 +111,7 @@ export const tripList = z.object({
   nextCursor: z.string().nullable(),
 })
 
-export type TripDetail = z.infer<typeof tripDetail>
 export type TripSummary = z.infer<typeof tripSummary>
+export type TripDetail = z.infer<typeof tripDetail>
+export type TripListItem = z.infer<typeof tripListItem>
+export type TripList = z.infer<typeof tripList>

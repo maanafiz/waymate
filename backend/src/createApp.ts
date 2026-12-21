@@ -1,6 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import type { Config } from './core/config/env.js'
+import { createDatabase } from './core/db/kysely.js'
 import type { Pool } from './core/db/pool.js'
 import { createCurrentUser } from './core/auth/currentUser.js'
 import { errorHandler, notFoundHandler } from './core/middleware/errorHandler.js'
@@ -24,7 +25,7 @@ export type AppDeps = Providers & {
 /** The composition root: wires modules to their dependencies. Builds nothing from the environment itself. */
 export function createApp({ config, pool, logger, routeProvider, placeProvider }: AppDeps) {
   const limits = createRateLimits()
-  const trips = createTripsService({ repo: createTripsRepository(pool), routeProvider })
+  const trips = createTripsService({ repo: createTripsRepository(createDatabase(pool)), routeProvider })
 
   const app = express()
   app.disable('x-powered-by')

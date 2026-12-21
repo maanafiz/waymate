@@ -21,18 +21,3 @@ const types: pg.CustomTypesConfig = {
 
 export const createPool = (config: Pick<Config, 'DATABASE_URL'>): Pool =>
   new pg.Pool({ connectionString: config.DATABASE_URL, types })
-
-export async function inTransaction<T>(pool: Pool, fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    const result = await fn(client)
-    await client.query('COMMIT')
-    return result
-  } catch (err) {
-    await client.query('ROLLBACK')
-    throw err
-  } finally {
-    client.release()
-  }
-}

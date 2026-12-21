@@ -23,7 +23,8 @@ src/
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
   deps.ts         Builds the real dependencies: the logger, one pg pool and the Google providers
   modules/        One folder per feature: <feature>.routes.ts, .service.ts, .repository.ts, .schemas.ts
-    trips/        Trip history and editing (all SQL in trips.repository.ts)
+    trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
+                  trips.mapper.ts turns records into API shapes and owns the list cursor
     places/       Place search
     routing/      Route preview
     health/
@@ -33,6 +34,27 @@ src/
 ```
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
+
+## Database access
+
+Queries use [Kysely](https://kysely.dev), a typed SQL builder, on the same `pg` pool. It is not an ORM:
+each repository method is one SQL statement you can read, and the compiler checks every table, column
+and type against the real schema. Columns are `snake_case` in Postgres and `camelCase` in TypeScript.
+
+The database types in `src/core/db/schema.ts` are **generated** from the migrated database; don't edit
+them by hand. After changing a migration:
+
+```powershell
+npm run migrate
+npm run db:types           # regenerate src/core/db/schema.ts (settings in .kysely-codegenrc.json)
+npm run db:types:check     # fails if the committed types no longer match the database
+```
+
+`trips.status`, `trip_stops.kind` and `trip_stops.steps` get exact types through overrides in
+`.kysely-codegenrc.json`, because Postgres stores them as `text` and `jsonb`. The generator may print
+"Failed to parse type expression" for those overrides; that warning is harmless, the file is still correct.
+
+Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
 
 ## Auth assumption
 
@@ -71,6 +93,9 @@ POST /api/routes/preview   (POST /api/trips adds clientRequestId, name?, date?, 
   "arriveBy": "18:30"
 }
 ```
+
+`date` and `departedAt` are the user's **local** date and time (the app always sends them). If a client
+leaves them out, the server fills both from its own clock in **UTC**, so the pair never mixes time zones.
 
 `label` is 1 to 200 characters, `lat` -90..90, `lng` -180..180, `stops` 0 to 8. A missing or out-of-range value is a `400 VALIDATION_ERROR` whose `details.issues` names each field (for example `from.lat`).
 

@@ -1,0 +1,16 @@
+{
+  "dialect": "postgres",
+  "camelCase": true,
+  "dateParser": "string",
+  "excludePattern": "pgmigrations",
+  "envFile": ".env",
+  "outFile": "./src/core/db/schema.ts",
+  "overrides": {
+    "columns": {
+      "trips.status": "Generated<\"in_progress\" | \"completed\" | \"cancelled\">",
+      "trip_stops.kind": "\"stop\" | \"destination\"",
+      "trip_stops.steps": "Generated<ColumnType<import(\"../../shared/schemas.js\").RouteStep[], string, string>>"
+    }
+  },
+  "logLevel": "error"
+}

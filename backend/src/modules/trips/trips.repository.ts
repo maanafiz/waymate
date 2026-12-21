@@ -1,214 +1,427 @@
-import type { PoolClient } from 'pg'
-import { encodePath } from '../../core/lib/polyline.js'
-import { type Db, inTransaction, type Pool } from '../../core/db/pool.js'
+import { sql } from 'kysely'
+import type { Database, Executor } from '../../core/db/kysely.js'
+import type { LatLng } from '../../core/lib/geo.js'
+import { decodePath, encodePath } from '../../core/lib/polyline.js'
 import type { ComputedRoute } from '../../providers/routeProvider.js'
+import type { RouteStep } from '../../shared/schemas.js'
+import type { CursorKey, StopKind, TripStatus } from './trips.schemas.js'
 
-/** A raw database row. The service turns rows into API shapes. */
-export type Row = Record<string, any>
+// ---------- what the repository returns: typed records, never raw rows ----------
 
-const SUMMARY_SELECT = `
-  SELECT t.id, t.name, t.trip_date, t.departed_at, t.total_km, t.total_minutes,
-         t.origin_label, t.status, d.label AS to_label
-  FROM trips t
-  JOIN trip_stops d ON d.trip_id = t.id AND d.kind = 'destination'`
+export interface TripOrigin {
+  label: string | null
+  lat: number | null
+  lng: number | null
+  gps: boolean
+}
 
-const routeColumns = (route: ComputedRoute, gps: boolean) => [
-  route.origin.label,
-  route.origin.lat,
-  route.origin.lng,
-  gps,
-  route.totalKm,
-  route.totalMinutes,
-  encodePath(route.path),
-  route.source,
-]
+export interface TripSummaryRecord {
+  id: string
+  name: string
+  date: string
+  departedAt: string
+  km: number
+  minutes: number
+  status: TripStatus
+  origin: TripOrigin
+  /** The destination stop's label. */
+  to: string
+}
+
+export interface TripRecord extends TripSummaryRecord {
+  arriveBy: string | null
+  path: LatLng[]
+  routeSource: string
+  endedAt: Date | null
+  createdAt: Date
+}
+
+/** A list entry. `path` is only loaded when asked for, because it is the heaviest column. */
+export interface TripListRecord extends TripSummaryRecord {
+  path: LatLng[] | null
+}
+
+export interface StopRecord {
+  id: string
+  position: number
+  kind: StopKind
+  label: string
+  lat: number
+  lng: number
+  legKm: number
+  legMinutes: number
+  steps: RouteStep[]
+  arrivedAt: Date | null
+}
+
+/** A stop as History lists it: no turn-by-turn steps. */
+export type LegRecord = Omit<StopRecord, 'steps'> & { tripId: string }
+
+export interface LockedTrip {
+  id: string
+  name: string
+  status: TripStatus
+}
+
+export interface StopForReplace {
+  position: number
+  kind: StopKind
+  label: string
+  arrivedAt: Date | null
+}
+
+export interface NewTrip {
+  userId: string
+  clientRequestId: string
+  name: string
+  date: string
+  departedAt: string
+  arriveBy: string | null
+  route: ComputedRoute
+  gps: boolean
+}
+
+export interface RouteUpdate {
+  id: string
+  userId: string
+  name: string
+  arriveBy: string | null
+  route: ComputedRoute
+  gps: boolean
+}
+
+export interface TripPatch {
+  id: string
+  userId: string
+  name?: string
+  status?: TripStatus
+  /** Stamp ended_at now: the trip is leaving in_progress. */
+  finishing: boolean
+}
 
 /**
- * Every SQL statement for trips and their stops. No rules here: callers decide what is allowed.
- * Methods that take `db` run on whatever they are given, so the service can put them in one transaction.
+ * Every query for trips and their stops. No rules here: the service decides what is allowed.
+ * Every read is scoped to the user, even where the service has already checked ownership.
+ * Write methods take an Executor so the service can run several of them in one transaction.
  */
-export function createTripsRepository(pool: Pool) {
+export interface TripsRepository {
+  transaction<T>(fn: (tx: Executor) => Promise<T>): Promise<T>
+
+  findTrip(userId: string, id: string, opts?: { includeDeleted?: boolean }): Promise<TripRecord | undefined>
+  findStops(userId: string, tripId: string): Promise<StopRecord[]>
+  findStatus(userId: string, id: string): Promise<TripStatus | undefined>
+  listTrips(userId: string, opts: { after: CursorKey | null; take: number; withPath: boolean }): Promise<TripListRecord[]>
+  countActive(userId: string): Promise<number>
+  findLegs(userId: string, tripIds: string[]): Promise<LegRecord[]>
+  findIdByClientRequest(userId: string, clientRequestId: string): Promise<string | undefined>
+
+  /** Null when a parallel request with the same clientRequestId got there first. */
+  insertTrip(tx: Executor, trip: NewTrip): Promise<string | null>
+  /** Every stop of the route in order; the last is the destination. `keep` carries arrival times by position. */
+  insertStops(tx: Executor, tripId: string, route: ComputedRoute, keep?: Map<number, Date>): Promise<void>
+  /** Locks a live trip row for this transaction. Undefined when missing, deleted or not the user's. */
+  lockTrip(tx: Executor, userId: string, id: string): Promise<LockedTrip | undefined>
+  findStopsForReplace(tx: Executor, tripId: string): Promise<StopForReplace[]>
+  updateRoute(tx: Executor, update: RouteUpdate): Promise<void>
+  deleteStops(tx: Executor, tripId: string): Promise<void>
+  patchTrip(tx: Executor, patch: TripPatch): Promise<void>
+  lockStop(tx: Executor, tripId: string, stopId: string): Promise<{ arrivedAt: Date | null } | undefined>
+  markStopArrived(tx: Executor, stopId: string): Promise<void>
+
+  /** Soft delete; keeps the first deletion time. False when no trip of this user matched. */
+  softDelete(userId: string, id: string): Promise<boolean>
+  restore(userId: string, id: string): Promise<boolean>
+}
+
+const routeColumns = (route: ComputedRoute, gps: boolean) => ({
+  originLabel: route.origin.label,
+  originLat: route.origin.lat,
+  originLng: route.origin.lng,
+  originGps: gps,
+  totalKm: route.totalKm,
+  totalMinutes: route.totalMinutes,
+  pathEncoded: encodePath(route.path),
+  routeSource: route.source,
+})
+
+type SummaryRow = {
+  id: string
+  name: string
+  tripDate: string
+  departedAt: string
+  totalKm: number
+  totalMinutes: number
+  status: TripStatus
+  originLabel: string | null
+  originLat: number | null
+  originLng: number | null
+  originGps: boolean
+  toLabel: string
+}
+
+const toSummary = (r: SummaryRow): TripSummaryRecord => ({
+  id: r.id,
+  name: r.name,
+  date: r.tripDate,
+  departedAt: r.departedAt,
+  km: r.totalKm,
+  minutes: r.totalMinutes,
+  status: r.status,
+  origin: { label: r.originLabel, lat: r.originLat, lng: r.originLng, gps: r.originGps },
+  to: r.toLabel,
+})
+
+export function createTripsRepository(db: Database): TripsRepository {
+  /** Trips joined to their destination stop, with the summary columns. */
+  const summaries = () =>
+    db
+      .selectFrom('trips as t')
+      .innerJoin('tripStops as d', (j) => j.onRef('d.tripId', '=', 't.id').on('d.kind', '=', 'destination'))
+      .select([
+        't.id',
+        't.name',
+        't.tripDate',
+        't.departedAt',
+        't.totalKm',
+        't.totalMinutes',
+        't.status',
+        't.originLabel',
+        't.originLat',
+        't.originLng',
+        't.originGps',
+        'd.label as toLabel',
+      ])
+
   return {
-    /** Run `fn` in one transaction on a dedicated connection. */
-    transaction: <T>(fn: (db: PoolClient) => Promise<T>) => inTransaction(pool, fn),
+    transaction: (fn) => db.transaction().execute(fn),
 
     // ---------- reads ----------
 
-    async findSummary(id: string, userId: string, includeDeleted: boolean): Promise<Row | undefined> {
-      const { rows } = await pool.query(
-        `${SUMMARY_SELECT}
-     WHERE t.id = $1 AND t.user_id = $2 ${includeDeleted ? '' : 'AND t.deleted_at IS NULL'}`,
-        [id, userId],
-      )
-      return rows[0]
-    },
-
-    async findDetailColumns(id: string): Promise<Row> {
-      const { rows } = await pool.query(
-        `SELECT arrive_by, origin_lat, origin_lng, origin_gps, path_encoded, route_source, ended_at, created_at
-       FROM trips WHERE id = $1`,
-        [id],
-      )
-      return rows[0]
-    },
-
-    async findStops(id: string): Promise<Row[]> {
-      const { rows } = await pool.query(`SELECT * FROM trip_stops WHERE trip_id = $1 ORDER BY position`, [id])
-      return rows
-    },
-
-    /** One page of summaries, newest first, after the keyset `after` (date, time, id). */
-    async listSummaries(userId: string, after: [string, string, string] | null, take: number): Promise<Row[]> {
-      const { rows } = await pool.query(
-        `${SUMMARY_SELECT}
-     WHERE t.user_id = $1 AND t.deleted_at IS NULL
-       AND ($2::date IS NULL OR (t.trip_date, t.departed_at, t.id) < ($2::date, $3::time, $4::uuid))
-     ORDER BY t.trip_date DESC, t.departed_at DESC, t.id DESC
-     LIMIT $5`,
-        [userId, after?.[0] ?? null, after?.[1] ?? null, after?.[2] ?? null, take],
-      )
-      return rows
-    },
-
-    async countActive(userId: string): Promise<number> {
-      const { rows } = await pool.query(
-        `SELECT count(*)::int AS n FROM trips WHERE user_id = $1 AND deleted_at IS NULL`,
-        [userId],
-      )
-      return rows[0].n as number
-    },
-
-    async findOrigins(ids: string[]): Promise<Row[]> {
-      const { rows } = await pool.query(`SELECT id, origin_lat, origin_lng, origin_gps, path_encoded FROM trips WHERE id = ANY($1::uuid[])`, [ids])
-      return rows
-    },
-
-    async findLegs(ids: string[]): Promise<Row[]> {
-      const { rows } = await pool.query(
-        `SELECT id, trip_id, label, kind, lat, lng, leg_km, leg_minutes, arrived_at
-         FROM trip_stops WHERE trip_id = ANY($1::uuid[]) ORDER BY trip_id, position`,
-        [ids],
-      )
-      return rows
-    },
-
-    async findIdByClientRequest(userId: string, clientRequestId: string): Promise<string | undefined> {
-      const { rows } = await pool.query(
-        `SELECT id FROM trips WHERE user_id = $1 AND client_request_id = $2`,
-        [userId, clientRequestId],
-      )
-      return rows[0]?.id
-    },
-
-    // ---------- writes (pass the transaction's db) ----------
-
-    /** Insert a trip. Null when a parallel request with the same clientRequestId got there first. */
-    async insertTrip(
-      db: Db,
-      t: { userId: string; clientRequestId: string; name: string; date: string; departedAt: string; arriveBy: string | null; route: ComputedRoute; gps: boolean },
-    ): Promise<string | null> {
-      const { rows } = await db.query(
-        `INSERT INTO trips (user_id, client_request_id, name, trip_date, departed_at, arrive_by,
-                          origin_label, origin_lat, origin_lng, origin_gps, total_km, total_minutes, path_encoded, route_source)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-       ON CONFLICT (user_id, client_request_id) DO NOTHING
-       RETURNING id`,
-        [t.userId, t.clientRequestId, t.name, t.date, t.departedAt, t.arriveBy, ...routeColumns(t.route, t.gps)],
-      )
-      return rows[0] ? (rows[0].id as string) : null
-    },
-
-    /** Insert every stop of a route in order; the last is the destination. `keep` carries arrival times by position. */
-    async insertStops(db: Db, tripId: string, route: ComputedRoute, keep = new Map<number, string>()) {
-      for (const [i, s] of route.stops.entries()) {
-        await db.query(
-          `INSERT INTO trip_stops (trip_id, position, kind, label, lat, lng, leg_km, leg_minutes, steps, arrived_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-          [
-            tripId,
-            i,
-            i === route.stops.length - 1 ? 'destination' : 'stop',
-            s.label,
-            s.lat,
-            s.lng,
-            s.legKm,
-            s.legMinutes,
-            JSON.stringify(s.steps),
-            keep.get(i) ?? null,
-          ],
-        )
+    async findTrip(userId, id, { includeDeleted = false } = {}) {
+      const row = await summaries()
+        .select(['t.arriveBy', 't.pathEncoded', 't.routeSource', 't.endedAt', 't.createdAt'])
+        .where('t.id', '=', id)
+        .where('t.userId', '=', userId)
+        .$if(!includeDeleted, (q) => q.where('t.deletedAt', 'is', null))
+        .executeTakeFirst()
+      if (!row) return undefined
+      return {
+        ...toSummary(row),
+        arriveBy: row.arriveBy,
+        path: decodePath(row.pathEncoded),
+        routeSource: row.routeSource,
+        endedAt: row.endedAt,
+        createdAt: row.createdAt,
       }
     },
 
-    /** Lock a live trip row for this transaction. Undefined when missing, deleted or not the user's. */
-    async lockTrip(db: Db, id: string, userId: string): Promise<{ id: string; name: string; status: string } | undefined> {
-      const { rows } = await db.query(
-        `SELECT id, name, status FROM trips WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE`,
-        [id, userId],
-      )
-      return rows[0]
+    findStops: (userId, tripId) =>
+      db
+        .selectFrom('tripStops as s')
+        .innerJoin('trips as t', 't.id', 's.tripId')
+        .select([
+          's.id',
+          's.position',
+          's.kind',
+          's.label',
+          's.lat',
+          's.lng',
+          's.legKm',
+          's.legMinutes',
+          's.steps',
+          's.arrivedAt',
+        ])
+        .where('s.tripId', '=', tripId)
+        .where('t.userId', '=', userId)
+        .orderBy('s.position')
+        .execute(),
+
+    async findStatus(userId, id) {
+      const row = await db
+        .selectFrom('trips')
+        .select('status')
+        .where('id', '=', id)
+        .where('userId', '=', userId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst()
+      return row?.status
     },
 
-    async findStopsForReplace(db: Db, id: string): Promise<Row[]> {
-      const { rows } = await db.query(
-        `SELECT position, kind, label, arrived_at FROM trip_stops WHERE trip_id = $1`,
-        [id],
-      )
-      return rows
+    /** One page, newest first, after the keyset (date, departure time, id). */
+    async listTrips(userId, { after, take, withPath }) {
+      const rows = await summaries()
+        .$if(withPath, (q) => q.select('t.pathEncoded'))
+        .where('t.userId', '=', userId)
+        .where('t.deletedAt', 'is', null)
+        .$if(after !== null, (q) =>
+          q.where((eb) =>
+            eb(eb.refTuple('t.tripDate', 't.departedAt', 't.id'), '<', eb.tuple(after![0], after![1], after![2])),
+          ),
+        )
+        .orderBy('t.tripDate', 'desc')
+        .orderBy('t.departedAt', 'desc')
+        .orderBy('t.id', 'desc')
+        .limit(take)
+        .execute()
+      return rows.map((r) => ({ ...toSummary(r), path: r.pathEncoded === undefined ? null : decodePath(r.pathEncoded) }))
     },
 
-    async updateRoute(db: Db, t: { id: string; userId: string; name: string; arriveBy: string | null; route: ComputedRoute; gps: boolean }) {
-      await db.query(
-        `UPDATE trips SET name = $3, arrive_by = $4, origin_label = $5, origin_lat = $6, origin_lng = $7,
-         origin_gps = $8, total_km = $9, total_minutes = $10, path_encoded = $11, route_source = $12, updated_at = now()
-       WHERE id = $1 AND user_id = $2`,
-        [t.id, t.userId, t.name, t.arriveBy, ...routeColumns(t.route, t.gps)],
-      )
+    async countActive(userId) {
+      const row = await db
+        .selectFrom('trips')
+        .select((eb) => eb.fn.countAll<number>().as('n'))
+        .where('userId', '=', userId)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirstOrThrow()
+      return Number(row.n)
     },
 
-    async deleteStops(db: Db, id: string) {
-      await db.query(`DELETE FROM trip_stops WHERE trip_id = $1`, [id])
+    async findLegs(userId, tripIds) {
+      if (tripIds.length === 0) return []
+      return db
+        .selectFrom('tripStops as s')
+        .innerJoin('trips as t', 't.id', 's.tripId')
+        .select([
+          's.id',
+          's.tripId',
+          's.position',
+          's.kind',
+          's.label',
+          's.lat',
+          's.lng',
+          's.legKm',
+          's.legMinutes',
+          's.arrivedAt',
+        ])
+        .where('s.tripId', 'in', tripIds)
+        .where('t.userId', '=', userId)
+        .orderBy('s.tripId')
+        .orderBy('s.position')
+        .execute()
     },
 
-    /** Set name and/or status; stamp ended_at when `finishing`. */
-    async patchTrip(db: Db, t: { id: string; userId: string; name: string | null; status: string | null; finishing: boolean }) {
-      await db.query(
-        `UPDATE trips SET name = COALESCE($3, name), status = COALESCE($4, status),
-         ended_at = CASE WHEN $5 THEN now() ELSE ended_at END, updated_at = now()
-       WHERE id = $1 AND user_id = $2`,
-        [t.id, t.userId, t.name, t.status, t.finishing],
-      )
+    async findIdByClientRequest(userId, clientRequestId) {
+      const row = await db
+        .selectFrom('trips')
+        .select('id')
+        .where('userId', '=', userId)
+        .where('clientRequestId', '=', clientRequestId)
+        .executeTakeFirst()
+      return row?.id
     },
 
-    async lockStop(db: Db, stopId: string, tripId: string): Promise<Row | undefined> {
-      const { rows } = await db.query(
-        `SELECT arrived_at FROM trip_stops WHERE id = $1 AND trip_id = $2 FOR UPDATE`,
-        [stopId, tripId],
-      )
-      return rows[0]
+    // ---------- writes ----------
+
+    async insertTrip(tx, t) {
+      const row = await tx
+        .insertInto('trips')
+        .values({
+          userId: t.userId,
+          clientRequestId: t.clientRequestId,
+          name: t.name,
+          tripDate: t.date,
+          departedAt: t.departedAt,
+          arriveBy: t.arriveBy,
+          ...routeColumns(t.route, t.gps),
+        })
+        .onConflict((oc) => oc.columns(['userId', 'clientRequestId']).doNothing())
+        .returning('id')
+        .executeTakeFirst()
+      return row?.id ?? null
     },
 
-    async markStopArrived(db: Db, stopId: string) {
-      await db.query(`UPDATE trip_stops SET arrived_at = now() WHERE id = $1`, [stopId])
+    async insertStops(tx, tripId, route, keep = new Map()) {
+      const last = route.stops.length - 1
+      await tx
+        .insertInto('tripStops')
+        .values(
+          route.stops.map((s, i) => ({
+            tripId,
+            position: i,
+            kind: i === last ? ('destination' as const) : ('stop' as const),
+            label: s.label,
+            lat: s.lat,
+            lng: s.lng,
+            legKm: s.legKm,
+            legMinutes: s.legMinutes,
+            steps: JSON.stringify(s.steps),
+            arrivedAt: keep.get(i) ?? null,
+          })),
+        )
+        .execute()
     },
 
-    /** Soft delete; keeps the first deletion time. Returns whether a row matched. */
-    async softDelete(id: string, userId: string): Promise<boolean> {
-      const { rowCount } = await pool.query(
-        `UPDATE trips SET deleted_at = COALESCE(deleted_at, now()), updated_at = now()
-     WHERE id = $1 AND user_id = $2`,
-        [id, userId],
-      )
-      return !!rowCount
+    lockTrip: (tx, userId, id) =>
+      tx
+        .selectFrom('trips')
+        .select(['id', 'name', 'status'])
+        .where('id', '=', id)
+        .where('userId', '=', userId)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst(),
+
+    findStopsForReplace: (tx, tripId) =>
+      tx.selectFrom('tripStops').select(['position', 'kind', 'label', 'arrivedAt']).where('tripId', '=', tripId).execute(),
+
+    async updateRoute(tx, t) {
+      await tx
+        .updateTable('trips')
+        .set({ name: t.name, arriveBy: t.arriveBy, ...routeColumns(t.route, t.gps), updatedAt: sql`now()` })
+        .where('id', '=', t.id)
+        .where('userId', '=', t.userId)
+        .execute()
     },
 
-    async restore(id: string, userId: string): Promise<boolean> {
-      const { rowCount } = await pool.query(
-        `UPDATE trips SET deleted_at = NULL, updated_at = now() WHERE id = $1 AND user_id = $2`,
-        [id, userId],
-      )
-      return !!rowCount
+    async deleteStops(tx, tripId) {
+      await tx.deleteFrom('tripStops').where('tripId', '=', tripId).execute()
+    },
+
+    async patchTrip(tx, p) {
+      await tx
+        .updateTable('trips')
+        .set({
+          ...(p.name !== undefined && { name: p.name }),
+          ...(p.status !== undefined && { status: p.status }),
+          ...(p.finishing && { endedAt: sql`now()` }),
+          updatedAt: sql`now()`,
+        })
+        .where('id', '=', p.id)
+        .where('userId', '=', p.userId)
+        .execute()
+    },
+
+    lockStop: (tx, tripId, stopId) =>
+      tx
+        .selectFrom('tripStops')
+        .select('arrivedAt')
+        .where('id', '=', stopId)
+        .where('tripId', '=', tripId)
+        .forUpdate()
+        .executeTakeFirst(),
+
+    async markStopArrived(tx, stopId) {
+      await tx.updateTable('tripStops').set({ arrivedAt: sql`now()` }).where('id', '=', stopId).execute()
+    },
+
+    async softDelete(userId, id) {
+      const res = await db
+        .updateTable('trips')
+        .set((eb) => ({ deletedAt: eb.fn.coalesce('deletedAt', sql<Date>`now()`), updatedAt: sql`now()` }))
+        .where('id', '=', id)
+        .where('userId', '=', userId)
+        .executeTakeFirst()
+      return res.numUpdatedRows > 0n
+    },
+
+    async restore(userId, id) {
+      const res = await db
+        .updateTable('trips')
+        .set({ deletedAt: null, updatedAt: sql`now()` })
+        .where('id', '=', id)
+        .where('userId', '=', userId)
+        .executeTakeFirst()
+      return res.numUpdatedRows > 0n
     },
   }
 }
-export type TripsRepository = ReturnType<typeof createTripsRepository>
