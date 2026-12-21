@@ -118,7 +118,7 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 `POST /api/chat` `{ conversationId, message }` streams the reply as Server-Sent Events: `delta` events `{ text }`, then `done` with `{ parts: [{ type: "text", text }] }`, or `error` with `{ code, message }` if it fails halfway. Text only: no tools yet, so Mate cannot search, route or save.
 
-Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.7-flash`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`. To use it from the app, set `VITE_USE_MOCK_AGENT=false` in `frontend/.env`.
+Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.7-flash`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
 
 The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
 
