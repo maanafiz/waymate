@@ -19,7 +19,15 @@ const schema = z.object({
   GOOGLE_MAPS_API_KEY: z.string().trim().min(1, 'is required (add it to backend/.env)'),
   /** Traffic-aware durations cost more per call, so they are off by default. */
   ROUTE_TRAFFIC: bool,
-  /** Server-side OpenAI key for the chat. Optional: without it the app runs and only chat is unavailable. */
+  /** Which model vendor answers the chat. */
+  AI_PROVIDER: z.enum(['gemini', 'openai']).default('gemini'),
+  /** Server-side AI keys. Optional: without the chosen one the app runs and only chat is unavailable. */
+  GEMINI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.7-flash'),
   OPENAI_API_KEY: z
     .string()
     .trim()

@@ -72,7 +72,7 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | GET | `/api/health` | Liveness check |
 | GET | `/api/docs` | Scalar API reference: every endpoint with request and response examples, open without auth |
 | GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the reference page reads |
-| POST | `/api/chat` | Send Mate a message (text only, see "Chat: OpenAI") |
+| POST | `/api/chat` | Send Mate a message (text only, see "Chat: Gemini or OpenAI") |
 | POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
@@ -111,13 +111,13 @@ A reroute is the same preview call with the current position as `from` and only 
 
 Provider failures use the standard shape with `details.retryable`: `503 PROVIDER_UNAVAILABLE` and `504 PROVIDER_TIMEOUT` are retryable, `502 PROVIDER_BAD_RESPONSE` is not, and `422 NO_ROUTE` means no driving route exists. Responses carry `X-Request-Id`, and each request writes one JSON log line.
 
-## Chat: OpenAI
+## Chat: Gemini or OpenAI
 
 `POST /api/chat` `{ conversationId, message }` answers with `{ parts: [{ type: "text", text }] }`. Text only: no tools yet, so Mate cannot search, route or save.
 
-Set `OPENAI_API_KEY` in `backend/.env` (optional `OPENAI_MODEL`, default `gpt-6-luna`), then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`. To use it from the app, set `VITE_USE_MOCK_AGENT=false` in `frontend/.env`.
+Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.7-flash`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`. To use it from the app, set `VITE_USE_MOCK_AGENT=false` in `frontend/.env`.
 
-The model gets the last 10 messages and has 10 seconds. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`).
+The model gets the last 10 messages and has 10 seconds. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
 
 ## Logging
 
