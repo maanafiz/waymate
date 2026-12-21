@@ -27,9 +27,9 @@ React + TypeScript + Vite, Tailwind CSS v4, shadcn/ui. Use the `@/` import alias
 - Derive values from the source data (totals, arrival times) instead of passing them in. Model states as a union (`now | scheduled | completed`), not as a timestamp compared with a live clock.
 - Use the shared time helpers (`components/trip/time.ts`). Format dates and times with the browser's locale, never a hard-coded one.
 
-## Mock data
+## No mock data
 
-Anything fake is labelled `MOCK` (`mockChatAgent`) and sits behind an interface (`ChatAgent`), so the real service replaces it without UI changes. Trips, routes and History have no mock: they always use the backend. Keep it that way.
+Chat, trips, routes and History have no mock: they always use the backend. Keep it that way. Tests pass their own fakes through the service interfaces (`ChatAgent`, `TripService`).
 
 ## Removing code
 
