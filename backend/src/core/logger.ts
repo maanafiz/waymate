@@ -6,8 +6,8 @@ import { pinoHttp } from 'pino-http'
 export type { Logger }
 
 /**
- * What never reaches the logs, as a second line of defence (the request serializer below
- * already logs only method and path): auth and cookie headers, the Google key header,
+ * What never reaches the logs, as a second line of defence (the request line below
+ * only carries method, route, status and ms): auth and cookie headers, the Google key header,
  * and a `key` query parameter. Request and response bodies are never logged, because they
  * carry places and positions (personal data).
  */
@@ -34,9 +34,6 @@ export function createLogger({ level = 'info', pretty = false }: LoggerOptions =
   })
 }
 
-/** Path with any `key` query parameter masked. Other query values (cursors, flags) are kept. */
-const safeUrl = (url = '') => url.replace(/([?&]key=)[^&]*/gi, '$1[redacted]')
-
 /** An incoming X-Request-Id is trusted only if it is short and plain; otherwise we make our own. */
 const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/
 
@@ -49,6 +46,8 @@ export function createRequestLogger(logger: Logger) {
   return pinoHttp({
     logger,
     quietReqLogger: true,
+    // Without this, the completion line also carries `req.url`, repeating `route` and adding the query string.
+    quietResLogger: true,
     genReqId(req: IncomingMessage, res: ServerResponse) {
       const incoming = req.headers['x-request-id']
       const id = typeof incoming === 'string' && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID()
@@ -59,8 +58,6 @@ export function createRequestLogger(logger: Logger) {
     customSuccessObject: (req, res, val) => summary(req, res, val),
     customErrorObject: (req, res, _err, val) => summary(req, res, val),
     serializers: {
-      // Only the path and query (key masked): method, route and status are already on the line.
-      req: (req: { url?: string }) => ({ url: safeUrl(req.url) }),
       res: (res: { statusCode?: number }) => ({ status: res.statusCode }),
     },
   })
