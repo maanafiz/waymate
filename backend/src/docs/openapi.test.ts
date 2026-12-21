@@ -66,7 +66,7 @@ describe('GET /api/docs', () => {
   // The pool throws if it is touched: the docs must be reachable without the auth stub.
   const pool = { query: async () => assert.fail('docs must not need the user lookup') } as unknown as Pool
   const unused = { computeRoute: async () => assert.fail('unused') } as RouteProvider
-  const places = { source: 'fake', searchPlaces: async () => assert.fail('unused'), searchAlongRoute: async () => assert.fail('unused') } as PlaceProvider
+  const places = { source: 'fake', searchPlaces: async () => assert.fail('unused'), searchAlongRoute: async () => assert.fail('unused'), addressAt: async () => null } as PlaceProvider
   const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool, logger: createLogger({ level: 'silent' }), routeProvider: unused, placeProvider: places, llmProvider: null })
   let base = ''
   let server: ReturnType<typeof app.listen>

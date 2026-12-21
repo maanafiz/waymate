@@ -38,7 +38,12 @@ describe("TripPlanBlock: Start trip", () => {
     expect(await start(home)).toEqual(home)
   })
 
-  it("passes null for the device position, so its address is looked up", async () => {
+  it("keeps the address the server gave the device position", async () => {
+    const here = { label: "48 Kenmount Rd", lat: 47.56, lng: -52.71, gps: true }
+    expect(await start(here)).toEqual(here)
+  })
+
+  it("passes null for an unnamed device position, so its address is looked up", async () => {
     expect(await start({ label: "Current location", lat: 47.56, lng: -52.71, gps: true })).toBeNull()
   })
 })

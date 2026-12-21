@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import type { ArrivalCheck, MessagePart } from "@/domain/chat"
 import type { Route, RoutePoint } from "@/domain/route"
-import { isGpsStart } from "@/domain/trip"
+import { CURRENT_LOCATION, isGpsStart } from "@/domain/trip"
 import { fmtTime, formatDuration } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,7 @@ interface TripPlanBlockProps {
   onResolved?: (route: Route) => void
   /**
    * The user pressed Start trip. A plan never starts a trip by itself.
-   * `from` is the start they named, or null when it is their current location.
+   * `from` is the start, or null for a device position the server could not name (its address is then looked up).
    */
   onStart: (route: Route, from: RoutePoint | null) => void
 }
@@ -102,7 +102,10 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
       <Button
         size="lg"
         className="w-full rounded-xl"
-        onClick={() => onStart(route, isGpsStart(part.request.from) ? null : part.request.from)}
+        onClick={() => {
+          const { from } = part.request
+          onStart(route, isGpsStart(from) && from.label === CURRENT_LOCATION ? null : from)
+        }}
       >
         Start trip
       </Button>

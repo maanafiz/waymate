@@ -3,10 +3,10 @@ import { loadConfig } from '../core/config.js'
 import { createLogger } from '../core/logger.js'
 import { createProviders } from '../deps.js'
 
-// Manual check: routes one St. John's trip with a stop through the real Google provider.
+// Manual check: routes one St. John's trip with a stop, and looks up one street address, through real Google.
 // Needs GOOGLE_MAPS_API_KEY in backend/.env. Run: npm run smoke:google
 
-const { routeProvider } = createProviders(
+const { routeProvider, placeProvider } = createProviders(
   loadConfig({ DATABASE_URL: 'postgres://unused/smoke', ...process.env }),
   createLogger(),
 )
@@ -18,8 +18,11 @@ const route = await routeProvider.computeRoute({
 })
 
 console.log(`source: ${route.source}  total: ${route.totalKm} km, ${route.totalMinutes} min, path points: ${route.path.length}`)
+// Null means the Geocoding API is not enabled or not allowed on the key (the warning above says which).
+const address = await placeProvider.addressAt({ lat: 47.5727, lng: -52.7332 })
+console.log(`address at Memorial University: ${address ?? 'NOT FOUND'}`)
 let prev = 0
-let ok = true
+let ok = address !== null
 for (const stop of route.stops) {
   console.log(`\nLeg to ${stop.label}: ${stop.legKm} km, ${stop.legMinutes} min`)
   for (const s of stop.steps) {

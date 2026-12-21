@@ -181,6 +181,35 @@ describe('route tools', () => {
   })
 })
 
+describe('the name of where the person is', () => {
+  async function turn(addressAt: PlaceProvider['addressAt']) {
+    const { llm, requests } = scriptedLlm({ toolCalls: [propose()] })
+    const { store, saved } = memoryStore()
+    const provider = fakePlaces(undefined, undefined, addressAt)
+    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runLog: memoryRunLog().runLog, clock })
+    const reply = await agent.chat('u1', request())
+    const card = reply.parts.find((p) => p.type === 'trip-plan')
+    return { from: card?.request.from, asked: requests[0].messages.at(-1), saved }
+  }
+
+  it('uses the street address for the start, the model and the history', async () => {
+    const positions: unknown[] = []
+    const { from, asked, saved } = await turn(async (position) => (positions.push(position), '48 Kenmount Rd'))
+
+    assert.deepEqual(positions, [here])
+    assert.deepEqual(from, { label: '48 Kenmount Rd', ...here, gps: true })
+    assert.match(asked?.role === 'user' ? asked.content : '', /"here":"48 Kenmount Rd"/)
+    assert.match(saved[1].content, /^\(Trip shown: from 48 Kenmount Rd to Avalon Mall/)
+  })
+
+  it('still answers when the address cannot be found', async () => {
+    const { from, asked } = await turn(async () => null)
+
+    assert.equal(from?.label, 'Current location')
+    assert.match(asked?.role === 'user' ? asked.content : '', /"here":"available"/)
+  })
+})
+
 describe('search_nearby_places', () => {
   const fuel = [place('g3', 'Irving'), { ...place('g4', 'Esso'), wheelchairParking: true }]
 

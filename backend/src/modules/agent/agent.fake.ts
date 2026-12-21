@@ -64,7 +64,8 @@ export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71):
 export const fakePlaces = (
   searchPlaces: PlaceProvider['searchPlaces'] = async () => [],
   searchAlongRoute: PlaceProvider['searchAlongRoute'] = async () => [],
-): PlaceProvider => ({ source: 'fake', searchPlaces, searchAlongRoute })
+  addressAt: PlaceProvider['addressAt'] = async () => null,
+): PlaceProvider => ({ source: 'fake', searchPlaces, searchAlongRoute, addressAt })
 
 /** A route of this many minutes and 10 km per leg, shared out evenly. */
 export function fakeRoutes(totalMinutes = 20, fail?: () => Error | undefined) {

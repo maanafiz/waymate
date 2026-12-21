@@ -5,6 +5,7 @@ import type { PlaceSearchRequest } from '../../shared/schemas.js'
 import type { PlaceCandidate, PlaceProvider } from '../placeProvider.js'
 import type { Logger } from '../../core/logger.js'
 import { PLACES_SERVICE, postJson } from './http.js'
+import { googleAddressAt } from './googleGeocode.js'
 import { googleSearchResponse, mapSearchResults, MAX_RESULTS } from './placeMapping.js'
 
 // Text Search (New): handles both a name ("Avalon Mall") and a category ("cafe"), so nothing classifies the text.
@@ -65,5 +66,6 @@ export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log
     source: 'google',
     searchPlaces: (query: PlaceSearchRequest, signal?: AbortSignal) => search(searchBody(query), query.near, signal),
     searchAlongRoute: (req, signal) => search(alongRouteBody(req), req.near, signal),
+    addressAt: (position, signal) => googleAddressAt({ position, apiKey, log, signal }),
   }
 }

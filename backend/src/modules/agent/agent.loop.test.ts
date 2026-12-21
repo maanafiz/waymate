@@ -232,7 +232,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-1',
+      promptVersion: 'agent-2',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,

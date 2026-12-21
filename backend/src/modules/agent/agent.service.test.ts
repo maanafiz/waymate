@@ -33,7 +33,7 @@ function fakeLlm(text = 'ok') {
 
 const log = createLogger({ level: 'silent' })
 const noSearch = async () => assert.fail('no search expected')
-const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: noSearch, searchAlongRoute: noSearch }
+const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: noSearch, searchAlongRoute: noSearch, addressAt: async () => null }
 const noRoutes: RouteProvider = { computeRoute: async () => assert.fail('no route expected') }
 const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider' | 'routeProvider' | 'runLog'>) =>
   createService({ ...deps, placeProvider: noPlaces, routeProvider: noRoutes, runLog: { save: async () => {} } })
