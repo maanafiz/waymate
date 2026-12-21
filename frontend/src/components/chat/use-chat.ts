@@ -10,6 +10,8 @@ export function useChat(agent: ChatAgent) {
   ])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
+  // True once the reply has started to appear.
+  const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const nextId = useRef(0)
   const conversationId = useRef(crypto.randomUUID())
@@ -33,15 +35,30 @@ export function useChat(agent: ChatAgent) {
     setPending(true)
     const ctl = new AbortController()
     controller.current = ctl
+    const replyId = `m${nextId.current++}`
+    let soFar = ""
+    // The reply's bubble: added with the first text, then updated in place.
+    const show = (parts: ChatMessage["parts"]) =>
+      setMessages((m) => {
+        const message: ChatMessage = { id: replyId, role: "mate", parts }
+        return m.some((x) => x.id === replyId) ? m.map((x) => (x.id === replyId ? message : x)) : [...m, message]
+      })
     try {
       const reply = await agent.send({
         conversationId: conversationId.current,
         message: trimmed,
         signal: ctl.signal,
+        onText: (piece) => {
+          soFar += piece
+          if (!soFar.trim()) return
+          setStreaming(true)
+          show(parseMessageParts([{ type: "text", text: soFar }]))
+        },
       })
-      const parts = parseMessageParts(reply.parts)
-      setMessages((m) => [...m, { id: `m${nextId.current++}`, role: "mate", parts }])
+      show(parseMessageParts(reply.parts))
     } catch {
+      // Half an answer is not kept: the server did not save it either.
+      setMessages((m) => m.filter((x) => x.id !== replyId))
       // A user-initiated stop is not an error.
       if (!ctl.signal.aborted) {
         failed.current = trimmed
@@ -50,6 +67,7 @@ export function useChat(agent: ChatAgent) {
     } finally {
       controller.current = null
       setPending(false)
+      setStreaming(false)
     }
   }
 
@@ -66,7 +84,7 @@ export function useChat(agent: ChatAgent) {
     void send(draft)
   }
 
-  return { agent, messages, draft, setDraft, pending, error, send, retry, cancel, submit }
+  return { agent, messages, draft, setDraft, pending, streaming, error, send, retry, cancel, submit }
 }
 
 export type Chat = ReturnType<typeof useChat>

@@ -59,6 +59,23 @@ describe('chat', () => {
     assert.equal(seen.at(-1)?.length, 1)
   })
 
+  it('passes the pieces on, never more than it saves', async () => {
+    const { store, saved } = memoryStore()
+    const long = 'x'.repeat(3000)
+    const llm: LlmProvider = {
+      model: 'fake',
+      reply: async (_req, opts) => {
+        opts?.onText?.(long)
+        opts?.onText?.(long)
+        return { text: long + long, inputTokens: 1, outputTokens: 1 }
+      },
+    }
+    let got = ''
+    await createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }, { onText: (t) => (got += t) })
+    assert.equal(got.length, 4000)
+    assert.equal(saved.get(`u1/${conversationId}`)?.[1].content, got)
+  })
+
   it('saves nothing when the model fails', async () => {
     const { store, saved } = memoryStore()
     const llm: LlmProvider = {
