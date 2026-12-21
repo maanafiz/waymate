@@ -28,6 +28,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
     draft,
     setDraft,
     pending,
+    streaming,
     error,
     send,
     retry,
@@ -117,7 +118,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip }: Mat
         ))}
         {pending && (
           <p className="w-fit rounded-2xl bg-background px-3 py-2 type-body text-muted-foreground ring-1 ring-border">
-            Mate is thinking…{" "}
+            {streaming ? "Mate is replying…" : "Mate is thinking…"}{" "}
             <button type="button" onClick={cancel} className="font-medium text-primary underline">
               Stop
             </button>

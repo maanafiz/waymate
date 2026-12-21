@@ -70,7 +70,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     })
   })
 
-async function attempt<T>(method: string, path: string, body: unknown, opts: RequestOptions): Promise<T> {
+async function send(method: string, path: string, body: unknown, opts: RequestOptions): Promise<Response> {
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? 60_000)
   const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
   let res: Response
@@ -89,6 +89,11 @@ async function attempt<T>(method: string, path: string, body: unknown, opts: Req
     const err = ((await res.json().catch(() => null)) as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error
     throw new ApiError(res.status, err?.message ?? `Request failed with status ${res.status}`, err?.code, err?.details)
   }
+  return res
+}
+
+async function attempt<T>(method: string, path: string, body: unknown, opts: RequestOptions): Promise<T> {
+  const res = await send(method, path, body, opts)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
@@ -112,4 +117,38 @@ export async function requestJson<T>(method: string, path: string, body?: unknow
 /** POST JSON. Does not retry: a POST may not be safe to repeat, and retries of model and tool calls belong on the server. */
 export function postJson<T>(path: string, body: unknown, opts: RequestOptions = {}): Promise<T> {
   return requestJson<T>("POST", path, body, opts)
+}
+
+/**
+ * POST JSON and read the answer as Server-Sent Events, calling `onEvent` for each. A non-2xx answer
+ * throws ApiError as usual, and so does a connection that drops while reading. Does not retry.
+ */
+export async function postEvents(
+  path: string,
+  body: unknown,
+  onEvent: (event: string, data: unknown) => void,
+  opts: RequestOptions = {},
+): Promise<void> {
+  const res = await send("POST", path, body, opts)
+  if (!res.body) throw new ApiError(0, "The server sent no answer", "NETWORK")
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ""
+  for (;;) {
+    let chunk: ReadableStreamReadResult<string>
+    try {
+      chunk = await reader.read()
+    } catch (e) {
+      if (opts.signal?.aborted) throw e
+      throw new ApiError(0, "Lost the connection to the server", "NETWORK")
+    }
+    if (chunk.done) return
+    // Events end with a blank line; the last block may still be arriving.
+    const blocks = (buffer + chunk.value).split("\n\n")
+    buffer = blocks.pop() ?? ""
+    for (const block of blocks) {
+      const event = /^event: (.*)$/m.exec(block)?.[1]
+      const data = /^data: (.*)$/m.exec(block)?.[1]
+      if (event && data) onEvent(event, JSON.parse(data))
+    }
+  }
 }

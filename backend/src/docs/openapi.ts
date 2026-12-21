@@ -142,17 +142,25 @@ export function buildOpenApiDocument() {
     tags: ['Chat'],
     summary: 'Send Mate a message',
     description:
-      'Text only: Mate cannot search places, compute routes or save trips yet. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps the history and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user.',
+      'Text only: Mate cannot search places, compute routes or save trips yet. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps the history and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user. The reply is streamed as Server-Sent Events: `delta` events `{ text }`, then one `done` with the whole reply. A failure before the first piece is an ordinary error response; after it, an `error` event `{ code, message }`. The model has 10 seconds to start and 30 to finish.',
     request: {
       body: { required: true, content: json(chatRequest, { conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'I need to get to the mall before 4:30' }) },
     },
     responses: {
-      200: { description: "Mate's reply.", content: json(chatReply, { parts: [{ type: 'text', text: 'Which mall do you mean?' }] }) },
+      200: {
+        description: "Mate's reply, as an event stream. The schema of the `done` event is the whole reply.",
+        content: {
+          'text/event-stream': {
+            schema: chatReply,
+            example: 'event: delta\ndata: {"text":"Which mall do you mean?"}\n\nevent: done\ndata: {"parts":[{"type":"text","text":"Which mall do you mean?"}]}\n\n',
+          },
+        },
+      },
       400: validation,
       429: rateLimited,
       502: upstream[502],
       503: err('The model is unavailable, or no AI key is set (code CHAT_UNAVAILABLE).', 'PROVIDER_UNAVAILABLE', 'Mate is not available right now'),
-      504: err('The model did not answer within 10 seconds. details.retryable is true.', 'PROVIDER_TIMEOUT', 'Mate took too long to answer'),
+      504: err('The model did not start answering within 10 seconds. details.retryable is true.', 'PROVIDER_TIMEOUT', 'Mate took too long to answer'),
     },
   })
 

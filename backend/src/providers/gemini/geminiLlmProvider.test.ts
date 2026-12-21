@@ -5,16 +5,21 @@ import { createLogger } from '../../core/logger.js'
 import { createGeminiLlmProvider } from './geminiLlmProvider.js'
 
 // No network, no key and no model: a fake fetch stands in for Google.
-const provider = (fetch: typeof globalThis.fetch, timeoutMs?: number) =>
-  createGeminiLlmProvider({ apiKey: 'test', model: 'test-model', log: createLogger({ level: 'silent' }), fetch, timeoutMs })
+const provider = (fetch: typeof globalThis.fetch, firstTextMs?: number) =>
+  createGeminiLlmProvider({ apiKey: 'test', model: 'test-model', log: createLogger({ level: 'silent' }), fetch, firstTextMs })
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-const answer = (text: string) => ({
-  candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }],
-  usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 },
-})
+/** A streamed answer, as Gemini sends it. `finished: false` cuts it off. */
+const answer = (pieces: string[], finished = true) => {
+  const chunks: object[] = pieces.map((text) => ({ candidates: [{ content: { role: 'model', parts: [{ text }] } }] }))
+  if (finished) {
+    chunks.push({ candidates: [{ finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } })
+  }
+  const body = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('')
+  return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+}
 
 const request = {
   instructions: 'be brief',
@@ -32,7 +37,7 @@ describe('Gemini provider', () => {
     let sent: { contents: { role: string }[] } = { contents: [] }
     const reply = await provider(async (_url, init) => {
       sent = JSON.parse(String(init?.body))
-      return json(answer('  Which mall?  '))
+      return answer(['  Which ', 'mall?  '])
     }).reply(request)
     assert.deepEqual(reply, { text: 'Which mall?', inputTokens: 12, outputTokens: 3 })
     assert.deepEqual(
@@ -58,7 +63,7 @@ describe('Gemini provider', () => {
   })
 
   it('answers 502 when the model sends no text', async () => {
-    await assert.rejects(provider(async () => json(answer(''))).reply(request), fails(502))
+    await assert.rejects(provider(async () => answer([])).reply(request), fails(502))
   })
 
   it('answers 504 when the model is too slow', async () => {
@@ -72,5 +77,15 @@ describe('Gemini provider', () => {
         })
       })
     await assert.rejects(provider(slow, 30).reply(request), fails(504))
+  })
+
+  it('hands over each piece as it arrives', async () => {
+    const pieces: string[] = []
+    await provider(async () => answer(['Which ', 'mall?'])).reply(request, { onText: (t) => pieces.push(t) })
+    assert.deepEqual(pieces, ['Which ', 'mall?'])
+  })
+
+  it('does not treat a cut-off stream as an answer', async () => {
+    await assert.rejects(provider(async () => answer(['Which '], false)).reply(request), fails(503))
   })
 })
