@@ -75,6 +75,7 @@ describe('request logger', () => {
     const line = lines.find((l) => l.msg === 'request completed' || l.status === 503)!
     assert.equal(line.method, 'GET')
     assert.equal(line.route, '/upstream')
+    assert.equal('req' in line, false) // the path is logged once, as `route`
     assert.equal(line.status, 503)
     assert.equal(typeof line.ms, 'number')
     assert.equal(line.reqId, res.headers.get('x-request-id'))
