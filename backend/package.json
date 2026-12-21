@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "arch": "depcruise src",
+    "arch:graph": "tsx src/scripts/archGraph.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "migrate": "node-pg-migrate up -m migrations --envPath .env",
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
