@@ -75,7 +75,7 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | GET | `/api/health` | Liveness check |
 | GET | `/api/docs` | Scalar API reference: every endpoint with request and response examples, open without auth |
 | GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the reference page reads |
-| POST | `/api/chat` | Send Mate a message (text only, see "Chat: Gemini or OpenAI") |
+| POST | `/api/chat` | Send Mate a message (see "Chat: Gemini or OpenAI") |
 | POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
@@ -116,11 +116,13 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 ## Chat: Gemini or OpenAI
 
-`POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, `delta` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message }` if it fails halfway. Text only for now: no tools yet, so Mate cannot search, route or save, sends no `status` events and ignores `location`, `now` and `places`.
+`POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, `delta` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message, destination? }` if it fails halfway. Mate can search real places (`geocode_place`), find fuel, coffee and the like near you or on the way (`search_nearby_places`, optionally only with wheelchair-accessible parking), offer them as choices (`ask_user`), estimate stop times (`estimate_stop_duration`), work out a route and whether it arrives in time (`compute_route`) and show a trip to start (`propose_trip`). It never saves a trip. Arrival times are worked out in code, from the server's clock and the offset in `now`. `places` in `done` is for the client to send back with its next message. The model passes place ids, never coordinates, and a turn is limited to 25 seconds, 6 model calls and 8 provider calls (`modules/agent`).
 
-Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.1-flash-lite`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` table. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
+Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.1-flash-lite`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` and `agent_runs` tables. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
 
 Check the real models with `npm run smoke:llm`: for each vendor whose key is set, the model asks for a tool, gets a made-up result and answers.
+
+Each turn that reaches the model adds a row to `agent_runs`: model, prompt version, model calls, tool names with their success and time, tokens, latency and outcome. It holds no message text and no places, and a failed write does not fail the chat.
 
 The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
 

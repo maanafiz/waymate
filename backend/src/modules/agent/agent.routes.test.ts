@@ -88,6 +88,16 @@ describe('POST /api/chat stream', () => {
     )
   })
 
+  it('says where the person was going when it fails after a route', async () => {
+    chat = async (_user, _body, opts) => {
+      opts?.onStatus?.('Working out the route…')
+      opts?.onRoute?.(mall)
+      throw timeout()
+    }
+    const res = await send()
+    assert.ok((await res.text()).endsWith(`event: error\ndata: ${JSON.stringify({ code: 'PROVIDER_TIMEOUT', message: 'Mate took too long to answer', destination: mall })}\n\n`))
+  })
+
   it('passes on the location, the time and the known places', async () => {
     let got: unknown
     chat = async (_user, body) => {
@@ -113,7 +123,7 @@ describe('POST /api/chat stream', () => {
 
   it('sends every kind of part, with at most five places to choose from', async () => {
     const choices = (count: number) => ({ type: 'place-choices' as const, question: 'Which one?', places: Array(count).fill({ ...mall, distanceM: null }), source: 'fake' })
-    const plan = { type: 'trip-plan' as const, request: { from: { label: 'Home', lat: 47, lng: -52, gps: false }, stops: [], to: { label: 'Mall', lat: 47.5, lng: -52.7 } } }
+    const plan = { type: 'trip-plan' as const, request: { from: { label: 'Home', lat: 47, lng: -52, gps: false }, stops: [], to: { label: 'Mall', lat: 47.5, lng: -52.7 } }, arrival: { at: '2026-12-21T14:40:00-03:30', stopMinutes: 15, lateMinutes: 4 } }
     const reply = { parts: [{ type: 'text' as const, text: 'Here' }, choices(5), plan], places: [mall] }
     chat = async () => reply
     assert.equal(await (await send()).text(), `event: done\ndata: ${JSON.stringify(reply)}\n\n`)

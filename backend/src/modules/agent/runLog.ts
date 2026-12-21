@@ -1,2 +1,44 @@
-// One record per agent run: rounds, tool calls, latency, tokens, outcome. Personal data redacted.
-export {}
+// One record per agent run: rounds, tool calls, latency, tokens, outcome. Never what was said or where.
+import type { Database } from '../../core/db/kysely.js'
+
+/** How a turn ended. */
+export type RunOutcome =
+  | 'answered'
+  | 'asked'
+  | 'proposed'
+  | 'timeout'
+  | 'cancelled'
+  | 'limit'
+  | 'bad_args'
+  | 'model_error'
+  | 'error'
+
+export interface AgentRun {
+  userId: string
+  conversationId: string
+  promptVersion: string
+  model: string
+  rounds: number
+  /** Names of our tools only, with no arguments or results. */
+  toolCalls: { name: string; ok: boolean; ms: number }[]
+  inputTokens: number
+  outputTokens: number
+  latencyMs: number
+  outcome: RunOutcome
+  errorCode: string | null
+}
+
+export interface RunLogStore {
+  save(run: AgentRun): Promise<void>
+}
+
+export function createRunLogStore(db: Database): RunLogStore {
+  return {
+    async save(run) {
+      await db
+        .insertInto('agentRuns')
+        .values({ ...run, toolCalls: JSON.stringify(run.toolCalls) })
+        .execute()
+    },
+  }
+}

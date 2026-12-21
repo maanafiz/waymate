@@ -37,14 +37,27 @@ const placeChoicesPart = z.object({
   /** Who the places come from, e.g. "google". */
   source: z.string(),
 })
+/** Worked out in code from the route, the stop times and the person's clock, assuming they leave now. */
+export const arrivalCheck = z.object({
+  at: z.iso.datetime({ offset: true }),
+  /** How much of the time is spent stopped. An estimate unless the person said how long. */
+  stopMinutes: z.number().int().min(0),
+  /** With an "arrive by" time, one of these two. */
+  spareMinutes: z.number().int().min(0).optional(),
+  lateMinutes: z.number().int().min(1).optional(),
+})
+export type ArrivalCheck = z.infer<typeof arrivalCheck>
+
 const tripPlanPart = z.object({
   type: z.literal('trip-plan'),
   request: tripRequestSchema,
   /** When the trip leaves. */
   departAt: z.iso.datetime({ offset: true }).optional(),
+  /** Left out when the person's local time is unknown or the route could not be checked. */
+  arrival: arrivalCheck.optional(),
 })
 
-/** Matches the chat screen's reply shape (frontend/src/domain/chat.ts). Only text parts are sent until Mate has tools. */
+/** Matches the chat screen's reply shape (frontend/src/domain/chat.ts). */
 export const chatReply = z.object({
   parts: z.array(z.discriminatedUnion('type', [textPart, placeChoicesPart, tripPlanPart])).min(1),
   /** For the client to send back with its next message. */
@@ -53,3 +66,11 @@ export const chatReply = z.object({
 
 export type ChatRequest = z.infer<typeof chatRequest>
 export type ChatReply = z.infer<typeof chatReply>
+
+/** The `error` event's data. */
+export interface ChatError {
+  code: string
+  message: string
+  /** Where they were going, when the turn got as far as a route. */
+  destination?: KnownPlace
+}
