@@ -11,6 +11,7 @@ import { buildOpenApiDocument } from './openapi.js'
 // Every operation the API has. If a route is added in code, add it here and in openapi.ts.
 const OPERATIONS = [
   'get /api/health',
+  'post /api/chat',
   'post /api/places/search',
   'post /api/routes/preview',
   'post /api/trips',
@@ -54,7 +55,7 @@ describe('GET /api/docs', () => {
   const pool = { query: async () => assert.fail('docs must not need the user lookup') } as unknown as Pool
   const unused = { computeRoute: async () => assert.fail('unused') } as RouteProvider
   const places = { source: 'fake', searchPlaces: async () => assert.fail('unused') } as PlaceProvider
-  const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool, logger: createLogger({ level: 'silent' }), routeProvider: unused, placeProvider: places })
+  const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool, logger: createLogger({ level: 'silent' }), routeProvider: unused, placeProvider: places, llmProvider: null })
   let base = ''
   let server: ReturnType<typeof app.listen>
   before(() => {

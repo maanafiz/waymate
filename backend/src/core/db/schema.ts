@@ -9,7 +9,18 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface ChatMessages {
+  content: string;
+  conversationId: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<Int8>;
+  role: "assistant" | "user";
+  userId: string;
+}
 
 export interface Trips {
   arriveBy: string | null;
@@ -56,6 +67,7 @@ export interface Users {
 }
 
 export interface DB {
+  chatMessages: ChatMessages;
   trips: Trips;
   tripStops: TripStops;
   users: Users;

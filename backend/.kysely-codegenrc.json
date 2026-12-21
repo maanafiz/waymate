@@ -7,6 +7,7 @@
   "outFile": "./src/core/db/schema.ts",
   "overrides": {
     "columns": {
+      "chat_messages.role": "\"assistant\" | \"user\"",
       "trips.status": "Generated<\"in_progress\" | \"completed\" | \"cancelled\">",
       "trip_stops.kind": "\"stop\" | \"destination\"",
       "trip_stops.steps": "Generated<ColumnType<import(\"../../shared/schemas.js\").RouteStep[], string, string>>"

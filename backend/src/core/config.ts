@@ -19,6 +19,21 @@ const schema = z.object({
   GOOGLE_MAPS_API_KEY: z.string().trim().min(1, 'is required (add it to backend/.env)'),
   /** Traffic-aware durations cost more per call, so they are off by default. */
   ROUTE_TRAFFIC: bool,
+  /** Which model vendor answers the chat. */
+  AI_PROVIDER: z.enum(['gemini', 'openai']).default('gemini'),
+  /** Server-side AI keys. Optional: without the chosen one the app runs and only chat is unavailable. */
+  GEMINI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.7-flash'),
+  OPENAI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  OPENAI_MODEL: z.string().trim().min(1).default('gpt-6-luna'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   /** Human-readable logs for local dev. Needs the pino-pretty dev dependency, so never set it in production. */
   LOG_PRETTY: bool,

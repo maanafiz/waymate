@@ -34,6 +34,20 @@ module.exports = {
       to: { path: '^src/providers/google/' },
     },
     {
+      name: 'only-composition-touches-openai',
+      comment: 'OpenAI is reached only through LlmProvider. deps.ts is the one place that builds the adapter.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/providers/openai/', '^src/deps[.]ts$'] },
+      to: { path: '^src/providers/openai/|node_modules/openai/' },
+    },
+    {
+      name: 'only-composition-touches-gemini',
+      comment: 'Gemini is reached only through LlmProvider. deps.ts is the one place that builds the adapter.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/providers/gemini/', '^src/deps[.]ts$'] },
+      to: { path: '^src/providers/gemini/|node_modules/@google/genai/' },
+    },
+    {
       name: 'modules-not-into-other-modules',
       comment: 'A feature never imports another feature. Shared contracts go in shared/.',
       severity: 'error',

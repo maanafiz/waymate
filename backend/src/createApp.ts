@@ -9,6 +9,9 @@ import { errorHandler, notFoundHandler } from './core/http/errorHandler.js'
 import { createRateLimits } from './core/http/rateLimit.js'
 import { createRequestLogger, type Logger } from './core/logger.js'
 import { buildOpenApiDocument } from './docs/openapi.js'
+import { createChatRouter } from './modules/agent/agent.routes.js'
+import { createAgentService } from './modules/agent/agent.service.js'
+import { createConversationStore } from './modules/agent/conversationStore.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
@@ -25,10 +28,12 @@ export type AppDeps = Providers & {
 }
 
 /** The composition root: wires modules to their dependencies. Builds nothing from the environment itself. */
-export function createApp({ config, pool, logger, routeProvider, placeProvider }: AppDeps) {
+export function createApp({ config, pool, logger, routeProvider, placeProvider, llmProvider }: AppDeps) {
   const limits = createRateLimits()
   const openApiDocument = buildOpenApiDocument()
-  const trips = createTripsService({ repo: createTripsRepository(createDatabase(pool)), routeProvider })
+  const db = createDatabase(pool)
+  const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
+  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger })
 
   const app = express()
   app.disable('x-powered-by')
@@ -47,6 +52,8 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider }
   app.use('/api/places', createPlacesRouter({ placeProvider }))
   app.use('/api/routes', createRoutingRouter({ routeProvider, costLimit: limits.routeCost }))
   app.use('/api/trips', createTripsRouter({ trips, createLimit: limits.createTrip }))
+
+  app.use('/api/chat', createChatRouter({ agent, chatLimit: limits.chat }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)
