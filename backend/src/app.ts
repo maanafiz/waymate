@@ -1,3 +1,5 @@
+// Vercel only picks an entry file whose text imports express. Don't remove.
+import 'express'
 import { loadConfig } from './core/config.js'
 import { createApp } from './createApp.js'
 import { createDeps } from './deps.js'
