@@ -36,8 +36,7 @@ src/
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
 
-`npm run arch` checks the layer rules in `.dependency-cruiser.cjs` (for example, nothing outside `providers/` may import the Google adapters).
-`npm run arch:graph` redraws the diagram in [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
+`npm run arch` checks the layer rules in `.dependency-cruiser.cjs` and redraws [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
 
 ## Database access
 

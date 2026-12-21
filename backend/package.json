@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "arch": "depcruise src",
+    "arch": "depcruise src && tsx src/scripts/archGraph.ts",
     "arch:graph": "tsx src/scripts/archGraph.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "migrate": "node-pg-migrate up -m migrations --envPath .env",
