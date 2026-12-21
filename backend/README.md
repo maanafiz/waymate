@@ -22,11 +22,14 @@ src/
   index.ts        Local entry (npm run dev): loads .env, builds the app, listens
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
   deps.ts         Builds the real dependencies: the logger, one pg pool and the Google providers
-  modules/        One folder per feature: <feature>.routes.ts, .service.ts, .repository.ts, .schemas.ts
+  modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
+                  a repository only if it stores data (no layers added for symmetry)
     trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
                   trips.mapper.ts turns records into API shapes and owns the list cursor
-    places/       Place search
-    routing/      Route preview
+    places/       Place search (routes -> place provider, no service: there are no rules)
+    routing/      Route preview (routes -> mapper -> route provider, no service)
+    agent/        AI trip planner (skeleton). Its tools call the providers, and the trips service
+                  through an interface the agent owns, wired in createApp.ts
     health/
   providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
   shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
