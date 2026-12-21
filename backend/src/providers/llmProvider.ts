@@ -13,6 +13,12 @@ export interface LlmReply {
 export interface LlmProvider {
   /** The model that answers, logged with every turn. */
   model: string
-  /** Throws UpstreamError when the model fails, times out or sends no text. */
-  reply(req: { instructions: string; messages: LlmMessage[] }, signal?: AbortSignal): Promise<LlmReply>
+  /**
+   * `onText` gets each piece of the answer as it arrives; the result holds the whole answer.
+   * Throws UpstreamError when the model fails, times out or sends no text, possibly after some pieces.
+   */
+  reply(
+    req: { instructions: string; messages: LlmMessage[] },
+    opts?: { signal?: AbortSignal; onText?: (text: string) => void },
+  ): Promise<LlmReply>
 }

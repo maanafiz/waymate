@@ -10,12 +10,23 @@ export const HISTORY_LIMIT = 10
 
 export function createAgentService({ llm, store, log }: { llm: LlmProvider | null; store: ConversationStore; log: Logger }) {
   return {
-    async chat(userId: string, { conversationId, message }: ChatRequest, signal?: AbortSignal): Promise<ChatReply> {
+    async chat(
+      userId: string,
+      { conversationId, message }: ChatRequest,
+      { signal, onText }: { signal?: AbortSignal; onText?: (text: string) => void } = {},
+    ): Promise<ChatReply> {
       if (!llm) throw new AppError(503, 'CHAT_UNAVAILABLE', 'Chat is not set up on this server')
 
       const history = await store.recent(userId, conversationId, HISTORY_LIMIT)
       const question: LlmMessage = { role: 'user', content: message }
-      const reply = await llm.reply({ instructions: SYSTEM_PROMPT, messages: [...history, question] }, signal)
+      // The client never gets more than the saved reply holds.
+      let room = MAX_REPLY
+      const forward = (piece: string) => {
+        const part = piece.slice(0, room)
+        room -= part.length
+        if (part) onText?.(part)
+      }
+      const reply = await llm.reply({ instructions: SYSTEM_PROMPT, messages: [...history, question] }, { signal, onText: forward })
       const text = reply.text.slice(0, MAX_REPLY)
       // Saved only once there is an answer, so sending a failed message again does not duplicate it.
       await store.append(userId, conversationId, [question, { role: 'assistant', content: text }])
