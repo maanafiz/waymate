@@ -55,7 +55,7 @@ export interface TripStops {
   legMinutes: number;
   lng: number;
   position: number;
-  steps: Generated<ColumnType<import("../../shared/schemas.js").RouteStep[], string, string>>;
+  steps: ColumnType<import("../../shared/schemas.js").RouteStep[], string, string>;
   tripId: string;
 }
 
