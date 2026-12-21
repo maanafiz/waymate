@@ -24,3 +24,15 @@ export function localLabel(at: Date, offset: number): string {
   const shifted = new Date(at.getTime() + offset * MINUTE)
   return `${WEEKDAYS[shifted.getUTCDay()]} ${shifted.toISOString().slice(0, 10)} ${shifted.toISOString().slice(11, 16)}`
 }
+
+/** How far ahead an "arrive by" time may be. Further than this, it is taken to have passed. */
+export const ARRIVE_WITHIN_MINUTES = 12 * 60
+
+/** Whole minutes from the person's clock to the next HH:mm, past midnight if need be. Null if that is more than 12 hours away. */
+export function minutesUntil(hhmm: string, at: Date, offset: number): number | null {
+  const shifted = new Date(at.getTime() + offset * MINUTE)
+  const now = shifted.getUTCHours() * 60 + shifted.getUTCMinutes()
+  const [hours, minutes] = hhmm.split(':').map(Number)
+  const ahead = (hours * 60 + minutes - now + 1440) % 1440
+  return ahead <= ARRIVE_WITHIN_MINUTES ? ahead : null
+}

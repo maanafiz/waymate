@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import { UpstreamError } from '../../core/errors.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
-import { call, fakePlaces, lastResults, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { call, fakePlaces, fakeRoutes, lastResults, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import type { ChatRequest } from './agent.schemas.js'
 import { createAgentService, MAX_PROVIDER_CALLS, MAX_ROUNDS } from './agent.service.js'
 
@@ -19,7 +19,7 @@ const search = (query = 'mall') => call('geocode_place', { query })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
-  const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
+  const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
   return { agent, saved }
 }
 
@@ -99,7 +99,7 @@ describe('tool loop', () => {
   })
 
   it('refuses unknown tools and bad arguments, and gives up after two repairs', async () => {
-    for (const bad of [call('save_trip', {}), call('geocode_place', 'not json'), call('ask_user', { question: 'Which?', placeIds: [] })]) {
+    for (const bad of [call('save_trip', {}), call('propose_trip', { from: 'here', to: 'p1' }), call('geocode_place', 'not json'), call('ask_user', { question: 'Which?', placeIds: [] })]) {
       const { llm, requests } = scriptedLlm({ toolCalls: [bad] }, { toolCalls: [bad] }, { toolCalls: [bad] })
       const { agent, saved } = setup(llm)
       await assert.rejects(agent.chat('u1', request()), (e: unknown) => e instanceof UpstreamError && e.status === 502)
@@ -147,7 +147,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'ask_user'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'ask_user', 'estimate_stop_duration', 'compute_route', 'propose_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)

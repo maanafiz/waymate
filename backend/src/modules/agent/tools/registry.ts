@@ -1,13 +1,20 @@
 import { z } from 'zod'
 import { NoRouteError, UpstreamError } from '../../../core/errors.js'
 import type { ToolCall, ToolDefinition } from '../../../providers/llmProvider.js'
-import type { ChatReply } from '../agent.schemas.js'
+import type { ComputedRoute } from '../../../providers/routeProvider.js'
+import type { ChatReply, KnownPlace } from '../agent.schemas.js'
 import type { PlaceRegistry } from '../placeRegistry.js'
 
 /** What a tool gets besides its arguments: the state of this turn. */
 export interface RunContext {
   places: PlaceRegistry
   signal: AbortSignal
+  /** The moment this turn started and the person's offset from UTC in minutes. Unset when they sent no local time. */
+  localNow?: { at: Date; offset: number }
+  /** Routes already computed this turn. */
+  routes: Map<string, ComputedRoute>
+  /** Notes that the turn got as far as a route to this place. */
+  routed(destination: KnownPlace): void
   /** Call before each call to a map provider. Throws once this turn has used them all. */
   spend(): void
   /** Tells the person what Mate is doing. */

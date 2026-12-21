@@ -4,6 +4,7 @@ import { AppError, UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { RouteProvider } from '../../providers/routeProvider.js'
 import { createAgentService as createService, HISTORY_LIMIT } from './agent.service.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
@@ -32,8 +33,9 @@ function fakeLlm(text = 'ok') {
 
 const log = createLogger({ level: 'silent' })
 const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: async () => assert.fail('no search expected') }
-const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider'>) =>
-  createService({ ...deps, placeProvider: noPlaces })
+const noRoutes: RouteProvider = { computeRoute: async () => assert.fail('no route expected') }
+const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider' | 'routeProvider'>) =>
+  createService({ ...deps, placeProvider: noPlaces, routeProvider: noRoutes })
 const conversationId = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
 
 describe('chat', () => {

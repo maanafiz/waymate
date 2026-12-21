@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider, LlmReply, ToolResult } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
-import type { PlaceResult } from '../../shared/schemas.js'
+import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
+import type { PlaceResult, TripRequest } from '../../shared/schemas.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
 export const silent = createLogger({ level: 'silent' })
@@ -56,3 +57,25 @@ export const fakePlaces = (searchPlaces: PlaceProvider['searchPlaces'] = async (
   source: 'fake',
   searchPlaces,
 })
+
+/** A route of this many minutes and 10 km per leg, shared out evenly. */
+export function fakeRoutes(totalMinutes = 20, fail?: () => Error | undefined) {
+  const requests: TripRequest[] = []
+  const provider: RouteProvider = {
+    async computeRoute(req): Promise<ComputedRoute> {
+      requests.push(req)
+      const error = fail?.()
+      if (error) throw error
+      const points = [...req.stops, req.to]
+      return {
+        origin: req.from,
+        stops: points.map((p) => ({ ...p, legKm: 10, legMinutes: totalMinutes / points.length, steps: [] })),
+        path: [],
+        totalKm: 10 * points.length,
+        totalMinutes,
+        source: 'fake',
+      }
+    },
+  }
+  return { provider, requests }
+}

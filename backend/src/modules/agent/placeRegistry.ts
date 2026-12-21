@@ -41,6 +41,14 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [])
   return {
     location,
     add,
+    /** A trip's start: an id, or `here` for where the person is now. */
+    start(id: string) {
+      if (id !== HERE) {
+        const place = this.get(id)
+        return place && { label: place.name, lat: place.lat, lng: place.lng, gps: false }
+      }
+      return location && { label: 'Current location', lat: location.lat, lng: location.lng, gps: true }
+    },
     /** The place behind an id, or undefined for an id no one handed out. `here` is not in this list. */
     get(id: string): KnownPlace | undefined {
       const place = byId.get(id)

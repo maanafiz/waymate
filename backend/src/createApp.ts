@@ -33,7 +33,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   const openApiDocument = buildOpenApiDocument()
   const db = createDatabase(pool)
   const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
-  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger, placeProvider })
+  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger, placeProvider, routeProvider })
 
   const app = express()
   app.disable('x-powered-by')

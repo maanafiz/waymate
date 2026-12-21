@@ -2,13 +2,17 @@ import { AppError, UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider, ToolResult } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { RouteProvider } from '../../providers/routeProvider.js'
 import { PROMPT_VERSION, SYSTEM_PROMPT } from './agent.prompts.js'
-import { MAX_KNOWN_PLACES, MAX_REPLY, type ChatReply, type ChatRequest } from './agent.schemas.js'
+import { MAX_KNOWN_PLACES, MAX_REPLY, type ChatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import { localLabel, offsetMinutes } from './localTime.js'
 import { createPlaceRegistry, type PlaceRegistry } from './placeRegistry.js'
 import { askUser } from './tools/askUser.js'
+import { computeRoute } from './tools/computeRoute.js'
+import { estimateStopDuration } from './tools/estimateStopDuration.js'
 import { geocodePlace } from './tools/geocodePlace.js'
+import { proposeTrip } from './tools/proposeTrip.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
 
 /** How many earlier messages the model sees. */
@@ -31,15 +35,16 @@ function remembered(parts: Part[]): string {
       if (part.type === 'place-choices') return `${part.question}\n(Places shown: ${part.places.map((p) => p.name).join('; ')})`
       const { from, stops, to } = part.request
       const via = stops.length ? `, stopping at ${stops.map((s) => s.label).join('; ')}` : ''
-      return `(Trip shown: from ${from.label} to ${to.label}${via})`
+      const by = part.request.arriveBy ? `, to arrive by ${part.request.arriveBy}` : ''
+      return `(Trip shown: from ${from.label} to ${to.label}${via}${by})`
     })
     .join('\n\n')
 }
 
 /** The message as the model sees it: with what the app knows about this moment in front, as data. */
-function withContext({ message, now }: ChatRequest, places: PlaceRegistry, at: Date): string {
+function withContext(message: string, places: PlaceRegistry, localNow: RunContext['localNow']): string {
   const context = {
-    ...(now && { localTime: localLabel(at, offsetMinutes(now)) }),
+    ...(localNow && { localTime: localLabel(localNow.at, localNow.offset) }),
     ...(places.location && { here: 'available' }),
     ...(places.list().length && { knownPlaces: places.list() }),
   }
@@ -52,6 +57,7 @@ export function createAgentService({
   store,
   log,
   placeProvider,
+  routeProvider,
   clock = () => new Date(),
   runMs = RUN_MS,
 }: {
@@ -59,17 +65,35 @@ export function createAgentService({
   store: ConversationStore
   log: Logger
   placeProvider: PlaceProvider
+  routeProvider: RouteProvider
   /** Tests pass a fixed time. */
   clock?: () => Date
   runMs?: number
 }) {
-  const tools = createToolRegistry([geocodePlace(placeProvider), askUser(placeProvider.source)])
+  const tools = createToolRegistry([
+    geocodePlace(placeProvider),
+    askUser(placeProvider.source),
+    estimateStopDuration(),
+    computeRoute(routeProvider),
+    proposeTrip(routeProvider),
+  ])
 
   return {
     async chat(
       userId: string,
       request: ChatRequest,
-      { signal, onText, onStatus }: { signal?: AbortSignal; onText?: (text: string) => void; onStatus?: (text: string) => void } = {},
+      {
+        signal,
+        onText,
+        onStatus,
+        onRoute,
+      }: {
+        signal?: AbortSignal
+        onText?: (text: string) => void
+        onStatus?: (text: string) => void
+        /** Where the trip is going, as soon as there is a route to it. */
+        onRoute?: (destination: KnownPlace) => void
+      } = {},
     ): Promise<ChatReply> {
       if (!llm) throw new AppError(503, 'CHAT_UNAVAILABLE', 'Chat is not set up on this server')
 
@@ -88,6 +112,9 @@ export function createAgentService({
           providerCalls++
         },
         status: (text) => onStatus?.(text),
+        ...(request.now && { localNow: { at: clock(), offset: offsetMinutes(request.now) } }),
+        routes: new Map(),
+        routed: (destination) => onRoute?.(destination),
       }
 
       // Everything Mate says this turn, across model calls. The client never gets more than the saved reply holds.
@@ -99,7 +126,7 @@ export function createAgentService({
 
       /** Runs the model and its tools until it answers or a tool ends the turn. Returns that tool's card, if any. */
       async function run(model: LlmProvider): Promise<Part | undefined> {
-        const messages: LlmMessage[] = [...history, { role: 'user', content: withContext(request, places, clock()) }]
+        const messages: LlmMessage[] = [...history, { role: 'user', content: withContext(message, places, ctx.localNow) }]
         const invalid = new Map<string, number>()
         while (rounds < MAX_ROUNDS) {
           runSignal.throwIfAborted()
