@@ -3,7 +3,7 @@ import type { Route, RoutePoint } from "@/domain/route"
 import { NoRouteError, type RouteLeg, type Trip, type TripRequest } from "@/domain/trip"
 import type { SavedTrip, TripService } from "./trip-service"
 
-// What the backend sends (backend/src/schemas/trip.ts), only the fields used here.
+// What the backend sends (backend/src/modules/*/*.schemas.ts), only the fields used here.
 interface ApiLeg {
   id?: string
   label: string
@@ -20,7 +20,8 @@ interface ApiOrigin {
   gps?: boolean
 }
 interface ApiPreview {
-  origin: ApiOrigin
+  /** Always known on a preview: the request's own start. */
+  origin: { label: string; lat: number; lng: number }
   legs: ApiLeg[]
   path: Route["path"]
   totalKm: number

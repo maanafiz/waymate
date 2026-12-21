@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hhmm, isoDate, latLng, placeName, routeStepSchema, tripRequestSchema } from '../../shared/schemas.js'
+import { hhmm, isoDate, latLng, placeName, routeLeg, tripRequestSchema } from '../../shared/schemas.js'
 
 // ---------- shared values ----------
 
@@ -75,15 +75,14 @@ const originSchema = z.object({
   gps: z.boolean(),
 })
 
+/** A saved trip's leg: the route leg, plus its id, its kind and when it was reached (field order kept for clients). */
+const { label: legLabel, ...legFields } = routeLeg.shape
 export const legSchema = z.object({
   /** Use this id with the arrive endpoint. */
   id: z.uuid(),
-  label: z.string(),
+  label: legLabel,
   kind: stopKind,
-  distanceKm: z.number(),
-  minutes: z.number(),
-  stop: latLng.extend({ label: z.string() }),
-  steps: z.array(routeStepSchema),
+  ...legFields,
   arrivedAt: isoDateTime.nullable(),
 })
 

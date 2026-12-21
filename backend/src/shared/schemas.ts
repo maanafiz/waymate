@@ -7,12 +7,14 @@ export const placeName = z.string().trim().min(1).max(200)
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm')
 export const isoDate = z.iso.date()
 
-/** A place the client already located. "Current location" is a place with the GPS fix. */
-export const place = z.object({
-  label: placeName,
+/** Coordinates sent by a client, range-checked. Every input uses this; outputs use `latLng`. */
+export const coordinates = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
 })
+
+/** A place the client already located. "Current location" is a place with the GPS fix. */
+export const place = z.object({ label: placeName, ...coordinates.shape })
 export type Place = z.infer<typeof place>
 
 /** The start of a trip. `gps` is true when it is the device's fix; the label is then its street address. */
@@ -27,6 +29,7 @@ export const tripRequestSchema = z.object({
 })
 export type TripRequest = z.infer<typeof tripRequestSchema>
 
+/** A point in a response. No range checks: it comes from the provider or our database, not a client. */
 export const latLng = z.object({ lat: z.number(), lng: z.number() }) satisfies z.ZodType<LatLng>
 
 export const routeStepSchema = z.object({
@@ -40,15 +43,28 @@ export const routeStepSchema = z.object({
 })
 export type RouteStep = z.infer<typeof routeStepSchema>
 
+/** One leg of a computed route: the drive to `stop`. Route preview sends it as is; a saved trip's leg extends it. */
+export const routeLeg = z.object({
+  label: z.string(),
+  distanceKm: z.number(),
+  minutes: z.number(),
+  stop: latLng.extend({ label: z.string() }),
+  steps: z.array(routeStepSchema),
+})
+export type RouteLeg = z.infer<typeof routeLeg>
+
+/** The API fields of a leg from a provider stop or a stored stop (both use legKm and legMinutes). */
+export const toLegFields = (s: { label: string; lat: number; lng: number; legKm: number; legMinutes: number }) => ({
+  label: s.label,
+  distanceKm: s.legKm,
+  minutes: s.legMinutes,
+  stop: { label: s.label, lat: s.lat, lng: s.lng },
+})
+
 /** What the form and the chatbot send to place search: the typed text, and where the user is (optional). */
 export const placeSearchRequest = z.object({
   text: z.string().trim().min(2).max(200),
-  near: z
-    .object({
-      lat: z.number().min(-90).max(90),
-      lng: z.number().min(-180).max(180),
-    })
-    .optional(),
+  near: coordinates.optional(),
 })
 export type PlaceSearchRequest = z.infer<typeof placeSearchRequest>
 
