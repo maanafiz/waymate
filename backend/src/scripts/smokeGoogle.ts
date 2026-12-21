@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import { loadConfig } from '../core/config.js'
 import { createLogger } from '../core/logger.js'
-import { createProviders } from '../providers/index.js'
+import { createProviders } from '../deps.js'
 
 // Manual check: routes one St. John's trip with a stop through the real Google provider.
 // Needs GOOGLE_MAPS_API_KEY in backend/.env. Run: npm run smoke:google

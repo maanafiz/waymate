@@ -28,9 +28,9 @@ module.exports = {
     },
     {
       name: 'only-composition-touches-google',
-      comment: 'Google is reached only through the provider interfaces. providers/index.ts is the one place that builds the Google adapters.',
+      comment: 'Google is reached only through the provider interfaces. deps.ts (the composition root) is the one place that builds the Google adapters.',
       severity: 'error',
-      from: { path: '^src/', pathNot: ['^src/providers/google/', '^src/providers/index[.]ts$'] },
+      from: { path: '^src/', pathNot: ['^src/providers/google/', '^src/deps[.]ts$'] },
       to: { path: '^src/providers/google/' },
     },
     {

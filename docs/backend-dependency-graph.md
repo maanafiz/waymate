@@ -8,10 +8,11 @@ flowchart TD
   root["Composition root<br/>createApp, deps, index, app, docs"]
   modules["modules<br/>agent, health, places, routing, trips"]
   google["providers/google<br/>Google adapters"]
-  providers["providers<br/>interfaces + picker"]
+  providers["providers<br/>interfaces only"]
   core["core<br/>config, logger, errors, db, auth, http"]
   shared["shared<br/>schemas, geo, polyline"]
   root --> modules
+  root --> google
   root --> providers
   root --> core
   modules --> providers
@@ -20,8 +21,6 @@ flowchart TD
   google --> providers
   google --> core
   google --> shared
-  providers --> google
-  providers --> core
   providers --> shared
   core --> shared
 ```
