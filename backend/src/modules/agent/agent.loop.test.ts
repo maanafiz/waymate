@@ -147,7 +147,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'ask_user', 'estimate_stop_duration', 'compute_route', 'propose_trip'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'propose_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)

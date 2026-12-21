@@ -1,17 +1,17 @@
 // geocode_place: turn a named place into verified candidates from the place provider.
 import { z } from 'zod'
-import type { PlaceProvider } from '../../../providers/placeProvider.js'
-import type { PlaceResult } from '../../../shared/schemas.js'
+import type { PlaceCandidate, PlaceProvider } from '../../../providers/placeProvider.js'
 import type { PlaceRegistry } from '../placeRegistry.js'
 import { defineTool } from './registry.js'
 
 /** Registers found places and describes them to the model. No coordinates: the model works with ids. */
-export function describePlaces(found: PlaceResult[], places: PlaceRegistry) {
+export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
   return found.map((p) => ({
     id: places.add(p),
     name: p.name,
     address: p.address,
     ...(p.distanceM === null ? {} : { straightLineKm: Math.round(p.distanceM / 100) / 10 }),
+    ...(p.wheelchairParking === null ? {} : { wheelchairParking: p.wheelchairParking }),
   }))
 }
 

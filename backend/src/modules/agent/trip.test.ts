@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NoRouteError, UpstreamError } from '../../core/errors.js'
 import type { LlmProvider, LlmReply } from '../../providers/llmProvider.js'
+import type { PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
 import { call, fakePlaces, fakeRoutes, lastResults, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import { chatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
@@ -176,5 +177,65 @@ describe('route tools', () => {
     const destinations: KnownPlace[] = []
     await assert.rejects(setup(llm).agent.chat('u1', request(), { onRoute: (p) => destinations.push(p) }), UpstreamError)
     assert.deepEqual(destinations, [known[0]])
+  })
+})
+
+describe('search_nearby_places', () => {
+  const fuel = [place('g3', 'Irving'), { ...place('g4', 'Esso'), wheelchairParking: true }]
+
+  /** Runs one search call and returns what the model was told, what the providers were asked and the reply. */
+  async function searchOutput(args: object, extra: Partial<ChatRequest> = {}) {
+    const asked: { near: unknown[]; along: unknown[] } = { near: [], along: [] }
+    const provider: PlaceProvider = fakePlaces(
+      async (req) => (asked.near.push(req), fuel),
+      async (req) => (asked.along.push(req), fuel),
+    )
+    const routes = fakeRoutes()
+    const { llm, requests } = scriptedLlm({ toolCalls: [call('search_nearby_places', { query: 'fuel', ...args })] }, { text: 'ok' })
+    const { store } = memoryStore()
+    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: routes.provider, clock })
+    const destinations: KnownPlace[] = []
+    const reply = await agent.chat('u1', request(extra), { onRoute: (p) => destinations.push(p) })
+    const result = lastResults(requests[1].messages)[0]
+    return { output: result.output as Record<string, unknown>, result, asked, routes: routes.requests, reply, destinations }
+  }
+
+  it('searches near the person without a destination', async () => {
+    const { output, asked, routes, reply } = await searchOutput({})
+    assert.deepEqual(asked, { near: [{ text: 'fuel', near: here }], along: [] })
+    assert.equal(routes.length, 0)
+    assert.equal(output.searched, 'near the person')
+    assert.deepEqual(
+      (output.places as { id: string; name: string; wheelchairParking?: boolean }[]).map((p) => [p.id, p.name, p.wheelchairParking]),
+      [['p3', 'Irving', undefined], ['p4', 'Esso', true]],
+    )
+    assert.ok(reply.places?.some((p) => p.placeId === 'g4'))
+  })
+
+  it('searches along the route to a destination', async () => {
+    const { output, asked, routes, destinations } = await searchOutput({ destination: 'p1' })
+    assert.equal(routes.length, 1)
+    assert.equal(asked.near.length, 0)
+    assert.deepEqual(asked.along, [
+      {
+        text: 'fuel',
+        path: [here, { lat: 47.5578, lng: -52.7391 }],
+        near: { label: 'Current location', ...here, gps: true },
+      },
+    ])
+    assert.equal(output.searched, 'along the route')
+    assert.equal(destinations[0].placeId, 'g1')
+  })
+
+  it('keeps only confirmed wheelchair parking when asked, and says how many it left out', async () => {
+    const { output } = await searchOutput({ wheelchairParking: true })
+    assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Esso'])
+    assert.equal(output.leftOutWithoutConfirmedWheelchairParking, 1)
+  })
+
+  it('needs a destination or the person’s location', async () => {
+    const { result, asked } = await searchOutput({}, { location: undefined })
+    assert.equal(result.isError, true)
+    assert.equal(asked.near.length, 0)
   })
 })

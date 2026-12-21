@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider, LlmReply, ToolResult } from '../../providers/llmProvider.js'
-import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { PlaceCandidate, PlaceProvider } from '../../providers/placeProvider.js'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
-import type { PlaceResult, TripRequest } from '../../shared/schemas.js'
+import type { TripRequest } from '../../shared/schemas.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
 export const silent = createLogger({ level: 'silent' })
@@ -44,19 +44,20 @@ export function lastResults(messages: LlmMessage[]): ToolResult[] {
   return last?.role === 'tool' ? last.results : assert.fail('the last message holds no tool results')
 }
 
-export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71): PlaceResult => ({
+export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71): PlaceCandidate => ({
   placeId,
   name,
   address: `${name}, St. John's`,
   lat,
   lng,
   distanceM: 1234,
+  wheelchairParking: null,
 })
 
-export const fakePlaces = (searchPlaces: PlaceProvider['searchPlaces'] = async () => []): PlaceProvider => ({
-  source: 'fake',
-  searchPlaces,
-})
+export const fakePlaces = (
+  searchPlaces: PlaceProvider['searchPlaces'] = async () => [],
+  searchAlongRoute: PlaceProvider['searchAlongRoute'] = async () => [],
+): PlaceProvider => ({ source: 'fake', searchPlaces, searchAlongRoute })
 
 /** A route of this many minutes and 10 km per leg, shared out evenly. */
 export function fakeRoutes(totalMinutes = 20, fail?: () => Error | undefined) {
@@ -70,7 +71,7 @@ export function fakeRoutes(totalMinutes = 20, fail?: () => Error | undefined) {
       return {
         origin: req.from,
         stops: points.map((p) => ({ ...p, legKm: 10, legMinutes: totalMinutes / points.length, steps: [] })),
-        path: [],
+        path: [req.from, req.to].map(({ lat, lng }) => ({ lat, lng })),
         totalKm: 10 * points.length,
         totalMinutes,
         source: 'fake',

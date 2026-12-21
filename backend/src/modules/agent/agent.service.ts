@@ -14,6 +14,7 @@ import { estimateStopDuration } from './tools/estimateStopDuration.js'
 import { geocodePlace } from './tools/geocodePlace.js'
 import { proposeTrip } from './tools/proposeTrip.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
+import { searchNearbyPlaces } from './tools/searchNearbyPlaces.js'
 
 /** How many earlier messages the model sees. */
 export const HISTORY_LIMIT = 10
@@ -72,6 +73,7 @@ export function createAgentService({
 }) {
   const tools = createToolRegistry([
     geocodePlace(placeProvider),
+    searchNearbyPlaces(placeProvider, routeProvider),
     askUser(placeProvider.source),
     estimateStopDuration(),
     computeRoute(routeProvider),
