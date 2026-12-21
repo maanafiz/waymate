@@ -6,9 +6,9 @@ import type { Pool } from '../../core/db/pool.js'
 import { UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
 import { createApp } from '../../createApp.js'
-import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { PlaceCandidate, PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
-import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
+import type { PlaceSearchRequest } from '../../shared/schemas.js'
 
 // The whole app, built through the composition root with fakes: no database, no Google.
 // The fake pool only answers the demo-user lookup that every /api request makes.
@@ -16,7 +16,7 @@ const fakePool = { query: async () => ({ rows: [{ id: DEMO_USER.id }] }) } as un
 const unusedRoutes: RouteProvider = { computeRoute: async () => assert.fail('no routing in these tests') }
 
 /** A place provider whose answer each test sets, and that records what it was asked. */
-let answer: () => Promise<PlaceResult[]>
+let answer: () => Promise<PlaceCandidate[]>
 const calls: PlaceSearchRequest[] = []
 const fakePlaces: PlaceProvider = {
   source: 'fake',
@@ -24,6 +24,8 @@ const fakePlaces: PlaceProvider = {
     calls.push(req)
     return answer()
   },
+  searchAlongRoute: async () => assert.fail('no route search in these tests'),
+  addressAt: async () => assert.fail('no address lookup in these tests'),
 }
 
 const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces, llmProvider: null })
@@ -67,9 +69,10 @@ describe('POST /api/places/search: bad input is a 400', () => {
 
 describe('POST /api/places/search: through the place provider', () => {
   const place = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75, distanceM: 3000 }
+  const found = { ...place, wheelchairParking: true }
 
   it('returns { places, source } from the provider', async () => {
-    answer = async () => [place]
+    answer = async () => [found]
     const res = await search({ text: '  avalon mall ', near: { lat: 47.56, lng: -52.71 } })
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { places: [place], source: 'fake' })

@@ -43,6 +43,18 @@ describe('OpenAPI document', () => {
     }
   })
 
+  it('describes the chat request, its events and every reply part', () => {
+    const post = (doc.paths?.['/api/chat'] as { post: { description: string; requestBody: unknown; responses: Record<string, unknown> } }).post
+    const request = JSON.stringify(post.requestBody)
+    for (const field of ['conversationId', 'message', 'location', 'now', 'places']) assert.ok(request.includes(`"${field}"`), field)
+    const response = JSON.stringify(post.responses['200'])
+    for (const part of ['text', 'place-choices', 'trip-plan']) assert.ok(response.includes(`"${part}"`), part)
+    for (const event of ['status', 'delta', 'done', 'error']) assert.ok(post.description.includes(`\`${event}\``), event)
+    assert.ok(response.includes('"places"') && post.description.includes('`places` (up to 10)'), 'places to send back')
+    for (const field of ['arrival', 'stopMinutes', 'spareMinutes', 'lateMinutes']) assert.ok(response.includes(`"${field}"`), field)
+    assert.ok(post.description.includes('`{ code, message, destination? }`'), 'destination on the error event')
+  })
+
   it('takes request bodies from the real zod schemas', () => {
     const post = (doc.paths?.['/api/trips'] as { post: { requestBody: { content: Record<string, { schema: { properties: object } }> } } }).post
     const props = post.requestBody.content['application/json'].schema.properties
@@ -54,7 +66,7 @@ describe('GET /api/docs', () => {
   // The pool throws if it is touched: the docs must be reachable without the auth stub.
   const pool = { query: async () => assert.fail('docs must not need the user lookup') } as unknown as Pool
   const unused = { computeRoute: async () => assert.fail('unused') } as RouteProvider
-  const places = { source: 'fake', searchPlaces: async () => assert.fail('unused') } as PlaceProvider
+  const places = { source: 'fake', searchPlaces: async () => assert.fail('unused'), searchAlongRoute: async () => assert.fail('unused'), addressAt: async () => null } as PlaceProvider
   const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool, logger: createLogger({ level: 'silent' }), routeProvider: unused, placeProvider: places, llmProvider: null })
   let base = ''
   let server: ReturnType<typeof app.listen>

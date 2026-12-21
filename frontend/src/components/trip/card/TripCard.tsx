@@ -11,7 +11,8 @@ export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">
 
 /** When the trip happens. Decides the wording, the circles and the red leave time. */
 export type TripTiming =
-  | { kind: "now" }
+  /** `stopMinutes` is time spent stopped on the way, when known; the arrival includes it. */
+  | { kind: "now"; stopMinutes?: number }
   | { kind: "scheduled"; leaveAt: Date }
   | { kind: "completed"; leftAt: Date }
 
@@ -47,7 +48,8 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
 
   const totalKm = Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10
   const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
-  const arriveAt = new Date(start.getTime() + totalMinutes * 60000)
+  const stopMinutes = timing.kind === "now" ? (timing.stopMinutes ?? 0) : 0
+  const arriveAt = new Date(start.getTime() + (totalMinutes + stopMinutes) * 60000)
   const source = from ?? CURRENT_LOCATION
 
   return (

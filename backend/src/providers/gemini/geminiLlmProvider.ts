@@ -1,10 +1,33 @@
-import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { randomUUID } from 'node:crypto'
+import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
 import { llmDeadline } from '../llmDeadline.js'
-import type { LlmProvider } from '../llmProvider.js'
+import type { LlmMessage, LlmProvider, ToolCall } from '../llmProvider.js'
 
 const MAX_OUTPUT_TOKENS = 1000
+/** Marks an id we made up because Gemini sent none. It is never sent back. */
+const LOCAL_ID = 'local-'
+
+function toContent(message: LlmMessage): Content {
+  if (message.role === 'user') return { role: 'user', parts: [{ text: message.content }] }
+  if (message.role === 'tool') {
+    return {
+      role: 'user',
+      parts: message.results.map((r) => ({
+        functionResponse: {
+          ...(r.callId.startsWith(LOCAL_ID) ? {} : { id: r.callId }),
+          name: r.name,
+          response: r.isError ? { error: r.output } : { output: r.output },
+        },
+      })),
+    }
+  }
+  // The model's own parts carry the thought signatures Gemini requires back with its function calls.
+  if (message.providerState) return { role: 'model', parts: message.providerState as Part[] }
+  const calls = (message.toolCalls ?? []).map((c) => ({ functionCall: { name: c.name, args: c.args as Record<string, unknown> } }))
+  return { role: 'model', parts: [...(message.content || !calls.length ? [{ text: message.content }] : []), ...calls] }
+}
 
 export function createGeminiLlmProvider({
   apiKey,
@@ -32,7 +55,7 @@ export function createGeminiLlmProvider({
 
   return {
     model,
-    async reply({ instructions, messages }, { signal, onText } = {}) {
+    async reply({ instructions, messages, tools }, { signal, onText } = {}) {
       const deadline = llmDeadline(signal, firstTextMs, totalMs)
       let text = ''
       const add = (piece: string) => {
@@ -41,22 +64,37 @@ export function createGeminiLlmProvider({
         text += piece
         onText?.(piece)
       }
+      const parts: Part[] = []
+      const toolCalls: ToolCall[] = []
       let inputTokens = 0
       let outputTokens = 0
       let end: string | undefined
       try {
         const stream = await client.models.generateContentStream({
           model,
-          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          contents: messages.map(toContent),
           config: {
             systemInstruction: instructions,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             maxOutputTokens: MAX_OUTPUT_TOKENS,
+            ...(tools?.length
+              ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }] }
+              : {}),
             abortSignal: deadline.signal,
           },
         })
         for await (const chunk of stream) {
-          add(chunk.text ?? '')
+          // Read the parts ourselves: `chunk.text` warns on the console whenever there is a function call.
+          for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+            parts.push(part)
+            if (part.functionCall) {
+              deadline.started()
+              const { id, name, args } = part.functionCall
+              toolCalls.push({ id: id || `${LOCAL_ID}${randomUUID()}`, name: name ?? '', args: args ?? {} })
+            } else if (!part.thought) {
+              add(part.text ?? '')
+            }
+          }
           end = chunk.candidates?.[0]?.finishReason ?? end
           inputTokens = chunk.usageMetadata?.promptTokenCount ?? inputTokens
           outputTokens = chunk.usageMetadata?.candidatesTokenCount ?? outputTokens
@@ -77,11 +115,11 @@ export function createGeminiLlmProvider({
         deadline.done()
       }
 
-      if (!text.trim()) {
+      if (!text.trim() && !toolCalls.length) {
         log.warn({ finishReason: end }, 'Model sent no text')
         throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
       }
-      return { text: text.trim(), inputTokens, outputTokens }
+      return { text: text.trim(), toolCalls, ...(toolCalls.length ? { providerState: parts } : {}), inputTokens, outputTokens }
     },
   }
 }

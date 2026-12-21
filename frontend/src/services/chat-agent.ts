@@ -1,4 +1,5 @@
-import type { AgentReply } from "@/domain/chat"
+import type { AgentReply, ChatPlace } from "@/domain/chat"
+import type { LatLng } from "@/lib/geo"
 
 /**
  * The seam where the real AI agent plugs in: implement this and pass it
@@ -9,9 +10,15 @@ export interface ChatAgent {
   send(input: {
     conversationId: string
     message: string
+    /** Where the person is, when there is a fix. */
+    location?: LatLng
+    /** Places found earlier in this conversation. */
+    places?: ChatPlace[]
     signal?: AbortSignal
     /** Pieces of the reply as they arrive. The resolved reply is the final version. */
     onText?: (text: string) => void
+    /** What Mate is doing, e.g. "Searching for places…". */
+    onStatus?: (text: string) => void
   }): Promise<AgentReply>
   greeting: string
   suggestions: string[]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseMessageParts } from "./message-parts"
+import { parseChatPlaces, parseMessageParts } from "./message-parts"
 
 const at = (label: string, lat = 47.55, lng = -52.77) => ({ label, lat, lng })
 const plan = { from: at("Current location"), to: at("Avalon Mall"), stops: [at("Fuel")], arriveBy: "16:30" }
@@ -63,5 +63,69 @@ describe("parseMessageParts", () => {
     expect(parseMessageParts([{ type: "text", text: hostile }])).toEqual([{ type: "text", text: hostile }])
     const [long] = parseMessageParts([{ type: "text", text: "a".repeat(10_000) }])
     expect(long.type === "text" && long.text.length).toBe(4000)
+  })
+})
+
+const found = (name: string, extra: object = {}) => ({ placeId: `id-${name}`, name, address: "48 Kenmount Rd", lat: 47.55, lng: -52.77, ...extra })
+
+describe("parseMessageParts: place choices", () => {
+  const choices = { type: "place-choices", question: "Which one?", source: "google", places: [found("A", { distanceM: 120 })] }
+
+  it("keeps a valid card and drops extra fields", () => {
+    const places = [found("A", { distanceM: 120, html: "<b>" }), found("B", { distanceM: null })]
+    expect(parseMessageParts([{ ...choices, places, extra: 1 }])).toEqual([
+      { ...choices, places: [found("A", { distanceM: 120 }), found("B", { distanceM: null })] },
+    ])
+  })
+
+  it("shows at most 5 places and skips the ones it cannot read", () => {
+    const places = [null, found(""), found("x".repeat(201)), found("far", { lat: 91 }), ...["1", "2", "3", "4", "5", "6"].map((n) => found(n))]
+    const [part] = parseMessageParts([{ ...choices, places }])
+    expect(part.type === "place-choices" && part.places.map((p) => p.name)).toEqual(["1", "2", "3", "4", "5"])
+  })
+
+  it("turns a card with nothing usable into plain text", () => {
+    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { places: [found("A", { placeId: "" })] }]) {
+      expect(parseMessageParts([{ ...choices, ...bad }])[0].type).toBe("text")
+    }
+  })
+
+  it("replaces a distance it cannot trust with none", () => {
+    const [part] = parseMessageParts([{ ...choices, places: [found("A", { distanceM: -5 })] }])
+    expect(part.type === "place-choices" && part.places[0].distanceM).toBeNull()
+  })
+})
+
+describe("parseMessageParts: trip plan from chat", () => {
+  const arrival = { at: "2026-12-21T16:05:00-03:30", stopMinutes: 10, spareMinutes: 25 }
+  const parsed = (part: object) => {
+    const [p] = parseMessageParts([{ type: "trip-plan", request: plan, ...part }])
+    if (p.type !== "trip-plan") throw new Error("not a plan")
+    return p
+  }
+
+  it("keeps the arrival check", () => {
+    expect(parsed({ arrival }).arrival).toEqual(arrival)
+  })
+
+  it("leaves out an arrival check it cannot read but keeps the plan", () => {
+    for (const bad of [null, "soon", { stopMinutes: 1 }, { ...arrival, at: "later" }, { ...arrival, stopMinutes: -1 }]) {
+      expect(parsed({ arrival: bad }).arrival).toBeUndefined()
+    }
+    expect(parsed({ arrival: { ...arrival, spareMinutes: "lots" } }).arrival).toEqual({ at: arrival.at, stopMinutes: 10 })
+  })
+
+  it("remembers that the start is the device position, and only the start", () => {
+    const request = { ...plan, from: { ...plan.from, gps: true }, to: { ...plan.to, gps: true } }
+    expect(parsed({ request }).request).toEqual({ ...plan, from: { ...plan.from, gps: true } })
+    expect(parsed({ request: { ...plan, from: { ...plan.from, gps: "yes" } } }).request).toEqual(plan)
+  })
+})
+
+describe("parseChatPlaces", () => {
+  it("keeps at most 10 places the server would accept back", () => {
+    const places = [found("bad", { address: "x".repeat(501) }), ...Array.from({ length: 12 }, (_, i) => found(`${i}`, { more: 1 }))]
+    expect(parseChatPlaces(places)).toEqual(Array.from({ length: 10 }, (_, i) => found(`${i}`)))
+    expect(parseChatPlaces("nothing")).toEqual([])
   })
 })

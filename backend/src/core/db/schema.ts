@@ -13,6 +13,22 @@ export type Int8 = ColumnType<string, bigint | number | string, bigint | number 
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AgentRuns {
+  conversationId: string;
+  createdAt: Generated<Timestamp>;
+  errorCode: string | null;
+  id: Generated<Int8>;
+  inputTokens: number;
+  latencyMs: number;
+  model: string;
+  outcome: "answered" | "asked" | "proposed" | "timeout" | "cancelled" | "limit" | "bad_args" | "model_error" | "error";
+  outputTokens: number;
+  promptVersion: string;
+  rounds: number;
+  toolCalls: ColumnType<{ name: string; ok: boolean; ms: number }[], string, string>;
+  userId: string;
+}
+
 export interface ChatMessages {
   content: string;
   conversationId: string;
@@ -67,6 +83,7 @@ export interface Users {
 }
 
 export interface DB {
+  agentRuns: AgentRuns;
   chatMessages: ChatMessages;
   trips: Trips;
   tripStops: TripStops;

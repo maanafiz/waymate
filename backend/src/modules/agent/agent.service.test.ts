@@ -3,11 +3,13 @@ import { describe, it } from 'node:test'
 import { AppError, UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider } from '../../providers/llmProvider.js'
-import { createAgentService, HISTORY_LIMIT } from './agent.service.js'
-import type { ConversationStore } from './conversationStore.js'
+import type { PlaceProvider } from '../../providers/placeProvider.js'
+import type { RouteProvider } from '../../providers/routeProvider.js'
+import { createAgentService as createService, HISTORY_LIMIT } from './agent.service.js'
+import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
 function memoryStore() {
-  const saved = new Map<string, LlmMessage[]>()
+  const saved = new Map<string, ChatTurn[]>()
   const store: ConversationStore = {
     recent: async (user, id, limit) => (saved.get(`${user}/${id}`) ?? []).slice(-limit),
     append: async (user, id, messages) => {
@@ -23,13 +25,18 @@ function fakeLlm(text = 'ok') {
     model: 'fake',
     reply: async ({ messages }) => {
       seen.push(messages)
-      return { text, inputTokens: 1, outputTokens: 1 }
+      return { text, toolCalls: [], inputTokens: 1, outputTokens: 1 }
     },
   }
   return { llm, seen }
 }
 
 const log = createLogger({ level: 'silent' })
+const noSearch = async () => assert.fail('no search expected')
+const noPlaces: PlaceProvider = { source: 'fake', searchPlaces: noSearch, searchAlongRoute: noSearch, addressAt: async () => null }
+const noRoutes: RouteProvider = { computeRoute: async () => assert.fail('no route expected') }
+const createAgentService = (deps: Omit<Parameters<typeof createService>[0], 'placeProvider' | 'routeProvider' | 'runLog'>) =>
+  createService({ ...deps, placeProvider: noPlaces, routeProvider: noRoutes, runLog: { save: async () => {} } })
 const conversationId = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
 
 describe('chat', () => {
@@ -43,7 +50,7 @@ describe('chat', () => {
 
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'Which mall?' }] })
     assert.deepEqual(
-      seen[1].map((m) => m.content),
+      seen[1].map((m) => (m as ChatTurn).content),
       ['take me to the mall', 'Which mall?', 'Avalon'],
     )
   })
@@ -67,7 +74,7 @@ describe('chat', () => {
       reply: async (_req, opts) => {
         opts?.onText?.(long)
         opts?.onText?.(long)
-        return { text: long + long, inputTokens: 1, outputTokens: 1 }
+        return { text: long + long, toolCalls: [], inputTokens: 1, outputTokens: 1 }
       },
     }
     let got = ''

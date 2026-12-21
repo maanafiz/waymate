@@ -1,5 +1,6 @@
 import { ApiError, postEvents } from "@/api/client"
 import type { AgentReply } from "@/domain/chat"
+import { localIso } from "@/lib/format"
 import type { ChatAgent } from "./chat-agent"
 
 /**
@@ -11,20 +12,26 @@ export const httpChatAgent: ChatAgent = {
   suggestions: [
     "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
   ],
-  async send({ conversationId, message, signal, onText }) {
+  async send({ conversationId, message, location, places, signal, onText, onStatus }) {
     let reply: AgentReply | undefined
     await postEvents(
       "/api/chat",
-      { conversationId, message },
+      {
+        conversationId,
+        message,
+        now: localIso(new Date()),
+        ...(location && { location: { lat: location.lat, lng: location.lng } }),
+        ...(places && places.length > 0 && { places }),
+      },
       (event, data) => {
-        if (event === "delta") {
+        if (event === "delta" || event === "status") {
           const { text } = data as { text?: unknown }
-          if (typeof text === "string") onText?.(text)
+          if (typeof text === "string") (event === "delta" ? onText : onStatus)?.(text)
         } else if (event === "done") {
           reply = data as AgentReply
         } else if (event === "error") {
-          const error = data as { code?: string; message?: string }
-          throw new ApiError(0, error.message ?? "Mate couldn't answer", error.code)
+          const error = data as { code?: string; message?: string; destination?: unknown }
+          throw new ApiError(0, error.message ?? "Mate couldn't answer", error.code, { destination: error.destination })
         }
       },
       { signal },

@@ -12,6 +12,7 @@ import { buildOpenApiDocument } from './docs/openapi.js'
 import { createChatRouter } from './modules/agent/agent.routes.js'
 import { createAgentService } from './modules/agent/agent.service.js'
 import { createConversationStore } from './modules/agent/conversationStore.js'
+import { createRunLogStore } from './modules/agent/runLog.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
@@ -33,7 +34,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   const openApiDocument = buildOpenApiDocument()
   const db = createDatabase(pool)
   const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
-  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger })
+  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db) })
 
   const app = express()
   app.disable('x-powered-by')

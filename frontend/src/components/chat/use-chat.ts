@@ -1,10 +1,26 @@
 import { useRef, useState, type FormEvent } from "react"
-import type { ChatMessage } from "@/domain/chat"
-import { parseMessageParts } from "@/lib/message-parts"
+import { ApiError } from "@/api/client"
+import type { ChatMessage, ChatPlace } from "@/domain/chat"
+import type { LatLng } from "@/lib/geo"
+import { parseChatPlace, parseChatPlaces, parseMessageParts } from "@/lib/message-parts"
 import type { ChatAgent } from "@/services/chat-agent"
 
+/** The status line is one short sentence; anything longer is cut. */
+const MAX_STATUS = 100
+
+/** A turn that did not finish. */
+export interface ChatFailure {
+  /** What the person sent. */
+  message: string
+  /** Where they were going, if Mate got as far as a route there. */
+  destination: ChatPlace | null
+}
+
+const destinationOf = (e: unknown) =>
+  e instanceof ApiError ? parseChatPlace((e.details as { destination?: unknown } | undefined)?.destination) : null
+
 /** The Mate conversation. App owns it so the chat survives closing the panel. */
-export function useChat(agent: ChatAgent) {
+export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     { id: "greeting", role: "mate", parts: [{ type: "text", text: agent.greeting }] },
   ])
@@ -12,21 +28,22 @@ export function useChat(agent: ChatAgent) {
   const [pending, setPending] = useState(false)
   // True once the reply has started to appear.
   const [streaming, setStreaming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // What Mate says it is doing, until the next text arrives.
+  const [progress, setProgress] = useState<string | null>(null)
+  // Set when a turn fails; also what retry() sends again.
+  const [error, setError] = useState<ChatFailure | null>(null)
   const nextId = useRef(0)
   const conversationId = useRef(crypto.randomUUID())
   const controller = useRef<AbortController | null>(null)
-  // The message that failed, so the user can retry it without retyping.
-  const failed = useRef<string | null>(null)
+  // Places Mate has found, sent back so they can be used without searching again.
+  const places = useRef<ChatPlace[]>([])
 
   /** `retry` re-sends a failed message without adding it to the conversation again. */
   async function send(text: string, retry = false) {
     const trimmed = text.trim()
     if (!trimmed || pending) return
     setError(null)
-    failed.current = null
     if (!retry) {
-      setDraft("")
       setMessages((m) => [
         ...m,
         { id: `u${nextId.current++}`, role: "user", parts: [{ type: "text", text: trimmed }] },
@@ -47,8 +64,12 @@ export function useChat(agent: ChatAgent) {
       const reply = await agent.send({
         conversationId: conversationId.current,
         message: trimmed,
+        ...(position && { location: position }),
+        ...(places.current.length > 0 && { places: places.current }),
         signal: ctl.signal,
+        onStatus: (status) => setProgress(status.slice(0, MAX_STATUS) || null),
         onText: (piece) => {
+          setProgress(null)
           soFar += piece
           if (!soFar.trim()) return
           setStreaming(true)
@@ -56,23 +77,25 @@ export function useChat(agent: ChatAgent) {
         },
       })
       show(parseMessageParts(reply.parts))
-    } catch {
+      const found = parseChatPlaces(reply.places)
+      if (found.length > 0) places.current = found
+    } catch (e) {
       // Half an answer is not kept: the server did not save it either.
       setMessages((m) => m.filter((x) => x.id !== replyId))
       // A user-initiated stop is not an error.
       if (!ctl.signal.aborted) {
-        failed.current = trimmed
-        setError("Mate couldn't answer.")
+        setError({ message: trimmed, destination: destinationOf(e) })
       }
     } finally {
       controller.current = null
       setPending(false)
       setStreaming(false)
+      setProgress(null)
     }
   }
 
   function retry() {
-    if (failed.current) void send(failed.current, true)
+    if (error) void send(error.message, true)
   }
 
   function cancel() {
@@ -81,10 +104,13 @@ export function useChat(agent: ChatAgent) {
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (pending) return
+    // Only sending the draft clears it: a tapped suggestion or place leaves typed text alone.
+    setDraft("")
     void send(draft)
   }
 
-  return { agent, messages, draft, setDraft, pending, streaming, error, send, retry, cancel, submit }
+  return { agent, messages, draft, setDraft, pending, streaming, progress, error, send, retry, cancel, submit }
 }
 
 export type Chat = ReturnType<typeof useChat>
