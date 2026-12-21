@@ -43,6 +43,15 @@ describe('OpenAPI document', () => {
     }
   })
 
+  it('describes the chat request, its events and every reply part', () => {
+    const post = (doc.paths?.['/api/chat'] as { post: { description: string; requestBody: unknown; responses: Record<string, unknown> } }).post
+    const request = JSON.stringify(post.requestBody)
+    for (const field of ['conversationId', 'message', 'location', 'now', 'places']) assert.ok(request.includes(`"${field}"`), field)
+    const response = JSON.stringify(post.responses['200'])
+    for (const part of ['text', 'place-choices', 'trip-plan']) assert.ok(response.includes(`"${part}"`), part)
+    for (const event of ['status', 'delta', 'done', 'error']) assert.ok(post.description.includes(`\`${event}\``), event)
+  })
+
   it('takes request bodies from the real zod schemas', () => {
     const post = (doc.paths?.['/api/trips'] as { post: { requestBody: { content: Record<string, { schema: { properties: object } }> } } }).post
     const props = post.requestBody.content['application/json'].schema.properties

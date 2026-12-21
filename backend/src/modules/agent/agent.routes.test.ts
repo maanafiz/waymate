@@ -5,6 +5,7 @@ import express from 'express'
 import { UpstreamError } from '../../core/errors.js'
 import { errorHandler } from '../../core/http/errorHandler.js'
 import { createChatRouter } from './agent.routes.js'
+import { chatReply } from './agent.schemas.js'
 import type { AgentService } from './agent.service.js'
 
 // The router alone, with a fake service: no database and no model.
@@ -26,12 +27,14 @@ before(() => {
 })
 after(() => server.close())
 
-const send = () =>
+const send = (extra: object = {}) =>
   fetch(`${base}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'hi' }),
+    body: JSON.stringify({ conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'hi', ...extra }),
   })
+
+const mall = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.5578, lng: -52.7391 }
 
 const timeout = () => new UpstreamError(504, 'PROVIDER_TIMEOUT', true, 'Mate took too long to answer')
 
@@ -69,5 +72,51 @@ describe('POST /api/chat stream', () => {
     const res = await send()
     assert.equal(res.status, 200)
     assert.match(await res.text(), /event: error\ndata: \{"code":"PROVIDER_TIMEOUT"/)
+  })
+
+  it('sends status events, and an error event once one has gone out', async () => {
+    chat = async (_user, _body, opts) => {
+      opts?.onStatus?.('Searching for places…')
+      throw timeout()
+    }
+    const res = await send()
+    assert.equal(res.status, 200)
+    assert.equal(
+      await res.text(),
+      'event: status\ndata: {"text":"Searching for places…"}\n\n' +
+        'event: error\ndata: {"code":"PROVIDER_TIMEOUT","message":"Mate took too long to answer"}\n\n',
+    )
+  })
+
+  it('passes on the location, the time and the known places', async () => {
+    let got: unknown
+    chat = async (_user, body) => {
+      got = body
+      return { parts: [{ type: 'text', text: 'ok' }] }
+    }
+    const extra = { location: { lat: 47.5, lng: -52.7 }, now: '2026-12-21T14:05:00-03:30', places: [mall] }
+    assert.equal((await send(extra)).status, 200)
+    assert.deepEqual(got, { conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'hi', ...extra })
+  })
+
+  it('rejects bad coordinates, a time without its offset and too many places', async () => {
+    chat = async () => assert.fail('not reached')
+    for (const extra of [
+      { location: { lat: 91, lng: 0 } },
+      { now: '2026-12-21T14:05:00' },
+      { places: [{ ...mall, lng: 181 }] },
+      { places: Array(11).fill(mall) },
+    ]) {
+      assert.equal((await send(extra)).status, 400, JSON.stringify(extra).slice(0, 60))
+    }
+  })
+
+  it('sends every kind of part, with at most five places to choose from', async () => {
+    const choices = (count: number) => ({ type: 'place-choices' as const, question: 'Which one?', places: Array(count).fill({ ...mall, distanceM: null }), source: 'fake' })
+    const plan = { type: 'trip-plan' as const, request: { from: { label: 'Home', lat: 47, lng: -52, gps: false }, stops: [], to: { label: 'Mall', lat: 47.5, lng: -52.7 } } }
+    const reply = { parts: [{ type: 'text' as const, text: 'Here' }, choices(5), plan], places: [mall] }
+    chat = async () => reply
+    assert.equal(await (await send()).text(), `event: done\ndata: ${JSON.stringify(reply)}\n\n`)
+    assert.ok(!chatReply.safeParse({ parts: [choices(6)] }).success)
   })
 })

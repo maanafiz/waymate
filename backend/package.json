@@ -16,6 +16,7 @@
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
     "seed": "tsx src/scripts/seed.ts",
     "smoke:google": "tsx src/scripts/smokeGoogle.ts",
+    "smoke:llm": "tsx src/scripts/smokeLlm.ts",
     "db:types": "kysely-codegen",
     "db:types:check": "kysely-codegen --verify"
   },

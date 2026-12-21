@@ -1,10 +1,40 @@
 import OpenAI, { APIError } from 'openai'
+import type { ResponseInputItem, ResponseOutputItem } from 'openai/resources/responses/responses'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
 import { llmDeadline } from '../llmDeadline.js'
-import type { LlmProvider } from '../llmProvider.js'
+import type { LlmMessage, LlmProvider, ToolCall } from '../llmProvider.js'
 
 const MAX_OUTPUT_TOKENS = 1000
+
+function toInput(message: LlmMessage): ResponseInputItem[] {
+  if (message.role === 'user') return [{ role: 'user', content: message.content }]
+  if (message.role === 'tool') {
+    return message.results.map((r) => ({
+      type: 'function_call_output',
+      call_id: r.callId,
+      output: JSON.stringify(r.isError ? { error: r.output } : (r.output ?? null)),
+    }))
+  }
+  // The model's own items, reasoning included: with `store: false` OpenAI remembers nothing between calls.
+  if (message.providerState) return message.providerState as ResponseInputItem[]
+  const calls: ResponseInputItem[] = (message.toolCalls ?? []).map((c) => ({
+    type: 'function_call',
+    call_id: c.id,
+    name: c.name,
+    arguments: JSON.stringify(c.args ?? {}),
+  }))
+  return message.content || !calls.length ? [{ role: 'assistant', content: message.content }, ...calls] : calls
+}
+
+/** Arguments that are not JSON stay a string, so validating them fails and the model can be told. */
+function parseArguments(raw: string): unknown {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return raw
+  }
+}
 
 export function createOpenAiLlmProvider({
   apiKey,
@@ -26,7 +56,7 @@ export function createOpenAiLlmProvider({
 
   return {
     model,
-    async reply({ instructions, messages }, { signal, onText } = {}) {
+    async reply({ instructions, messages, tools }, { signal, onText } = {}) {
       const deadline = llmDeadline(signal, firstTextMs, totalMs)
       let text = ''
       const add = (piece: string) => {
@@ -35,6 +65,8 @@ export function createOpenAiLlmProvider({
         text += piece
         onText?.(piece)
       }
+      const items: ResponseOutputItem[] = []
+      const toolCalls: ToolCall[] = []
       let inputTokens = 0
       let outputTokens = 0
       let end: string | undefined
@@ -43,7 +75,14 @@ export function createOpenAiLlmProvider({
           {
             model,
             instructions,
-            input: messages,
+            input: messages.flatMap(toInput),
+            ...(tools?.length
+              ? {
+                  tools: tools.map((t) => ({ type: 'function' as const, name: t.name, description: t.description, parameters: t.parameters, strict: false })),
+                  // Without this the reasoning cannot be sent back with the tool results.
+                  include: ['reasoning.encrypted_content' as const],
+                }
+              : {}),
             // Do not keep the conversation on OpenAI's side: our database is the only history.
             store: false,
             stream: true,
@@ -54,6 +93,18 @@ export function createOpenAiLlmProvider({
         )
         for await (const event of stream) {
           if (event.type === 'response.output_text.delta') add(event.delta)
+          else if (event.type === 'response.output_item.added') {
+            if (event.item.type === 'function_call') deadline.started()
+          } else if (event.type === 'response.output_item.done') {
+            const { item } = event
+            // A call cut off by the token limit has half its arguments: drop it.
+            if (item.type === 'function_call') {
+              if (item.status === 'incomplete') continue
+              deadline.started()
+              toolCalls.push({ id: item.call_id, name: item.name, args: parseArguments(item.arguments) })
+            }
+            items.push(item)
+          }
           else if (event.type === 'response.completed' || event.type === 'response.incomplete') {
             end = event.response.status
             inputTokens = event.response.usage?.input_tokens ?? 0
@@ -78,11 +129,11 @@ export function createOpenAiLlmProvider({
         deadline.done()
       }
 
-      if (!text.trim()) {
+      if (!text.trim() && !toolCalls.length) {
         log.warn({ responseStatus: end }, 'Model sent no text')
         throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
       }
-      return { text: text.trim(), inputTokens, outputTokens }
+      return { text: text.trim(), toolCalls, ...(toolCalls.length ? { providerState: items } : {}), inputTokens, outputTokens }
     },
   }
 }
