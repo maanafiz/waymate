@@ -26,7 +26,7 @@ const fakePlaces: PlaceProvider = {
   },
 }
 
-const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces })
+const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces, llmProvider: null })
 let base = ''
 let server: ReturnType<typeof app.listen>
 before(() => {

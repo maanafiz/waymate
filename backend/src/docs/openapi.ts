@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
+import { chatReply, chatRequest } from '../modules/agent/agent.schemas.js'
 import { placeSearchRequest, placeSearchResponse } from '../modules/places/places.schemas.js'
 import { routePreview, routePreviewRequest } from '../modules/routing/routing.schemas.js'
 import {
@@ -132,6 +133,26 @@ export function buildOpenApiDocument() {
     description: 'Always answers 200 while the server process is running. It does not check the database or any provider.',
     responses: {
       200: { description: 'The server is running.', content: json(z.object({ status: z.literal('ok') }), { status: 'ok' }) },
+    },
+  })
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/chat',
+    tags: ['Chat'],
+    summary: 'Send Mate a message',
+    description:
+      'Text only: Mate cannot search places, compute routes or save trips yet. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps the history and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user.',
+    request: {
+      body: { required: true, content: json(chatRequest, { conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10', message: 'I need to get to the mall before 4:30' }) },
+    },
+    responses: {
+      200: { description: "Mate's reply.", content: json(chatReply, { parts: [{ type: 'text', text: 'Which mall do you mean?' }] }) },
+      400: validation,
+      429: rateLimited,
+      502: upstream[502],
+      503: err('The model is unavailable, or no AI key is set (code CHAT_UNAVAILABLE).', 'PROVIDER_UNAVAILABLE', 'Mate is not available right now'),
+      504: err('The model did not answer within 10 seconds. details.retryable is true.', 'PROVIDER_TIMEOUT', 'Mate took too long to answer'),
     },
   })
 
@@ -322,10 +343,10 @@ export function buildOpenApiDocument() {
         '',
         '**Errors:** every error has the shape `{ "error": { "code", "message", "details?" } }`. Responses carry an `X-Request-Id` header.',
         '',
-        '**Rate limits:** 100 requests a minute per user in general, 20 new trips a minute, 30 route previews a minute.',
+        '**Rate limits:** 100 requests a minute per user in general, 20 new trips a minute, 30 route previews a minute, 20 chat messages a minute.',
       ].join('\n'),
     },
     servers: [{ url: '/' }],
-    tags: [{ name: 'Health' }, { name: 'Places' }, { name: 'Routes' }, { name: 'Trips' }],
+    tags: [{ name: 'Health' }, { name: 'Chat' }, { name: 'Places' }, { name: 'Routes' }, { name: 'Trips' }],
   })
 }
