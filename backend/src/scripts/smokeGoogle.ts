@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { loadConfig } from '../core/config/env.js'
+import { loadConfig } from '../core/config.js'
 import { createLogger } from '../core/logger.js'
 import { createProviders } from '../providers/index.js'
 

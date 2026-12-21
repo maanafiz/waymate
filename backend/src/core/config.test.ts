@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { ConfigError, loadConfig } from './env.js'
+import { ConfigError, loadConfig } from './config.js'
 
 describe('loadConfig', () => {
   it('applies defaults and parses ROUTE_TRAFFIC', () => {

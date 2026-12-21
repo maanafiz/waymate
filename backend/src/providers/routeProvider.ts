@@ -1,4 +1,4 @@
-import type { LatLng } from '../core/lib/geo.js'
+import type { LatLng } from '../shared/geo.js'
 import type { RouteStep, TripRequest } from '../shared/schemas.js'
 
 export type { RouteStep }

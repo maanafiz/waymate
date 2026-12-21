@@ -1,6 +1,6 @@
 import { Router, type RequestHandler, type Response } from 'express'
 import type { z } from 'zod'
-import { requestSignal } from '../../core/lib/requestSignal.js'
+import { requestSignal } from '../../core/http/requestSignal.js'
 import type { TripsService } from './trips.service.js'
 import {
   createTripBody,

@@ -6,7 +6,7 @@ import express from 'express'
 import { pino } from 'pino'
 import { AppError, NoRouteError, notFound, UpstreamError } from './errors.js'
 import { createRequestLogger } from './logger.js'
-import { errorHandler } from './middleware/errorHandler.js'
+import { errorHandler } from './http/errorHandler.js'
 
 describe('error hierarchy', () => {
   it('UpstreamError and NoRouteError are AppErrors with their status, code and details', () => {

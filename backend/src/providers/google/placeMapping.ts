@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { distanceM } from '../../core/lib/geo.js'
+import { distanceM } from '../../shared/geo.js'
 import type { PlaceResult, PlaceSearchRequest } from '../../shared/schemas.js'
 
 /** The most places we ask Google for and pass on. */

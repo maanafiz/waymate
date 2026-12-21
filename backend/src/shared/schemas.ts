@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { LatLng } from '../core/lib/geo.js'
+import type { LatLng } from './geo.js'
 
 // Contracts shared by more than one module and by the providers. Module-only schemas live in their module.
 

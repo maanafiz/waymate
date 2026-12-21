@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requestSignal } from '../../core/lib/requestSignal.js'
+import { requestSignal } from '../../core/http/requestSignal.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import { placeSearchRequest, placeSearchResponse } from './places.schemas.js'
 

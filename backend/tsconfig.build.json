@@ -1,0 +1,5 @@
+{
+  // The production build: everything in tsconfig.json minus tests and test fakes. `npm run typecheck` still covers them.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts", "src/**/*.fake.ts"]
+}
