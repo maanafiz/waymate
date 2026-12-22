@@ -131,13 +131,15 @@ describe("useChat", () => {
 
     act(() => void result.current.send("hello"))
     act(() => input.onStatus?.("Searching for places…"))
-    expect(result.current.progress).toBe("Searching for places…")
+    act(() => input.onStatus?.("Searching for places…"))
+    act(() => input.onStatus?.("Working out the trip…"))
+    expect(result.current.steps).toEqual(["Searching for places…", "Working out the trip…"])
     act(() => input.onText?.("Found"))
-    expect(result.current.progress).toBeNull()
+    expect(result.current.steps).toEqual([])
     act(() => input.onStatus?.("x".repeat(500)))
-    expect(result.current.progress).toHaveLength(100)
+    expect(result.current.steps[0]).toHaveLength(100)
     await act(async () => resolve(reply))
-    expect(result.current.progress).toBeNull()
+    expect(result.current.steps).toEqual([])
   })
 
   it("sends the current location, and none without a fix", async () => {
