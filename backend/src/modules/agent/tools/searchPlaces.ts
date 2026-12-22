@@ -71,9 +71,8 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
     description:
       'Find real places for the trip. Use it for every place that has no id yet. ' +
       'Pass the query as the person said it, whether it is a name or a type of place, and the slot it is for. A type of stop is searched along the route between the start and destination set with update_trip, and a type of destination around the start. ' +
-      'Returns match, and up to 5 places, each with an id you can use from your next step, a name, an address, straightLineKm and a suggested purpose; note says when the search could not look where it should, or found only places far away. ' +
-      'Then: match one, use it; several, ask_user; none, tell them or try one clearer query, or ask which area when note says the matches were far away. ' +
-      'Do not assume: results are not sorted by distance; straightLineKm is a straight line, not by road; wheelchair parking only where wheelchairParking is true; there is nothing on opening hours or how busy a place is.',
+      'Returns match and up to 5 places, each with an id you can use from your next step; note says when the search could not look where it should, or found only places far away. ' +
+      'Results are not sorted by distance; straightLineKm is a straight line, not by road; wheelchair parking only where wheelchairParking is true.',
     status: 'Searching for places…',
     args,
     async run({ query, placeIs, slot, wheelchairParking }, ctx) {
