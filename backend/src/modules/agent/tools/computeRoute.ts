@@ -2,7 +2,7 @@
 import type { RouteProvider } from '../../../providers/routeProvider.js'
 import { minutesUntil } from '../localTime.js'
 import { defineTool } from './registry.js'
-import { checkArrival, findRoute, resolveTrip, TIME_PASSED, tripArgs } from './trip.js'
+import { checkArrival, findRoute, resolveTrip, TIME_PASSED, tripArgs } from '../tripPlanning.js'
 
 export const computeRoute = (provider: RouteProvider) =>
   defineTool({

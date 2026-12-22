@@ -21,17 +21,21 @@ src/
   app.ts          Vercel entry: default-exports the real app
   index.ts        Local entry (npm run dev): loads .env, builds the app, listens
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
-  deps.ts         Builds the real dependencies: the logger, one pg pool and the Google providers
+  deps.ts         Builds the real dependencies: the logger, one pg pool, the Google providers and the chat model
   modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
-                  a repository only if it stores data (no layers added for symmetry)
+                  a repository only if it stores data (no layers added for symmetry).
+                  Entity persistence is <feature>.repository.ts; append-only logs are *Store (conversationStore, runLog)
     trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
                   trips.mapper.ts turns records into API shapes and owns the list cursor
     places/       Place search (routes -> place provider, no service: there are no rules)
     routing/      Route preview (routes -> mapper -> route provider, no service)
-    agent/        AI trip planner (skeleton). Its tools call the providers, and the trips service
-                  through an interface the agent owns, wired in createApp.ts
+    agent/        AI trip planner (Mate): routes (SSE) -> service (one turn) -> agent.loop.ts (model + tools,
+                  with limits); agent.prompts.ts holds the system prompt and what the model sees;
+                  tools/ (registry + one file per tool) call the providers; tripPlanning.ts does route
+                  and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts
     health/
-  providers/      Outside services behind interfaces (RouteProvider, PlaceProvider); google/ holds the adapters
+  providers/      Interfaces at the root (RouteProvider, PlaceProvider, LlmProvider); adapters in google/,
+                  gemini/, openai/; llm/ is shared support for the model adapters (deadline, contract test)
   shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
   core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
   scripts/        One-off commands: seed, smoke:google, smoke:llm

@@ -1,11 +1,11 @@
 // What compute_route and propose_trip share: ids to a trip, the route for it, and whether it arrives in time.
 import { z } from 'zod'
-import type { ComputedRoute, RouteProvider } from '../../../providers/routeProvider.js'
-import { hhmm, tripRequestSchema, type TripRequest } from '../../../shared/schemas.js'
-import type { ArrivalCheck, KnownPlace } from '../agent.schemas.js'
-import { localIso, minutesUntil } from '../localTime.js'
-import { STOP_MINUTES, stopKind } from './estimateStopDuration.js'
-import type { RunContext } from './registry.js'
+import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
+import { hhmm, tripRequestSchema, type TripRequest } from '../../shared/schemas.js'
+import type { ArrivalCheck, KnownPlace } from './agent.schemas.js'
+import { localIso, minutesUntil } from './localTime.js'
+import { STOP_MINUTES, stopKind } from './tools/estimateStopDuration.js'
+import type { RunContext } from './tools/registry.js'
 
 export const tripArgs = z.object({
   from: z.string().describe('A place id, or "here" for where the person is now'),

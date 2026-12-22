@@ -94,3 +94,5 @@ export function createToolRegistry(tools: Tool[]) {
     },
   }
 }
+
+export type ToolRegistry = ReturnType<typeof createToolRegistry>

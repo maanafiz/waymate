@@ -3,7 +3,7 @@ import type { RouteProvider } from '../../../providers/routeProvider.js'
 import { UpstreamError } from '../../../core/errors.js'
 import { minutesUntil } from '../localTime.js'
 import { CallBudgetError, defineTool } from './registry.js'
-import { checkArrival, findRoute, resolveTrip, TIME_PASSED, tripArgs } from './trip.js'
+import { checkArrival, findRoute, resolveTrip, TIME_PASSED, tripArgs } from '../tripPlanning.js'
 
 export const proposeTrip = (provider: RouteProvider) =>
   defineTool({

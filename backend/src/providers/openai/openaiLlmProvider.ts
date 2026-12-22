@@ -2,7 +2,7 @@ import OpenAI, { APIError } from 'openai'
 import type { ResponseInputItem, ResponseOutputItem } from 'openai/resources/responses/responses'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
-import { llmDeadline } from '../llmDeadline.js'
+import { llmDeadline } from '../llm/deadline.js'
 import type { LlmMessage, LlmProvider, ToolCall } from '../llmProvider.js'
 
 const MAX_OUTPUT_TOKENS = 1000
