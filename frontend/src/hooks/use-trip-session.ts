@@ -106,8 +106,8 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
     }
   }
 
-  /** `from` is where the trip starts; null means the current location. */
-  function startTrip(r: Route, from: RoutePoint | null) {
+  /** `from` is where the trip starts; null means the current location. `tripId` is the trip Mate planned, if any. */
+  function startTrip(r: Route, from: RoutePoint | null, tripId?: string) {
     historyReq.current++
     historyRoute.current = false
     setRoute(r)
@@ -125,6 +125,7 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
         const label = await address
         return service.startTrip({
           clientRequestId,
+          ...(tripId && { tripId }),
           request: label ? { ...request, from: { ...request.from, label } } : request,
           route: r,
           name: r.destination.label,

@@ -52,6 +52,16 @@ describe("a trip started from the current location (Mate chat)", () => {
   })
 })
 
+describe("a trip Mate planned", () => {
+  it("starts that trip, by its id", async () => {
+    addressForStart.mockResolvedValue(null)
+    const { result, startTrip } = setup()
+    await act(async () => result.current.startTrip(route, null, "trip-1"))
+    await vi.waitFor(() => expect(startTrip).toHaveBeenCalled())
+    expect(startTrip.mock.calls[0][0].tripId).toBe("trip-1")
+  })
+})
+
 describe("Repeat trip", () => {
   const gpsTrip = { id: "old", from: { label: "9 Old Rd", ...here, gps: true }, legs: route.legs, to: "Avalon Mall" } as unknown as Trip
 
