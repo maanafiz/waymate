@@ -10,9 +10,9 @@ import { STOP_MINUTES } from './stopEstimates.js'
 import type { RunContext } from './tools/registry.js'
 
 export const TIME_PASSED =
-  'That arrive-by time is not within the next 12 hours, so it has passed or is too far ahead. Tell the person and ask which time they mean.'
+  'That arrive-by time has passed or is too far ahead: trips are for today only. Tell the person and ask which time they mean.'
 export const LEAVE_PASSED =
-  'That leave time is not within the next 12 hours, so it has passed or is too far ahead. Tell the person and ask which time they mean.'
+  'That leave time has passed or is too far ahead: trips are for today only. Tell the person and ask which time they mean.'
 export const TODAY_ONLY = 'Trips can only be planned for today. Tell the person, and ask about a trip for today.'
 /** What the model is told when it uses "here" without the person's location. */
 export const NO_HERE = 'startLocation is "not available", so "here" cannot be used: use a place id, or ask the person where they mean.'
@@ -137,3 +137,36 @@ export function planArrival(
 
 /** The departure to put on the trip card, when it is not now. */
 export const departureOf = (check: ArrivalCheck | null) => check?.leaveAt ?? (check?.leaveBy && check.lateMinutes === undefined ? check.leaveBy : undefined)
+
+/** The drive and its times for a trip that has a start and a destination: everything the model repeats, worked out here. */
+export async function driveCheck(trip: TripDraft, resolved: { request: TripRequest; destination: KnownPlace }, ctx: RunContext, provider: RouteProvider) {
+  const minutes = stopTimes(trip)
+  const times = draftTimes(trip, ctx.localNow)
+  const route = await findRoute(provider, resolved.request, resolved.destination, ctx)
+  const driveMinutes = Math.round(route.totalMinutes)
+  const stopMinutes = minutes.reduce((sum, s) => sum + s.minutes, 0)
+  const { localNow } = ctx
+  // A vague time is worked out as leaving now, and the model is told so.
+  const check = planArrival(times.anchor ?? { type: 'leave', at: 'now' }, times.arriveBy, driveMinutes + stopMinutes, stopMinutes, localNow)
+  return {
+    driveMinutes,
+    km: route.totalKm,
+    legs: route.stops.map((s) => ({ to: s.label, km: s.legKm, minutes: s.legMinutes })),
+    stopMinutes,
+    totalMinutes: driveMinutes + stopMinutes,
+    ...(check && localNow ? timesFor(check, localNow) : { arrival: "Unknown: the person's local time is not available" }),
+    ...(times.unclear && { timeNotSettled: 'The time the person mentioned is not exact, so this assumes leaving now.' }),
+  }
+}
+
+/** The check as the model reads it: "14:36", or with the date when that is another day. */
+function timesFor(check: ArrivalCheck, { at, offset }: { at: Date; offset: number }) {
+  const today = new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10)
+  const clock = (iso: string) => (iso.slice(0, 10) === today ? iso.slice(11, 16) : `${iso.slice(11, 16)} on ${iso.slice(0, 10)}`)
+  return {
+    leave: check.leaveBy ? `by ${clock(check.leaveBy)}` : check.leaveAt ? clock(check.leaveAt) : 'now',
+    arrival: clock(check.at),
+    ...(check.spareMinutes !== undefined && { spareMinutes: check.spareMinutes }),
+    ...(check.lateMinutes !== undefined && { lateMinutes: check.lateMinutes }),
+  }
+}

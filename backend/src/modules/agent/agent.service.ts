@@ -1,4 +1,4 @@
-import { AppError, UpstreamError } from '../../core/errors.js'
+import { AppError, NoRouteError, UpstreamError } from '../../core/errors.js'
 import { ST_JOHNS, type DefaultArea } from './searchArea.js'
 import type { Logger } from '../../core/logger.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
@@ -18,8 +18,12 @@ import { searchPlaces } from './tools/searchPlaces.js'
 import { showTrip } from './tools/showTrip.js'
 import { updateTrip } from './tools/updateTrip.js'
 import { draftPlaces, withConfirmedTimes } from './tripDraft.js'
+import { driveCheck, resolveDraft } from './tripPlanning.js'
 
 export { MAX_ROUNDS } from './agent.loop.js'
+
+/** In currentTrip when the drive could not be worked out at the start of the turn. */
+export const DRIVE_NOT_CHECKED = 'The drive could not be worked out at the start of this message: update_trip works it out again.'
 
 /** How many earlier messages the model sees. */
 export const HISTORY_LIMIT = 10
@@ -125,6 +129,20 @@ export function createAgentService({
         routes: new Map(),
         routed: (destination) => onRoute?.(destination),
       }
+      // The drive for a trip that has a start and a destination, so "how long?" needs no tool call. Never fails the turn.
+      let check: Record<string, unknown> | undefined
+      const resolved = resolveDraft(trip, ctx)
+      if (!('missing' in resolved)) {
+        try {
+          const { legs: _legs, ...drive } = await driveCheck(trip, resolved, ctx, routeProvider)
+          check = drive
+        } catch (err) {
+          if (runSignal.aborted) throw err
+          const { name, code } = err as Error & { code?: string }
+          if (!(err instanceof NoRouteError)) log.warn({ error: name, code }, 'Trip not checked at the start of the turn')
+          check = { note: err instanceof NoRouteError ? 'There is no driving route for this trip: ask what to change.' : DRIVE_NOT_CHECKED }
+        }
+      }
       const stats = newLoopStats()
 
       // What to log if something not foreseen here goes wrong.
@@ -136,7 +154,7 @@ export function createAgentService({
             llm,
             instructions: SYSTEM_PROMPT,
             tools,
-            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, trip, request.placeChoices) }],
+            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, trip, request.placeChoices, check) }],
             ctx,
             onText,
           },

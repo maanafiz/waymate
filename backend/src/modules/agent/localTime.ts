@@ -42,3 +42,35 @@ export function clockAfter(at: Date, offset: number, minutes: number): string {
   const start = Math.floor(at.getTime() / MINUTE) * MINUTE
   return new Date(start + (offset + minutes) * MINUTE).toISOString().slice(11, 16)
 }
+
+/** A time as the person said it: "3:00", "3:30 pm", "15:30". */
+export const SAID_TIME = /^(\d{1,2}):([0-5]\d)\s?(?:([ap])\.?m\.?)?$/i
+
+const clock24 = (hours: number, minutes: number) => `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+
+/**
+ * What a said time can mean on a 24-hour clock. Exact with am or pm, or when it cannot be on a 12-hour clock
+ * (0:xx, 13:00 to 23:59); otherwise both readings, as "3:00" may be 03:00 or 15:00. Null when it is not a time.
+ */
+export function readClock(said: string): { exact: string } | { either: [string, string] } | null {
+  const match = SAID_TIME.exec(said.trim())
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  const half = match[3]?.toLowerCase()
+  if (half) return hours >= 1 && hours <= 12 ? { exact: clock24((hours % 12) + (half === 'p' ? 12 : 0), minutes) } : null
+  if (hours > 23) return null
+  if (hours === 0 || hours >= 13) return { exact: clock24(hours, minutes) }
+  return { either: [clock24(hours % 12, minutes), clock24((hours % 12) + 12, minutes)] }
+}
+
+/** The soonest of these HH:mm times that is still ahead today on the person's clock, or undefined when none is. */
+export function soonestToday(times: string[], at: Date, offset: number): string | undefined {
+  const shifted = new Date(at.getTime() + offset * MINUTE)
+  const now = shifted.getUTCHours() * 60 + shifted.getUTCMinutes()
+  const ofDay = (time: string) => {
+    const [hours, minutes] = time.split(':').map(Number)
+    return hours * 60 + minutes
+  }
+  return times.filter((t) => ofDay(t) >= now).sort((a, b) => ofDay(a) - ofDay(b))[0]
+}

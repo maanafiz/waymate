@@ -1,16 +1,19 @@
 // The conversation's trip as the agent changes it: merge-patch changes from update_trip, times confirmed on the
 // card, and the trip as the model reads it. Saved by agent.service once a turn succeeds.
 import { z } from 'zod'
-import { hhmm, stopMinutes } from '../../shared/schemas.js'
+import { stopMinutes } from '../../shared/schemas.js'
 import { stopPurpose, type DraftPlace, type TripDraft } from '../../shared/tripDraft.js'
 import type { ConfirmedTimes } from './agent.schemas.js'
-import { clockAfter } from './localTime.js'
+import { clockAfter, readClock, SAID_TIME, soonestToday } from './localTime.js'
 import { HERE, type PlaceRegistry } from './placeRegistry.js'
 import { STOP_MINUTES } from './stopEstimates.js'
-import { NO_HERE, TODAY_ONLY } from './tripPlanning.js'
+import { LEAVE_PASSED, NO_HERE, TIME_PASSED, TODAY_ONLY } from './tripPlanning.js'
 import type { RunContext, ToolOutcome } from './tools/registry.js'
 
 const HERE_NOTE = 'only when startLocation is available'
+/** A leave or arrive-by time as the person said it. */
+const saidTime = z.string().trim().regex(SAID_TIME, 'Use H:mm, with am or pm if they said it')
+const SAID_NOTE = 'as H:mm, with am or pm if they said it (e.g. "3:00", "3:30 pm", "15:30"); only if said exactly. Without am or pm, the app takes the soonest such time still ahead today'
 
 /** update_trip's arguments. A field left out is kept, null clears it, and stops replaces the whole list. */
 export const tripChanges = z.object({
@@ -30,9 +33,9 @@ export const tripChanges = z.object({
     .max(8)
     .optional()
     .describe('Every stop on the way, in order: this list replaces the stops. A stop sent again keeps its purpose and minutes unless you change them'),
-  leaveAt: hhmm.nullable().optional().describe(`24-hour HH:mm, only if said exactly; "at 3" is the next 3 o'clock`),
+  leaveAt: saidTime.nullable().optional().describe(`When they leave, ${SAID_NOTE}`),
   leaveInMinutes: z.number().int().min(0).max(720).optional().describe('If they said "in N minutes" (0 is now); the app works out the clock time'),
-  arriveBy: hhmm.nullable().optional().describe(`24-hour HH:mm, only if said exactly; "by 4" is the next 4 o'clock`),
+  arriveBy: saidTime.nullable().optional().describe(`When they must arrive, ${SAID_NOTE}`),
   arriveInMinutes: z.number().int().min(1).max(720).optional().describe('If they said "in N minutes"; the app works out the clock time'),
   vagueTime: z
     .object({
@@ -104,8 +107,26 @@ export function applyChanges(trip: TripDraft, changes: TripChanges, ctx: RunCont
       delete next.vagueTime
     }
   }
-  set('leaveAt', changes.leaveAt)
-  set('arriveBy', changes.arriveBy)
+  // A said time becomes a 24-hour time here: "3:00" is whichever of 03:00 and 15:00 comes first today.
+  for (const [key, about] of [['leaveAt', 'leave'], ['arriveBy', 'arrive']] as const) {
+    const said = changes[key]
+    if (said === undefined || said === null) {
+      set(key, said)
+      continue
+    }
+    const read = readClock(said)
+    if (!read) return { invalid: `"${said}" is not a time: use H:mm, with am or pm if they said it` }
+    if ('exact' in read) set(key, read.exact)
+    else if (localNow) {
+      const time = soonestToday(read.either, localNow.at, localNow.offset)
+      if (!time) return { error: about === 'leave' ? LEAVE_PASSED : TIME_PASSED, retryable: false }
+      set(key, time)
+    } else {
+      // Without the person's clock, which of the two they mean is not known: the trip times card asks.
+      delete next[key]
+      next.vagueTime = { about, said }
+    }
+  }
   if (changes.leaveInMinutes === 0) {
     delete next.leaveAt
     delete next.vagueTime
@@ -150,8 +171,8 @@ const named = (place: DraftPlace, places: PlaceRegistry) => ({
   name: place.name,
 })
 
-/** The trip as the model reads it in the CONTEXT line: this turn's ids, each stop's minutes or estimate, and the times. */
-export function currentTrip(trip: TripDraft, places: PlaceRegistry) {
+/** The trip as the model reads it in the CONTEXT line: this turn's ids, each stop's minutes, the times, and the drive when it was checked. */
+export function currentTrip(trip: TripDraft, places: PlaceRegistry, check?: Record<string, unknown>) {
   return {
     ...(trip.start && { start: trip.start === HERE ? HERE : named(trip.start, places) }),
     ...(trip.destination && { destination: named(trip.destination, places) }),
@@ -159,11 +180,12 @@ export function currentTrip(trip: TripDraft, places: PlaceRegistry) {
       stops: trip.stops.map((s) => ({
         ...named(s.place, places),
         purpose: s.purpose,
-        ...(s.minutes === undefined ? { estimateMinutes: STOP_MINUTES[s.purpose] } : { minutes: s.minutes }),
+        ...(s.minutes === undefined ? { minutes: STOP_MINUTES[s.purpose], isEstimate: true } : { minutes: s.minutes }),
       })),
     }),
     ...(trip.leaveAt && { leaveAt: trip.leaveAt }),
     ...(trip.arriveBy && { arriveBy: trip.arriveBy }),
     ...(trip.vagueTime && { vagueTime: trip.vagueTime }),
+    ...check,
   }
 }

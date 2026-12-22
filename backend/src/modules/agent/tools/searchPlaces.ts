@@ -14,9 +14,11 @@ import { defineTool, type RunContext } from './registry.js'
 
 /** Further than this from where an area search looked, a place is in another area. */
 export const OUTSIDE_AREA_KM = 50
+/** The note when every match was in another area. */
+export const FAR_ONLY = `Only far matches, more than ${OUTSIDE_AREA_KM} km away, so they are left out: ask which area.`
 
 /** Registers found places and describes them to the model. No coordinates: the model works with ids. */
-export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry, area?: LatLng) {
+export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
   return found.map((p) => ({
     id: places.add(p),
     name: p.name,
@@ -24,7 +26,6 @@ export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry, a
     ...(p.distanceM === null ? {} : { straightLineKm: Math.round(p.distanceM / 100) / 10 }),
     purpose: purposeOf(p.type),
     ...(p.wheelchairParking === null ? {} : { wheelchairParking: p.wheelchairParking }),
-    ...(area && distanceM(area, p) > OUTSIDE_AREA_KM * 1000 && { outsideArea: true }),
   }))
 }
 
@@ -69,9 +70,9 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
     name: 'search_places',
     description:
       'Find real places for the trip. Use it for every place that has no id yet. ' +
-      'Pass the query as the person said it, whether it is a name or a type of place, and the slot it is for. A type of stop is searched along the route between the start and destination set with update_trip, and a type of destination around the start, so set those first. ' +
-      'Returns match, and up to 5 places, each with an id you can use from your next step, a name, an address, straightLineKm, a suggested purpose and outsideArea when it is far from where the search looked; note says when the search could not look where it should. ' +
-      'Then: match one, use it; several, ask_user; none, tell them or try one clearer query. Leave out outsideArea places, and ask which area if none is left. ' +
+      'Pass the query as the person said it, whether it is a name or a type of place, and the slot it is for. A type of stop is searched along the route between the start and destination set with update_trip, and a type of destination around the start. ' +
+      'Returns match, and up to 5 places, each with an id you can use from your next step, a name, an address, straightLineKm and a suggested purpose; note says when the search could not look where it should, or found only places far away. ' +
+      'Then: match one, use it; several, ask_user; none, tell them or try one clearer query, or ask which area when note says the matches were far away. ' +
       'Do not assume: results are not sorted by distance; straightLineKm is a straight line, not by road; wheelchair parking only where wheelchairParking is true; there is nothing on opening hours or how busy a place is.',
     status: 'Searching for places…',
     args,
@@ -106,13 +107,16 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       }
 
       const shown = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
-      const described = describePlaces(shown, ctx.places, area)
+      // A place far from where an area search looked is in another area: left out, so the model never offers it.
+      const near = area ? shown.filter((p) => distanceM(area, p) <= OUTSIDE_AREA_KM * 1000) : shown
+      if (shown.length && !near.length) note = `${FAR_ONLY} ${note ?? ''}`.trim()
+      const described = describePlaces(near, ctx.places)
       return {
         output: {
           // straightLineKm is measured from here: the start of the route for an along-the-route search.
           searchedNear,
           ...(note && { note }),
-          match: matchOf(query, described.filter((p) => !p.outsideArea).map((p) => p.name)),
+          match: matchOf(query, described.map((p) => p.name)),
           places: described,
           ...(wheelchairParking && { leftOutWithoutConfirmedWheelchairParking: found.length - shown.length }),
         },

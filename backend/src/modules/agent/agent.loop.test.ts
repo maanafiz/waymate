@@ -204,20 +204,43 @@ describe('tool loop', () => {
     assert.deepEqual(lastResults(requests[2].messages).map((r) => r.isError), [true, true])
   })
 
-  it('tells the model a search failed, so it can try again', async () => {
+  it('tries a failure that may pass once more itself, so the model sees only the result', async () => {
     let calls = 0
     const flaky = fakePlaces(async () => {
       if (++calls === 1) throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'The place search is not available right now')
       return malls
     })
-    const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { toolCalls: [search()] }, { text: 'Found them.' })
+    const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'Found them.' })
     const { agent } = setup(llm, flaky)
     await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, {
-      error: 'The place search is not available right now',
-      retryable: true,
+    assert.equal(calls, 2)
+    assert.equal(lastResults(requests[1].messages)[0].isError, undefined)
+  })
+
+  it('tells the model when the second try fails too', async () => {
+    let calls = 0
+    const down = fakePlaces(async () => {
+      calls++
+      throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'The place search is not available right now')
     })
-    assert.equal(lastResults(requests[2].messages)[0].isError, undefined)
+    const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'Search is down.' })
+    const { agent } = setup(llm, down)
+    await agent.chat('u1', request())
+    assert.equal(calls, 2)
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { error: 'The place search is not available right now' })
+  })
+
+  it('does not try again a failure that will not pass', async () => {
+    let calls = 0
+    const refused = fakePlaces(async () => {
+      calls++
+      throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, 'The place search refused that')
+    })
+    const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'No luck.' })
+    const { agent } = setup(llm, refused)
+    await agent.chat('u1', request())
+    assert.equal(calls, 1)
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { error: 'The place search refused that' })
   })
 
   it('does not hide a fault in our own code from the caller', async () => {
