@@ -1,141 +1,60 @@
-// What the route, trip times and trip card tools share: ids to a trip, the times it runs on, the route and the arrival.
-// Every number here is worked out in code: the model only passes what the person said.
-import { z } from 'zod'
+// What the trip tools share: the draft as a route request, the times it runs on, the route and the arrival.
+// Every number here is worked out in code: the model only says what the person said.
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
-import { hhmm, stopMinutes, tripRequestSchema, type TripRequest } from '../../shared/schemas.js'
+import { tripRequestSchema, type TripRequest } from '../../shared/schemas.js'
+import type { TripDraft } from '../../shared/tripDraft.js'
 import type { ArrivalCheck, KnownPlace, TimeAnchor } from './agent.schemas.js'
+import { localIso, minutesUntil } from './localTime.js'
 import { HERE } from './placeRegistry.js'
-import { clockAfter, localIso, minutesUntil } from './localTime.js'
-import { STOP_MINUTES, stopKind } from './stopEstimates.js'
+import { STOP_MINUTES } from './stopEstimates.js'
 import type { RunContext } from './tools/registry.js'
 
-const TODAY = 'Trips can only be planned for today.'
-
-export const tripArgs = z.object({
-  start: z.string().describe(`The trip's start: "here" (only when startLocation is available) or a place id`),
-  stops: z
-    .array(
-      z.object({
-        id: z.string().describe('A place id, or "here" (only when startLocation is available). Never made up'),
-        kind: stopKind.default('other').describe('What the stop is for; sets the estimate when no time was given'),
-        minutes: stopMinutes
-          .optional()
-          .describe('Exact minutes they said ("half an hour" is 30); leave out if they did not say, or said it vaguely'),
-      }),
-    )
-    .max(8)
-    .default([])
-    .describe('Stops on the way, in order'),
-  destination: z.string().describe(`The trip's destination: a place id, or "here" (only when startLocation is available)`),
-  leaveAt: hhmm.optional().describe(`24-hour HH:mm, only if said exactly; "at 3" is the next 3 o'clock`),
-  leaveInMinutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(720)
-    .optional()
-    .describe('If they said "in N minutes"; the app works out the clock time'),
-  arriveBy: hhmm.optional().describe(`24-hour HH:mm, only if said exactly; "by 4" is the next 4 o'clock`),
-  arriveInMinutes: z
-    .number()
-    .int()
-    .min(1)
-    .max(720)
-    .optional()
-    .describe('If they said "in N minutes"; the app works out the clock time'),
-  vagueTime: z
-    .object({
-      about: z.enum(['leave', 'arrive']).describe('"leave" or "arrive": what the vague time is for'),
-      said: z.string().trim().min(1).max(100).describe('Their exact words'),
-    })
-    .optional()
-    .describe('A time they mentioned vaguely ("this afternoon", "around 4")'),
-  day: z.enum(['today', 'other']).default('today').describe('"other" if they mean another day; trips are for today only'),
-})
-export type TripArgs = z.infer<typeof tripArgs>
-
 export const TIME_PASSED =
-  'That arrive-by time is not within the next 12 hours, so it has passed or is too far ahead. Tell the person and ask which time they mean.'
+  'That arrive-by time has passed or is too far ahead: trips are for today only. Tell the person and ask which time they mean.'
 export const LEAVE_PASSED =
-  'That leave time is not within the next 12 hours, so it has passed or is too far ahead. Tell the person and ask which time they mean.'
-export const TODAY_ONLY = `${TODAY} Tell the person, and ask about a trip for today.`
-export const TIMES_UNSETTLED =
-  'Not every time is settled: a stop has no exact time, or a time the person mentioned is not exact. Call ask_trip_times so they can set them.'
-
-/** A stop of the trip, with the place behind its id. */
-export interface TripStop {
-  place: KnownPlace
-  kind: z.infer<typeof stopKind>
-  /** As the person said it. */
-  minutes?: number
-}
-
+  'That leave time has passed or is too far ahead: trips are for today only. Tell the person and ask which time they mean.'
+export const TODAY_ONLY = 'Trips can only be planned for today. Tell the person, and ask about a trip for today.'
 /** What the model is told when it uses "here" without the person's location. */
 export const NO_HERE = 'startLocation is "not available", so "here" cannot be used: use a place id, or ask the person where they mean.'
 
-/** The trip behind the ids, or what was wrong with them. */
-export function resolveTrip({ start: startId, stops, destination: destinationId }: Pick<TripArgs, 'start' | 'stops' | 'destination'>, ctx: RunContext) {
-  const unknown = (id: string) => ctx.places.refuse(id)
-  const noLocation = { invalid: NO_HERE }
-  const start = ctx.places.start(startId)
-  if (!start) return startId === HERE ? noLocation : unknown(startId)
-  const points: KnownPlace[] = []
-  // "here" works in every slot: a stop or the destination can be where the person is now ("come back here").
-  for (const id of [...stops.map((s) => s.id), destinationId]) {
-    const place = id === HERE ? ctx.places.here() : ctx.places.get(id)
-    if (!place) return id === HERE ? noLocation : unknown(id)
-    points.push(place)
-  }
-  const destination: KnownPlace = points.at(-1)!
-  const toPoint = (p: KnownPlace) => ({ label: p.name, lat: p.lat, lng: p.lng })
-  const request: TripRequest = tripRequestSchema.parse({ from: start, stops: points.slice(0, -1).map(toPoint), to: toPoint(destination) })
-  const tripStops: TripStop[] = stops.map((s, i) => ({ place: points[i], kind: s.kind, ...(s.minutes !== undefined && { minutes: s.minutes }) }))
-  return { request, destination, stops: tripStops }
+/** The draft as a route request, or what it still needs before it is one. */
+export function resolveDraft(trip: TripDraft, ctx: RunContext): { request: TripRequest; destination: KnownPlace } | { missing: string[] } {
+  const missing: string[] = []
+  const start =
+    trip.start === HERE
+      ? ctx.places.start(HERE)
+      : trip.start && { label: trip.start.name, lat: trip.start.lat, lng: trip.start.lng, gps: false }
+  if (!trip.start) missing.push('start not set')
+  else if (!start) missing.push('the start is "here" but startLocation is not available: ask where they are starting')
+  if (!trip.destination) missing.push('destination not set')
+  if (!start || !trip.destination) return { missing }
+  const point = (p: KnownPlace) => ({ label: p.name, lat: p.lat, lng: p.lng })
+  const request = tripRequestSchema.parse({ from: start, stops: trip.stops.map((s) => point(s.place)), to: point(trip.destination) })
+  return { request, destination: trip.destination }
 }
 
-/** When the trip runs and how long each stop takes, from the card the person confirmed or else from their words. */
+/** When the trip runs, from the draft. */
 export interface TripTimes {
-  stops: { placeId: string; name: string; kind: TripStop['kind']; minutes?: number }[]
-  /** Unset when a time was mentioned but is not exact. */
+  /** Unset when the time they mentioned is not exact. */
   anchor?: TimeAnchor
   /** With a leave time: an arrive-by time the trip is checked against. */
   arriveBy?: string
-  /** What the unclear time is about, when `anchor` is unset. */
+  /** What the vague time is about, when `anchor` is unset. */
   unclear?: 'leave' | 'arrive'
   /** Set when a time has passed: what to tell the model. */
   problem?: string
 }
 
-export function resolveTimes(args: TripArgs, stops: TripStop[], ctx: RunContext): TripTimes | { error: string } {
-  if (args.day === 'other') return { error: TODAY_ONLY }
-  const { localNow, confirmedTimes: confirmed } = ctx
-  // Relative times become clock times here, never in the model. Without the person's clock they are not exact.
-  const after = (minutes: number | undefined) => (minutes === undefined || !localNow ? undefined : clockAfter(localNow.at, localNow.offset, minutes))
-  const leave = args.leaveAt ?? (args.leaveInMinutes === 0 ? 'now' : after(args.leaveInMinutes))
-  const arrive = args.arriveBy ?? after(args.arriveInMinutes)
-
-  const times: TripTimes = {
-    stops: stops.map((s) => {
-      const set = confirmed?.stops.find((c) => c.placeId === s.place.placeId)
-      const minutes = set?.minutes ?? s.minutes
-      return { placeId: s.place.placeId, name: s.place.name, kind: s.kind, ...(minutes !== undefined && { minutes }) }
-    }),
-  }
-  if (confirmed?.anchor) {
-    times.anchor = confirmed.anchor
-    if (confirmed.anchor.type === 'leave' && arrive) times.arriveBy = arrive
-  } else if (leave) {
+export function draftTimes(trip: TripDraft, localNow: RunContext['localNow']): TripTimes {
+  const times: TripTimes = {}
+  if (trip.vagueTime) times.unclear = trip.vagueTime.about
+  else if (trip.leaveAt) {
     // With both, the departure leads and the arrival is checked.
-    times.anchor = { type: 'leave', at: leave }
-    if (arrive) times.arriveBy = arrive
-  } else if (arrive) {
-    times.anchor = { type: 'arriveBy', time: arrive }
-  } else if (args.vagueTime || args.leaveInMinutes !== undefined || args.arriveInMinutes !== undefined) {
-    times.unclear = args.vagueTime?.about ?? (args.arriveInMinutes !== undefined ? 'arrive' : 'leave')
-  } else {
-    // No time mentioned at all: leave now.
-    times.anchor = { type: 'leave', at: 'now' }
-  }
+    times.anchor = { type: 'leave', at: trip.leaveAt }
+    if (trip.arriveBy) times.arriveBy = trip.arriveBy
+  } else if (trip.arriveBy) times.anchor = { type: 'arriveBy', time: trip.arriveBy }
+  // No time at all: leave now.
+  else times.anchor = { type: 'leave', at: 'now' }
 
   if (localNow) {
     const passed = (time: string) => minutesUntil(time, localNow.at, localNow.offset) === null
@@ -148,11 +67,11 @@ export function resolveTimes(args: TripArgs, stops: TripStop[], ctx: RunContext)
 }
 
 /** True while the person still has a time to set: the trip times card's job. */
-export const unsettled = (times: TripTimes) => !times.anchor || times.stops.some((s) => s.minutes === undefined)
+export const unsettled = (trip: TripDraft) => !!trip.vagueTime || trip.stops.some((s) => s.minutes === undefined)
 
-/** Each stop's minutes: as set or said, or the estimate for its kind. */
-export const stopTimes = (times: TripTimes) =>
-  times.stops.map((s) => ({ name: s.name, minutes: s.minutes ?? STOP_MINUTES[s.kind], isEstimate: s.minutes === undefined }))
+/** Each stop's minutes: as said, or the estimate for its purpose. */
+export const stopTimes = (trip: TripDraft) =>
+  trip.stops.map((s) => ({ name: s.place.name, minutes: s.minutes ?? STOP_MINUTES[s.purpose], isEstimate: s.minutes === undefined }))
 
 /** A trip request without anything that does not change the route, so the same drive is looked up once. */
 const routeOnly = ({ arriveBy, ...request }: TripRequest): TripRequest => ({ ...request, stops: request.stops.map(({ minutes, ...stop }) => stop) })
@@ -218,3 +137,36 @@ export function planArrival(
 
 /** The departure to put on the trip card, when it is not now. */
 export const departureOf = (check: ArrivalCheck | null) => check?.leaveAt ?? (check?.leaveBy && check.lateMinutes === undefined ? check.leaveBy : undefined)
+
+/** The drive and its times for a trip that has a start and a destination: everything the model repeats, worked out here. */
+export async function driveCheck(trip: TripDraft, resolved: { request: TripRequest; destination: KnownPlace }, ctx: RunContext, provider: RouteProvider) {
+  const minutes = stopTimes(trip)
+  const times = draftTimes(trip, ctx.localNow)
+  const route = await findRoute(provider, resolved.request, resolved.destination, ctx)
+  const driveMinutes = Math.round(route.totalMinutes)
+  const stopMinutes = minutes.reduce((sum, s) => sum + s.minutes, 0)
+  const { localNow } = ctx
+  // A vague time is worked out as leaving now, and the model is told so.
+  const check = planArrival(times.anchor ?? { type: 'leave', at: 'now' }, times.arriveBy, driveMinutes + stopMinutes, stopMinutes, localNow)
+  return {
+    driveMinutes,
+    km: route.totalKm,
+    legs: route.stops.map((s) => ({ to: s.label, km: s.legKm, minutes: s.legMinutes })),
+    stopMinutes,
+    totalMinutes: driveMinutes + stopMinutes,
+    ...(check && localNow ? timesFor(check, localNow) : { arrival: "Unknown: the person's local time is not available" }),
+    ...(times.unclear && { timeNotSettled: 'The time the person mentioned is not exact, so this assumes leaving now.' }),
+  }
+}
+
+/** The check as the model reads it: "14:36", or with the date when that is another day. */
+function timesFor(check: ArrivalCheck, { at, offset }: { at: Date; offset: number }) {
+  const today = new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10)
+  const clock = (iso: string) => (iso.slice(0, 10) === today ? iso.slice(11, 16) : `${iso.slice(11, 16)} on ${iso.slice(0, 10)}`)
+  return {
+    leave: check.leaveBy ? `by ${clock(check.leaveBy)}` : check.leaveAt ? clock(check.leaveAt) : 'now',
+    arrival: clock(check.at),
+    ...(check.spareMinutes !== undefined && { spareMinutes: check.spareMinutes }),
+    ...(check.lateMinutes !== undefined && { lateMinutes: check.lateMinutes }),
+  }
+}

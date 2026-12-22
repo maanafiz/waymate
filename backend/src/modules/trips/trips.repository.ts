@@ -4,6 +4,7 @@ import type { LatLng } from '../../shared/geo.js'
 import { decodePath, encodePath } from '../../shared/polyline.js'
 import type { ComputedRoute } from '../../providers/routeProvider.js'
 import type { RouteStep } from '../../shared/schemas.js'
+import { tripDraft, type TripDraftStore } from '../../shared/tripDraft.js'
 import type { CursorKey, StopKind, TripStatus } from './trips.schemas.js'
 
 // ---------- what the repository returns: typed records, never raw rows ----------
@@ -108,6 +109,7 @@ export interface TripPatch {
 
 /**
  * Every query for trips and their stops. No rules here: the service decides what is allowed.
+ * Reads and updates go through the live_trips view, so a draft (status 'draft') is never one of them.
  * Every read is scoped to the user, even where the service has already checked ownership.
  * Write methods take an Executor so the service can run several of them in one transaction.
  */
@@ -124,6 +126,8 @@ export interface TripsRepository {
 
   /** Null when a parallel request with the same clientRequestId got there first. */
   insertTrip(tx: Executor, trip: NewTrip): Promise<string | null>
+  /** Turns the user's draft `id` into this started trip. Null when there is no such draft or the clientRequestId is taken. */
+  promoteDraft(tx: Executor, id: string, trip: NewTrip): Promise<string | null>
   /**
    * Every stop of the route in order; the last is the destination. `keep` carries arrival times by position,
    * `plannedMinutes` the planned stay per stop position (the destination's is ignored).
@@ -185,7 +189,7 @@ export function createTripsRepository(db: Database): TripsRepository {
   /** Trips joined to their destination stop, with the summary columns. */
   const summaries = () =>
     db
-      .selectFrom('trips as t')
+      .selectFrom('liveTrips as t')
       .innerJoin('tripStops as d', (j) => j.onRef('d.tripId', '=', 't.id').on('d.kind', '=', 'destination'))
       .select([
         't.id',
@@ -228,7 +232,7 @@ export function createTripsRepository(db: Database): TripsRepository {
     findStops: (userId, tripId) =>
       db
         .selectFrom('tripStops as s')
-        .innerJoin('trips as t', 't.id', 's.tripId')
+        .innerJoin('liveTrips as t', 't.id', 's.tripId')
         .select([
           's.id',
           's.position',
@@ -249,7 +253,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async findStatus(userId, id) {
       const row = await db
-        .selectFrom('trips')
+        .selectFrom('liveTrips')
         .select('status')
         .where('id', '=', id)
         .where('userId', '=', userId)
@@ -279,7 +283,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async countActive(userId) {
       const row = await db
-        .selectFrom('trips')
+        .selectFrom('liveTrips')
         .select((eb) => eb.fn.countAll<number>().as('n'))
         .where('userId', '=', userId)
         .where('deletedAt', 'is', null)
@@ -291,7 +295,7 @@ export function createTripsRepository(db: Database): TripsRepository {
       if (tripIds.length === 0) return []
       return db
         .selectFrom('tripStops as s')
-        .innerJoin('trips as t', 't.id', 's.tripId')
+        .innerJoin('liveTrips as t', 't.id', 's.tripId')
         .select([
           's.id',
           's.tripId',
@@ -314,7 +318,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async findIdByClientRequest(userId, clientRequestId) {
       const row = await db
-        .selectFrom('trips')
+        .selectFrom('liveTrips')
         .select('id')
         .where('userId', '=', userId)
         .where('clientRequestId', '=', clientRequestId)
@@ -337,6 +341,33 @@ export function createTripsRepository(db: Database): TripsRepository {
           ...routeColumns(t.route, t.gps),
         })
         .onConflict((oc) => oc.columns(['userId', 'clientRequestId']).doNothing())
+        .returning('id')
+        .executeTakeFirst()
+      return row?.id ?? null
+    },
+
+    async promoteDraft(tx, id, t) {
+      const row = await tx
+        .updateTable('trips')
+        .set({
+          status: 'in_progress',
+          draft: null,
+          conversationId: null,
+          clientRequestId: t.clientRequestId,
+          name: t.name,
+          tripDate: t.date,
+          departedAt: t.departedAt,
+          arriveBy: t.arriveBy,
+          ...routeColumns(t.route, t.gps),
+          updatedAt: sql`now()`,
+        })
+        .where('id', '=', id)
+        .where('userId', '=', t.userId)
+        .where('status', '=', 'draft')
+        // A clientRequestId that is already another trip's is the same answer as a lost race: null.
+        .where(({ not, exists, selectFrom }) =>
+          not(exists(selectFrom('trips as o').select('o.id').where('o.userId', '=', t.userId).where('o.clientRequestId', '=', t.clientRequestId))),
+        )
         .returning('id')
         .executeTakeFirst()
       return row?.id ?? null
@@ -366,7 +397,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     lockTrip: (tx, userId, id) =>
       tx
-        .selectFrom('trips')
+        .selectFrom('liveTrips')
         .select(['id', 'name', 'status'])
         .where('id', '=', id)
         .where('userId', '=', userId)
@@ -379,7 +410,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async updateRoute(tx, t) {
       await tx
-        .updateTable('trips')
+        .updateTable('liveTrips')
         .set({ name: t.name, arriveBy: t.arriveBy, ...routeColumns(t.route, t.gps), updatedAt: sql`now()` })
         .where('id', '=', t.id)
         .where('userId', '=', t.userId)
@@ -392,7 +423,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async patchTrip(tx, p) {
       await tx
-        .updateTable('trips')
+        .updateTable('liveTrips')
         .set({
           ...(p.name !== undefined && { name: p.name }),
           ...(p.status !== undefined && { status: p.status }),
@@ -419,7 +450,7 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async softDelete(userId, id) {
       const res = await db
-        .updateTable('trips')
+        .updateTable('liveTrips')
         .set((eb) => ({ deletedAt: eb.fn.coalesce('deletedAt', sql<Date>`now()`), updatedAt: sql`now()` }))
         .where('id', '=', id)
         .where('userId', '=', userId)
@@ -429,12 +460,45 @@ export function createTripsRepository(db: Database): TripsRepository {
 
     async restore(userId, id) {
       const res = await db
-        .updateTable('trips')
+        .updateTable('liveTrips')
         .set({ deletedAt: null, updatedAt: sql`now()` })
         .where('id', '=', id)
         .where('userId', '=', userId)
         .executeTakeFirst()
       return res.numUpdatedRows > 0n
+    },
+  }
+}
+
+/** The agent's drafts, one per conversation, kept as trips with status 'draft'. */
+export function createTripDraftStore(db: Database): TripDraftStore {
+  return {
+    async get(userId, conversationId) {
+      const row = await db
+        .selectFrom('trips')
+        .select(['id', 'draft'])
+        .where('userId', '=', userId)
+        .where('conversationId', '=', conversationId)
+        .where('status', '=', 'draft')
+        .executeTakeFirst()
+      // A draft saved by an older version that no longer fits is dropped, not trusted.
+      const parsed = tripDraft.safeParse(row?.draft)
+      return row && parsed.success ? { id: row.id, draft: parsed.data } : null
+    },
+
+    async save(userId, conversationId, draft) {
+      const row = await db
+        .insertInto('trips')
+        .values({ userId, conversationId, status: 'draft', draft: JSON.stringify(draft) })
+        .onConflict((oc) =>
+          oc
+            .columns(['userId', 'conversationId'])
+            .where('status', '=', 'draft')
+            .doUpdateSet({ draft: JSON.stringify(draft), updatedAt: sql`now()` }),
+        )
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      return row.id
     },
   }
 }

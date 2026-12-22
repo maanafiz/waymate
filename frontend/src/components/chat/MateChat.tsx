@@ -20,7 +20,7 @@ interface MateChatProps {
   /** Called once when a suggested plan's route is found, so the map can show it. */
   onPreview?: (route: Route) => void;
   /** Called when the user taps Start trip on a plan. */
-  onStartTrip?: (route: Route, from: RoutePoint | null) => void;
+  onStartTrip?: (route: Route, from: RoutePoint | null, tripId?: string) => void;
   /** Called when the user gives up on a failed turn and opens the form instead. */
   onFallback?: (failure: ChatFailure) => void;
 }
@@ -127,7 +127,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                       part={part}
                       service={service}
                       onResolved={onPreview}
-                      onStart={(route, from) => onStartTrip?.(route, from)}
+                      onStart={(route, from, tripId) => onStartTrip?.(route, from, tripId)}
                     />
                   )}
                 </div>

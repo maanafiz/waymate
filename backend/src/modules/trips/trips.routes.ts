@@ -26,6 +26,14 @@ export function createTripsRouter({ trips, createLimit }: { trips: TripsService;
     send(res, tripDetail, trip, created ? 201 : 200)
   })
 
+  // Starts the trip Mate planned in a chat: the same body as a new trip, saved onto its draft.
+  router.post('/:id/start', createLimit, async (req, res) => {
+    const { id } = idParam.parse(req.params)
+    const body = createTripBody.parse(req.body)
+    const { trip, created } = await trips.startDraft(req.user.id, id, body, requestSignal(req, res))
+    send(res, tripDetail, trip, created ? 201 : 200)
+  })
+
   router.get('/', async (req, res) => {
     const q = listQuery.parse(req.query)
     send(res, tripList, await trips.listTrips(req.user.id, q.limit, q.cursor, q.include === 'legs'))

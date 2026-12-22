@@ -147,8 +147,9 @@ export const httpTripService: TripService = {
     return { trips: page.trips.map(listItemToTrip), nextCursor: page.nextCursor }
   },
 
-  async startTrip({ clientRequestId, request, name, date, departedAt }) {
-    const d = await requestJson<ApiDetail>("POST", "/api/trips", { ...request, clientRequestId, name, date, departedAt }, SAFE)
+  async startTrip({ clientRequestId, tripId, request, name, date, departedAt }) {
+    const path = tripId ? `/api/trips/${tripId}/start` : "/api/trips"
+    const d = await requestJson<ApiDetail>("POST", path, { ...request, clientRequestId, name, date, departedAt }, SAFE)
     return saved(d)
   },
 

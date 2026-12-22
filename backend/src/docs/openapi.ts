@@ -142,7 +142,7 @@ export function buildOpenApiDocument() {
     tags: ['Chat'],
     summary: 'Send Mate a message',
     description:
-      'Mate can search real places (also along the way to a destination), ask which one you mean, work out drive and arrival times and show a trip to start. It never saves a trip: that is `POST /api/trips`. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps what was said and the names of places shown, and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user.\n\nOptional in the request: `location` (where the user is), `now` (their local time with its offset) and `places` (the `places` of the last reply).\n\nThe reply is streamed as Server-Sent Events: `status` events `{ text }` saying what Mate is doing, `delta` events `{ text }`, then one `done` with the whole reply. A failure before the first event is an ordinary error response; after it, an `error` event `{ code, message, destination? }`. `destination` is the place they were going to, sent when the turn had got as far as a route. A turn has 25 seconds, at most 6 model calls and 8 searches and routes.\n\nA reply is a list of `parts` (`text`, `place-choices` with at most 5 places, or `trip-plan`), plus `places` (up to 10) to send back next time, so they can be used without searching again. `trip-plan` holds the trip `request` and, when `now` was sent and the route could be checked, `arrival` `{ at, stopMinutes, spareMinutes?, lateMinutes? }`, worked out for leaving now. `spareMinutes` or `lateMinutes` comes with an `arriveBy` time, which means its next occurrence within 12 hours. Stop times are estimates unless the person gave them.',
+      'Mate can search real places (also along the way to a destination), ask which one you mean, work out drive and arrival times and show a trip to start. It keeps the trip it is planning for each conversation, but never starts one: a `trip-plan` part carries the `tripId` that `POST /api/trips/{id}/start` takes. `conversationId` is a uuid chosen by the client and reused for the whole conversation; the server keeps what was said and the names of places shown, and sends the model the last 10 messages. A failed turn is not saved, so it can be sent again. Limited to 20 requests a minute per user.\n\nOptional in the request: `location` (where the user is), `now` (their local time with its offset) and `places` (the `places` of the last reply).\n\nThe reply is streamed as Server-Sent Events: `status` events `{ text }` saying what Mate is doing, `delta` events `{ text }`, then one `done` with the whole reply. A failure before the first event is an ordinary error response; after it, an `error` event `{ code, message, destination? }`. `destination` is the place they were going to, sent when the turn had got as far as a route. A turn has 25 seconds, at most 6 model calls and 8 searches and routes.\n\nA reply is a list of `parts` (`text`, `place-choices` with at most 5 places, or `trip-plan`), plus `places` (up to 10) to send back next time, so they can be used without searching again. `trip-plan` holds the trip `request` and, when `now` was sent and the route could be checked, `arrival` `{ at, stopMinutes, spareMinutes?, lateMinutes? }`, worked out for leaving now. `spareMinutes` or `lateMinutes` comes with an `arriveBy` time, which means its next occurrence within 12 hours. Stop times are estimates unless the person gave them.',
     request: {
       body: { required: true, content: json(chatRequest, {
           conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10',
@@ -230,6 +230,32 @@ export function buildOpenApiDocument() {
       201: { description: 'The trip was created.', content: json(tripDetail, tripExample) },
       200: { description: 'This clientRequestId was already used for the same trip; the saved trip is returned.', content: json(tripDetail, tripExample) },
       400: validation,
+      409: err('This clientRequestId was already used for a different trip.', 'IDEMPOTENCY_KEY_REUSED', 'clientRequestId was already used with a different trip'),
+      422: noRoute,
+      429: rateLimited,
+      ...upstream,
+    },
+  })
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/trips/{id}/start',
+    tags: ['Trips'],
+    summary: 'Start the trip Mate planned',
+    description:
+      'Starts a trip from a chat: `id` is the `tripId` of the `trip-plan` part. Takes the same body as `POST /api/trips`, computes the route and saves it onto that draft, so the planned trip becomes this trip. The same `clientRequestId` rules apply: the first call answers 201, a repeat answers 200 with the same trip.',
+    request: {
+      params: idParam,
+      body: {
+        required: true,
+        content: json(createTripBody, { ...tripRequestExample, clientRequestId: '0b6f1c3a-52de-4a9e-9a77-1f2e3d4c5b6a', name: 'Avalon Mall' }),
+      },
+    },
+    responses: {
+      201: { description: 'The draft is now this trip.', content: json(tripDetail, tripExample) },
+      200: { description: 'This clientRequestId was already used for the same trip; the saved trip is returned.', content: json(tripDetail, tripExample) },
+      400: validation,
+      404: err('There is no draft with this id: it was started already or never existed.', 'NOT_FOUND', 'Trip draft not found'),
       409: err('This clientRequestId was already used for a different trip.', 'IDEMPOTENCY_KEY_REUSED', 'clientRequestId was already used with a different trip'),
       422: noRoute,
       429: rateLimited,

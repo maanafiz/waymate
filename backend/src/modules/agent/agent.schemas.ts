@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { coordinates, hhmm, placeName, placeResult, stopMinutes, tripRequestSchema } from '../../shared/schemas.js'
+import { draftPlace } from '../../shared/tripDraft.js'
 
 export const MAX_MESSAGE = 1000
 /** The chat screen cuts longer text anyway. */
@@ -25,12 +26,7 @@ export const placeChoice = z.object({ slot: placeSlot, stopIndex: stopIndex.opti
 export type PlaceChoice = z.infer<typeof placeChoice>
 
 /** A place Mate found earlier in this conversation. The client keeps it and sends it back, so it can be used again without searching. */
-export const knownPlace = z.object({
-  placeId: z.string().min(1).max(500),
-  name: placeName,
-  address: z.string().max(500),
-  ...coordinates.shape,
-})
+export const knownPlace = draftPlace
 export type KnownPlace = z.infer<typeof knownPlace>
 
 /** When the trip runs: leaving now or at a time, or arriving by a time. */
@@ -112,6 +108,8 @@ export type ArrivalCheck = z.infer<typeof arrivalCheck>
 
 const tripPlanPart = z.object({
   type: z.literal('trip-plan'),
+  /** The draft behind the card: Start sends it to POST /api/trips/{id}/start. */
+  tripId: z.uuid().optional(),
   request: tripRequestSchema,
   /** When the trip leaves. */
   departAt: z.iso.datetime({ offset: true }).optional(),

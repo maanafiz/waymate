@@ -5,6 +5,8 @@ import type { PlaceResult, PlaceSearchRequest } from '../shared/schemas.js'
 export type PlaceCandidate = PlaceResult & {
   /** Wheelchair-accessible parking. Null when the provider does not say. */
   wheelchairParking: boolean | null
+  /** The provider's main type for the place, such as "gas_station". Null when it does not say. */
+  type: string | null
 }
 
 /** Turns typed text into real places with coordinates. Every provider adapter returns this shape. */
