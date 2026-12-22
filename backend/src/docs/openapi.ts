@@ -238,6 +238,32 @@ export function buildOpenApiDocument() {
   })
 
   registry.registerPath({
+    method: 'post',
+    path: '/api/trips/{id}/start',
+    tags: ['Trips'],
+    summary: 'Start the trip Mate planned',
+    description:
+      'Starts a trip from a chat: `id` is the `tripId` of the `trip-plan` part. Takes the same body as `POST /api/trips`, computes the route and saves it onto that draft, so the planned trip becomes this trip. The same `clientRequestId` rules apply: the first call answers 201, a repeat answers 200 with the same trip.',
+    request: {
+      params: idParam,
+      body: {
+        required: true,
+        content: json(createTripBody, { ...tripRequestExample, clientRequestId: '0b6f1c3a-52de-4a9e-9a77-1f2e3d4c5b6a', name: 'Avalon Mall' }),
+      },
+    },
+    responses: {
+      201: { description: 'The draft is now this trip.', content: json(tripDetail, tripExample) },
+      200: { description: 'This clientRequestId was already used for the same trip; the saved trip is returned.', content: json(tripDetail, tripExample) },
+      400: validation,
+      404: err('There is no draft with this id: it was started already or never existed.', 'NOT_FOUND', 'Trip draft not found'),
+      409: err('This clientRequestId was already used for a different trip.', 'IDEMPOTENCY_KEY_REUSED', 'clientRequestId was already used with a different trip'),
+      422: noRoute,
+      429: rateLimited,
+      ...upstream,
+    },
+  })
+
+  registry.registerPath({
     method: 'get',
     path: '/api/trips',
     tags: ['Trips'],

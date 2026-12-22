@@ -3,7 +3,7 @@ import { AppError, notFound } from '../../core/errors.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
 import type { Place, TripRequest } from '../../shared/schemas.js'
 import { decodeCursor, encodeCursor, toTripDetail, toTripListItem } from './trips.mapper.js'
-import type { LegRecord, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
+import type { LegRecord, NewTrip, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
 import type { CreateTripBody, PatchTripBody, ReplaceTripBody, TripDetail, TripList } from './trips.schemas.js'
 
 const notEditable = () => new AppError(409, 'TRIP_NOT_EDITABLE', 'Only trips that are in progress can be edited')
@@ -74,8 +74,17 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
     return { trip: toTripDetail(trip, stops), created: false }
   }
 
-  /** Idempotent on clientRequestId: a retry returns the first trip; the same id with a different body is a 409. */
-  async function createTrip(userId: string, body: CreateTripBody, signal?: AbortSignal) {
+  /**
+   * Routes the body and saves it as a started trip, through `write` (a new row, or a draft turned into this trip).
+   * Idempotent on clientRequestId: a retry returns the first trip; the same id with a different body is a 409.
+   */
+  async function saveStarted(
+    userId: string,
+    body: CreateTripBody,
+    signal: AbortSignal | undefined,
+    write: (tx: Executor, trip: NewTrip) => Promise<string | null>,
+    missing: () => AppError,
+  ) {
     const existing = await repo.findIdByClientRequest(userId, body.clientRequestId)
     if (existing) return replay(userId, existing, body)
 
@@ -84,7 +93,7 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
     const clock = utcDateAndTime(now())
 
     const id = await repo.transaction(async (tx) => {
-      const tripId = await repo.insertTrip(tx, {
+      const tripId = await write(tx, {
         userId,
         clientRequestId: body.clientRequestId,
         name: body.name ?? body.to.label,
@@ -94,18 +103,27 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
         route,
         gps: body.from.gps,
       })
-      if (tripId === null) return null // a parallel retry won the race
+      if (tripId === null) return null // a parallel retry won the race, or there is nothing to write to
       await repo.insertStops(tx, tripId, route, { plannedMinutes: body.stops.map((s) => s.minutes) })
       return tripId
     })
 
     if (id === null) {
       const winner = await repo.findIdByClientRequest(userId, body.clientRequestId)
-      if (!winner) throw new AppError(409, 'IDEMPOTENCY_CONFLICT', 'Another request with this clientRequestId failed; retry')
+      if (!winner) throw missing()
       return replay(userId, winner, body)
     }
     return { trip: await getTripDetail(userId, id), created: true }
   }
+
+  const createTrip = (userId: string, body: CreateTripBody, signal?: AbortSignal) =>
+    saveStarted(userId, body, signal, (tx, trip) => repo.insertTrip(tx, trip), () =>
+      new AppError(409, 'IDEMPOTENCY_CONFLICT', 'Another request with this clientRequestId failed; retry'),
+    )
+
+  /** Starts the trip Mate planned: the draft `id` becomes this trip, so it is never saved twice. */
+  const startDraft = (userId: string, id: string, body: CreateTripBody, signal?: AbortSignal) =>
+    saveStarted(userId, body, signal, (tx, trip) => repo.promoteDraft(tx, id, trip), () => notFound('Trip draft'))
 
   async function lockLiveTrip(tx: Executor, userId: string, id: string) {
     const trip = await repo.lockTrip(tx, userId, id)
@@ -178,6 +196,6 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
     return getTripDetail(userId, id)
   }
 
-  return { getTripDetail, listTrips, createTrip, replaceTrip, patchTrip, markArrived, softDeleteTrip, restoreTrip }
+  return { getTripDetail, listTrips, createTrip, startDraft, replaceTrip, patchTrip, markArrived, softDeleteTrip, restoreTrip }
 }
 export type TripsService = ReturnType<typeof createTripsService>

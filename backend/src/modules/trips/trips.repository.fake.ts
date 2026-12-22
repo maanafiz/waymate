@@ -1,7 +1,8 @@
 import type { Executor } from '../../core/db/kysely.js'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
-import type { StopExtras, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
+import type { TripDraft, TripDraftStore } from '../../shared/tripDraft.js'
+import type { NewTrip, StopExtras, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
 
 // Test doubles for the trips service: an in-memory repository and a deterministic route provider.
 
@@ -12,8 +13,10 @@ const lexLess = (a: string[], b: string[]) => {
   return false
 }
 
+/** In memory. Drafts are kept apart from `trips`, as the live_trips view keeps them apart in the database. */
 export function createFakeTripsRepository() {
   const trips = new Map<string, StoredTrip>()
+  const drafts = new Map<string, { userId: string; conversationId: string; draft: TripDraft }>()
   let seq = 0
   const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`
   const tx = {} as Executor
@@ -53,6 +56,31 @@ export function createFakeTripsRepository() {
     }))
   const origin = (route: ComputedRoute, gps: boolean) => ({ ...route.origin, gps })
 
+  const save = (id: string, n: NewTrip): string | null => {
+    if ([...trips.values()].some((t) => t.userId === n.userId && t.clientRequestId === n.clientRequestId)) return null
+    trips.set(id, {
+      id,
+      userId: n.userId,
+      clientRequestId: n.clientRequestId,
+      name: n.name,
+      date: n.date,
+      departedAt: n.departedAt,
+      arriveBy: n.arriveBy,
+      km: n.route.totalKm,
+      minutes: n.route.totalMinutes,
+      status: 'in_progress',
+      origin: origin(n.route, n.gps),
+      to: '',
+      path: n.route.path,
+      routeSource: n.route.source,
+      endedAt: null,
+      createdAt: new Date('2026-12-20T12:00:00Z'),
+      deletedAt: null,
+      stops: [],
+    })
+    return id
+  }
+
   const repo: TripsRepository = {
     transaction: (fn) => fn(tx),
 
@@ -89,30 +117,13 @@ export function createFakeTripsRepository() {
       return [...trips.values()].find((t) => t.userId === userId && t.clientRequestId === key)?.id
     },
 
-    async insertTrip(_tx, n) {
-      if ([...trips.values()].some((t) => t.userId === n.userId && t.clientRequestId === n.clientRequestId)) return null
-      const id = uuid()
-      trips.set(id, {
-        id,
-        userId: n.userId,
-        clientRequestId: n.clientRequestId,
-        name: n.name,
-        date: n.date,
-        departedAt: n.departedAt,
-        arriveBy: n.arriveBy,
-        km: n.route.totalKm,
-        minutes: n.route.totalMinutes,
-        status: 'in_progress',
-        origin: origin(n.route, n.gps),
-        to: '',
-        path: n.route.path,
-        routeSource: n.route.source,
-        endedAt: null,
-        createdAt: new Date('2026-12-20T12:00:00Z'),
-        deletedAt: null,
-        stops: [],
-      })
-      return id
+    insertTrip: async (_tx, n) => save(uuid(), n),
+    async promoteDraft(_tx, id, n) {
+      const d = drafts.get(id)
+      if (!d || d.userId !== n.userId) return null
+      const saved = save(id, n)
+      if (saved) drafts.delete(id)
+      return saved
     },
     async insertStops(_tx, tripId, route, extras) {
       trips.get(tripId)!.stops = stopsOf(tripId, route, extras)
@@ -170,7 +181,18 @@ export function createFakeTripsRepository() {
       return true
     },
   }
-  return { repo, trips }
+  const draftStore: TripDraftStore = {
+    async get(userId, conversationId) {
+      const found = [...drafts].find(([, d]) => d.userId === userId && d.conversationId === conversationId)
+      return found ? { id: found[0], draft: structuredClone(found[1].draft) } : null
+    },
+    async save(userId, conversationId, draft) {
+      const id = (await draftStore.get(userId, conversationId))?.id ?? uuid()
+      drafts.set(id, { userId, conversationId, draft: structuredClone(draft) })
+      return id
+    },
+  }
+  return { repo, trips, drafts, draftStore }
 }
 
 /** Deterministic routes: one leg per place, path through the places, source "fake". */
