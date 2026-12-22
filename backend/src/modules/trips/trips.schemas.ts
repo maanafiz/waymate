@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hhmm, isoDate, latLng, placeName, routeLeg, tripRequestSchema } from '../../shared/schemas.js'
+import { hhmm, isoDate, latLng, placeName, routeLeg, stopMinutes, tripRequestSchema } from '../../shared/schemas.js'
 
 // ---------- shared values ----------
 
@@ -84,6 +84,8 @@ export const legSchema = z.object({
   kind: stopKind,
   ...legFields,
   arrivedAt: isoDateTime.nullable(),
+  /** How long the person plans to stay at this stop, in minutes. Null when not given, always null for the destination. */
+  plannedMinutes: stopMinutes.nullable(),
 })
 
 export const tripDetail = tripSummary.extend({

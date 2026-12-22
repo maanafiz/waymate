@@ -52,10 +52,17 @@ export interface StopRecord {
   legMinutes: number
   steps: RouteStep[]
   arrivedAt: Date | null
+  /** How long the person plans to stay; null when not given, always null for the destination. */
+  plannedMinutes: number | null
 }
 
 /** A stop as History lists it: no turn-by-turn steps. */
 export type LegRecord = Omit<StopRecord, 'steps'> & { tripId: string }
+
+export interface StopExtras {
+  keep?: Map<number, Date>
+  plannedMinutes?: readonly (number | undefined)[]
+}
 
 export interface LockedTrip {
   id: string
@@ -117,8 +124,11 @@ export interface TripsRepository {
 
   /** Null when a parallel request with the same clientRequestId got there first. */
   insertTrip(tx: Executor, trip: NewTrip): Promise<string | null>
-  /** Every stop of the route in order; the last is the destination. `keep` carries arrival times by position. */
-  insertStops(tx: Executor, tripId: string, route: ComputedRoute, keep?: Map<number, Date>): Promise<void>
+  /**
+   * Every stop of the route in order; the last is the destination. `keep` carries arrival times by position,
+   * `plannedMinutes` the planned stay per stop position (the destination's is ignored).
+   */
+  insertStops(tx: Executor, tripId: string, route: ComputedRoute, opts?: StopExtras): Promise<void>
   /** Locks a live trip row for this transaction. Undefined when missing, deleted or not the user's. */
   lockTrip(tx: Executor, userId: string, id: string): Promise<LockedTrip | undefined>
   findStopsForReplace(tx: Executor, tripId: string): Promise<StopForReplace[]>
@@ -230,6 +240,7 @@ export function createTripsRepository(db: Database): TripsRepository {
           's.legMinutes',
           's.steps',
           's.arrivedAt',
+          's.plannedMinutes',
         ])
         .where('s.tripId', '=', tripId)
         .where('t.userId', '=', userId)
@@ -292,6 +303,7 @@ export function createTripsRepository(db: Database): TripsRepository {
           's.legKm',
           's.legMinutes',
           's.arrivedAt',
+          's.plannedMinutes',
         ])
         .where('s.tripId', 'in', tripIds)
         .where('t.userId', '=', userId)
@@ -330,7 +342,7 @@ export function createTripsRepository(db: Database): TripsRepository {
       return row?.id ?? null
     },
 
-    async insertStops(tx, tripId, route, keep = new Map()) {
+    async insertStops(tx, tripId, route, { keep = new Map(), plannedMinutes = [] } = {}) {
       const last = route.stops.length - 1
       await tx
         .insertInto('tripStops')
@@ -346,6 +358,7 @@ export function createTripsRepository(db: Database): TripsRepository {
             legMinutes: s.legMinutes,
             steps: JSON.stringify(s.steps),
             arrivedAt: keep.get(i) ?? null,
+            plannedMinutes: i === last ? null : (plannedMinutes[i] ?? null),
           })),
         )
         .execute()

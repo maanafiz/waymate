@@ -17,13 +17,20 @@ export const coordinates = z.object({
 export const place = z.object({ label: placeName, ...coordinates.shape })
 export type Place = z.infer<typeof place>
 
+/** Minutes the person plans to spend at a stop. */
+export const stopMinutes = z.number().int().min(0).max(240)
+
+/** A stop on the way: a place, plus how long the person plans to stay (optional). */
+export const stopPlace = place.extend({ minutes: stopMinutes.optional() })
+export type StopPlace = z.infer<typeof stopPlace>
+
 /** The start of a trip. `gps` is true when it is the device's fix; the label is then its street address. */
 export const fromPlace = place.extend({ gps: z.boolean().default(false) })
 
 /** What the client asks for: places with coordinates. The route provider's input. */
 export const tripRequestSchema = z.object({
   from: fromPlace,
-  stops: z.array(place).max(8).default([]),
+  stops: z.array(stopPlace).max(8).default([]),
   to: place,
   arriveBy: hhmm.optional(),
 })

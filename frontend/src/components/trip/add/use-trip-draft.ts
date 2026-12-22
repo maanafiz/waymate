@@ -3,6 +3,8 @@ import type { PlaceValue } from "./PlaceInput"
 
 export interface StopItem extends PlaceValue {
   id: number
+  /** How long the person plans to stay; unset means not given. */
+  minutes?: number
 }
 
 /**

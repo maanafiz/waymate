@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { coordinates, placeName, placeResult, tripRequestSchema } from '../../shared/schemas.js'
+import { coordinates, hhmm, placeName, placeResult, stopMinutes, tripRequestSchema } from '../../shared/schemas.js'
 
 export const MAX_MESSAGE = 1000
 /** The chat screen cuts longer text anyway. */
@@ -19,6 +19,20 @@ export const knownPlace = z.object({
 })
 export type KnownPlace = z.infer<typeof knownPlace>
 
+/** When the trip runs: leaving now or at a time, or arriving by a time. */
+export const timeAnchor = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('leave'), at: z.union([z.literal('now'), hhmm]) }),
+  z.object({ type: z.literal('arriveBy'), time: hhmm }),
+])
+export type TimeAnchor = z.infer<typeof timeAnchor>
+
+/** Times the person set on the trip times card, sent with the message that confirms them. */
+export const confirmedTimes = z.object({
+  stops: z.array(z.object({ placeId: z.string().min(1).max(500), minutes: stopMinutes })).max(8).default([]),
+  anchor: timeAnchor.optional(),
+})
+export type ConfirmedTimes = z.infer<typeof confirmedTimes>
+
 export const chatRequest = z.object({
   conversationId: z.uuid(),
   message: z.string().trim().min(1).max(MAX_MESSAGE),
@@ -27,6 +41,8 @@ export const chatRequest = z.object({
   /** The user's local time with its offset, e.g. 2026-12-21T14:05:00-03:30. */
   now: z.iso.datetime({ offset: true }).optional(),
   places: z.array(knownPlace).max(MAX_KNOWN_PLACES).optional(),
+  /** Set by the trip times card's Confirm. */
+  tripTimes: confirmedTimes.optional(),
 })
 
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(MAX_REPLY) })
@@ -37,9 +53,24 @@ const placeChoicesPart = z.object({
   /** Who the places come from, e.g. "google". */
   source: z.string(),
 })
-/** Worked out in code from the route, the stop times and the person's clock, assuming they leave now. */
+/** The times a trip still needs: every stop, with what is known or an estimate, and when it runs. Null where the person must choose. */
+const tripTimesPart = z.object({
+  type: z.literal('trip-times'),
+  stops: z.array(z.object({ placeId: z.string().min(1).max(500), name: placeName, minutes: stopMinutes })).max(8),
+  anchor: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('leave'), at: z.union([z.literal('now'), hhmm]).nullable() }),
+    z.object({ type: z.literal('arriveBy'), time: hhmm.nullable() }),
+  ]),
+})
+
+/** Worked out in code from the route, the stop times and the person's clock. */
 export const arrivalCheck = z.object({
+  /** When the trip arrives, leaving at the planned time. */
   at: z.iso.datetime({ offset: true }),
+  /** The planned departure, when it is not now. */
+  leaveAt: z.iso.datetime({ offset: true }).optional(),
+  /** With an arrive-by time and no departure time: the latest the trip can leave. */
+  leaveBy: z.iso.datetime({ offset: true }).optional(),
   /** How much of the time is spent stopped. An estimate unless the person said how long. */
   stopMinutes: z.number().int().min(0),
   /** With an "arrive by" time, one of these two. */
@@ -59,7 +90,7 @@ const tripPlanPart = z.object({
 
 /** Matches the chat screen's reply shape (frontend/src/domain/chat.ts). */
 export const chatReply = z.object({
-  parts: z.array(z.discriminatedUnion('type', [textPart, placeChoicesPart, tripPlanPart])).min(1),
+  parts: z.array(z.discriminatedUnion('type', [textPart, placeChoicesPart, tripTimesPart, tripPlanPart])).min(1),
   /** For the client to send back with its next message. */
   places: z.array(knownPlace).max(MAX_KNOWN_PLACES).optional(),
 })

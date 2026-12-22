@@ -10,6 +10,7 @@ import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import { offsetMinutes } from './localTime.js'
 import { createPlaceRegistry } from './placeRegistry.js'
 import type { AgentRun, RunLogStore, RunOutcome } from './runLog.js'
+import { askTripTimes } from './tools/askTripTimes.js'
 import { askUser } from './tools/askUser.js'
 import { computeRoute } from './tools/computeRoute.js'
 import { estimateStopDuration } from './tools/estimateStopDuration.js'
@@ -54,6 +55,7 @@ export function createAgentService({
     askUser(placeProvider.source),
     estimateStopDuration(),
     computeRoute(routeProvider),
+    askTripTimes(),
     proposeTrip(routeProvider),
   ])
 
@@ -110,6 +112,7 @@ export function createAgentService({
         },
         status: (text) => onStatus?.(text),
         ...(request.now && { localNow: { at: clock(), offset: offsetMinutes(request.now) } }),
+        ...(request.tripTimes && { confirmedTimes: request.tripTimes }),
         routes: new Map(),
         routed: (destination) => onRoute?.(destination),
       }
@@ -124,7 +127,7 @@ export function createAgentService({
             llm,
             instructions: SYSTEM_PROMPT,
             tools,
-            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow) }],
+            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, ctx.confirmedTimes) }],
             ctx,
             onText,
           },
@@ -136,7 +139,8 @@ export function createAgentService({
         const question: ChatTurn = { role: 'user', content: message }
         await store.append(userId, conversationId, [question, { role: 'assistant', content: remembered(parts) }])
 
-        outcome = card?.type === 'place-choices' ? 'asked' : card?.type === 'trip-plan' ? 'proposed' : 'answered'
+        // A question to the person, whether places or times, is 'asked'.
+        outcome = card?.type === 'place-choices' || card?.type === 'trip-times' ? 'asked' : card?.type === 'trip-plan' ? 'proposed' : 'answered'
         const known = places.recent(MAX_KNOWN_PLACES)
         return { parts, ...(known.length && { places: known }) }
       } catch (err) {

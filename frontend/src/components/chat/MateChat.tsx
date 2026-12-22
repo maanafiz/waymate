@@ -9,6 +9,7 @@ import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { PlaceChoices } from "./PlaceChoices";
 import { TripPlanBlock } from "./TripPlanBlock";
+import { TripTimesCard } from "./TripTimesCard";
 import type { Chat, ChatFailure } from "./use-chat";
 
 interface MateChatProps {
@@ -111,6 +112,12 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                 <div key={i} className="w-full">
                   {part.type === "place-choices" ? (
                     <PlaceChoices part={part} disabled={pending} onPick={(text) => void send(text)} />
+                  ) : part.type === "trip-times" ? (
+                    <TripTimesCard
+                      part={part}
+                      disabled={pending}
+                      onConfirm={(text, tripTimes) => void send(text, { tripTimes })}
+                    />
                   ) : (
                     <TripPlanBlock
                       part={part}

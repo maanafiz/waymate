@@ -113,6 +113,7 @@ describe('tool loop', () => {
       call('ask_user', { question: 'Which?', placeIds: ['p1'] }),
       call('compute_route', { from: 'here', to: 'p1' }),
       call('propose_trip', { from: 'here', to: 'p1' }),
+      call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
       call('search_nearby_places', { query: 'gas station', destination: 'p1' }),
     ]
     for (const guess of guesses) {
@@ -192,7 +193,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'propose_trip'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'ask_trip_times', 'propose_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)
@@ -267,7 +268,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-2',
+      promptVersion: 'agent-3',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,

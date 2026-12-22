@@ -2,7 +2,7 @@ import { useRef, useState } from "react"
 import type { Route } from "@/domain/route"
 import type { RoutePoint } from "@/domain/route"
 import { toast } from "sonner"
-import { CURRENT_LOCATION, type Trip, type TripRequest, type TripStatus } from "@/domain/trip"
+import { CURRENT_LOCATION, stopsFromLegs, type Trip, type TripRequest, type TripStatus } from "@/domain/trip"
 import type { LatLng } from "@/lib/geo"
 import { addressForStart } from "@/lib/reverse-geocode"
 import type { SavedTrip, TripService } from "@/services"
@@ -15,11 +15,11 @@ export interface DrivingTrip {
 
 /** The request that makes this route again (used to save the trip), or null if a stop has no coordinates. */
 function requestFromRoute(r: Route, from: RoutePoint | null): TripRequest | null {
-  const points = r.legs.flatMap((l) => (l.stop ? [l.stop] : []))
-  if (points.length !== r.legs.length) return null
+  const stops = stopsFromLegs(r.legs)
+  if (!stops) return null
   return {
     from: from ?? { ...r.origin, label: CURRENT_LOCATION, gps: true },
-    stops: points.slice(0, -1),
+    stops,
     to: r.destination,
     arriveBy: r.arriveBy,
   }
@@ -83,10 +83,10 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
    */
   function requestFor(t: Trip): TripRequest | null {
     const from = !t.from || t.from.gps ? (position ? { label: CURRENT_LOCATION, ...position, gps: true } : null) : t.from
-    const points = t.legs.flatMap((l) => (l.stop ? [l.stop] : []))
-    const to = points.at(-1)
-    if (!from || !to || points.length !== t.legs.length) return null
-    return { from, to, stops: points.slice(0, -1) }
+    const stops = stopsFromLegs(t.legs)
+    const to = t.legs.at(-1)?.stop
+    if (!from || !to || !stops) return null
+    return { from, to, stops }
   }
 
   async function showTripOnMap(t: Trip | null) {
@@ -173,13 +173,14 @@ export function useTripSession(service: TripService, onStarted: () => void, posi
    */
   async function reroute(arrivedLegs: number) {
     if (!driving || !position) throw new Error("No position to reroute from")
-    const stops = driving.route.legs.slice(arrivedLegs).flatMap((l) => (l.stop ? [l.stop] : []))
-    const to = stops.at(-1)
-    if (!to) throw new Error("Nothing left to reroute to")
+    const left = driving.route.legs.slice(arrivedLegs)
+    const stops = stopsFromLegs(left)
+    const to = left.at(-1)?.stop
+    if (!to || !stops) throw new Error("Nothing left to reroute to")
     const request: TripRequest = {
       // The trip keeps the address it started from; a typed start becomes "Current location".
       from: { label: driving.from?.gps ? driving.from.label : CURRENT_LOCATION, ...position, gps: true },
-      stops: stops.slice(0, -1),
+      stops,
       to,
       arriveBy: driving.route.arriveBy,
     }

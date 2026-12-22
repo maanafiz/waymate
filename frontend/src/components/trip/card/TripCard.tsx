@@ -3,16 +3,15 @@ import { RouteIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { StepTimeline } from "@/components/shared/StepTimeline"
-import { fmtTime } from "@/lib/format"
+import { fmtTime, formatDuration } from "@/lib/format"
 import { CURRENT_LOCATION, type RouteLeg } from "@/domain/trip"
 import { useHasPassed } from "./use-has-passed"
 
-export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes">
+export type TripCardLeg = Pick<RouteLeg, "label" | "distanceKm" | "minutes" | "plannedMinutes">
 
 /** When the trip happens. Decides the wording, the circles and the red leave time. */
 export type TripTiming =
-  /** `stopMinutes` is time spent stopped on the way, when known; the arrival includes it. */
-  | { kind: "now"; stopMinutes?: number }
+  | { kind: "now" }
   | { kind: "scheduled"; leaveAt: Date }
   | { kind: "completed"; leftAt: Date }
 
@@ -48,7 +47,8 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
 
   const totalKm = Math.round(legs.reduce((s, l) => s + l.distanceKm, 0) * 10) / 10
   const totalMinutes = legs.reduce((s, l) => s + l.minutes, 0)
-  const stopMinutes = timing.kind === "now" ? (timing.stopMinutes ?? 0) : 0
+  // A planned trip arrives after its stays at the stops too; a finished one only shows when it left.
+  const stopMinutes = done ? 0 : legs.reduce((s, l) => s + (l.plannedMinutes ?? 0), 0)
   const arriveAt = new Date(start.getTime() + (totalMinutes + stopMinutes) * 60000)
   const source = from ?? CURRENT_LOCATION
 
@@ -76,7 +76,7 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
           },
           ...legs.map((leg, i) => ({
             title: leg.label,
-            sub: `${leg.distanceKm} km · ${leg.minutes} min`,
+            sub: `${leg.distanceKm} km · ${leg.minutes} min${leg.plannedMinutes !== undefined && i < legs.length - 1 ? ` · stay ${formatDuration(leg.plannedMinutes)}` : ""}`,
             trailing:
               i === legs.length - 1 ? (
                 <span className="font-semibold text-primary">

@@ -1,26 +1,29 @@
-// compute_route: legs, km, minutes and the arrive-by check, through the route provider. All maths is in code.
+// compute_route: legs, km, minutes, the stops and the trip's times, through the route provider. All maths is in code.
 import type { RouteProvider } from '../../../providers/routeProvider.js'
-import { minutesUntil } from '../localTime.js'
+import type { ArrivalCheck } from '../agent.schemas.js'
+import { findRoute, planArrival, resolveTimes, resolveTrip, stopTimes, tripArgs } from '../tripPlanning.js'
 import { defineTool } from './registry.js'
-import { checkArrival, findRoute, resolveTrip, TIME_PASSED, tripArgs } from '../tripPlanning.js'
 
 export const computeRoute = (provider: RouteProvider) =>
   defineTool({
     name: 'compute_route',
     description:
-      'Drive time, distance and, leaving now, arrival time for a trip with its stops. With arriveBy, also the minutes to spare or late.',
+      'Drive time, distance and the trip\'s times, with its stops: when it arrives leaving now or at the time the person said, or the latest it can leave for an arrive-by time, and the minutes to spare or late. Stops without a time the person gave use an estimate.',
     status: 'Working out the route…',
     args: tripArgs,
     async run(args, ctx) {
       const trip = resolveTrip(args, ctx)
       if ('invalid' in trip) return trip
+      const times = resolveTimes(args, trip.stops, ctx)
+      if ('error' in times) return { error: times.error, retryable: false }
       const route = await findRoute(provider, trip.request, trip.destination, ctx)
 
       const driveMinutes = Math.round(route.totalMinutes)
-      const stopMinutes = trip.stops.reduce((sum, s) => sum + s.minutes, 0)
+      const stops = stopTimes(times)
+      const stopMinutes = stops.reduce((sum, s) => sum + s.minutes, 0)
       const { localNow } = ctx
-      const check = checkArrival(args.arriveBy, driveMinutes + stopMinutes, stopMinutes, localNow)
-      const passed = args.arriveBy && localNow && minutesUntil(args.arriveBy, localNow.at, localNow.offset) === null
+      // A time not settled yet is worked out as leaving now, and the model is told so.
+      const check = planArrival(times.anchor ?? { type: 'leave', at: 'now' }, times.arriveBy, driveMinutes + stopMinutes, stopMinutes, localNow)
       return {
         output: {
           driveMinutes,
@@ -28,19 +31,23 @@ export const computeRoute = (provider: RouteProvider) =>
           totalMinutes: driveMinutes + stopMinutes,
           km: route.totalKm,
           legs: route.stops.map((s) => ({ to: s.label, km: s.legKm, minutes: s.legMinutes })),
-          stops: trip.stops,
-          ...(check
-            ? {
-                // "14:36", or with the date when that is another day.
-                arrival: check.at.slice(0, 10) === localDate(localNow!) ? check.at.slice(11, 16) : `${check.at.slice(11, 16)} on ${check.at.slice(0, 10)}`,
-                ...(check.spareMinutes !== undefined && { spareMinutes: check.spareMinutes }),
-                ...(check.lateMinutes !== undefined && { lateMinutes: check.lateMinutes }),
-              }
-            : { arrival: "Unknown: the person's local time is not available" }),
-          ...(passed && { problem: TIME_PASSED }),
+          stops,
+          ...(check && localNow ? timesFor(check, localNow) : { arrival: "Unknown: the person's local time is not available" }),
+          ...(times.unclear && { timeNotSettled: 'The time the person mentioned is not exact, so this assumes leaving now.' }),
+          ...(times.problem && { problem: times.problem }),
         },
       }
     },
   })
 
-const localDate = ({ at, offset }: { at: Date; offset: number }) => new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10)
+/** The check as the model reads it: "14:36", or with the date when that is another day. */
+function timesFor(check: ArrivalCheck, { at, offset }: { at: Date; offset: number }) {
+  const today = new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10)
+  const clock = (iso: string) => (iso.slice(0, 10) === today ? iso.slice(11, 16) : `${iso.slice(11, 16)} on ${iso.slice(0, 10)}`)
+  return {
+    leave: check.leaveBy ? `by ${clock(check.leaveBy)}` : check.leaveAt ? clock(check.leaveAt) : 'now',
+    arrival: clock(check.at),
+    ...(check.spareMinutes !== undefined && { spareMinutes: check.spareMinutes }),
+    ...(check.lateMinutes !== undefined && { lateMinutes: check.lateMinutes }),
+  }
+}

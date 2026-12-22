@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, MapPin, Plus } from "lucide-react"
 
+import { MinutesStepper } from "@/components/shared/MinutesStepper"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { fieldClass, placeInputClass } from "./form-style"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
@@ -34,8 +35,8 @@ export function StopsEditor({
   return (
     <>
       {stops.map((stop, i) => (
+        <div key={stop.id} className="flex flex-col gap-2">
         <PlaceInput
-          key={stop.id}
           className={fieldClass}
           inputClassName={placeInputClass}
           icon={<MapPin className="size-4 text-brand-amber" />}
@@ -44,7 +45,7 @@ export function StopsEditor({
           places={places}
           value={stop}
           onChange={(v) =>
-            onChange(stops.map((s) => (s.id === stop.id ? { id: s.id, ...v } : s)))
+            onChange(stops.map((s) => (s.id === stop.id ? { id: s.id, minutes: s.minutes, ...v } : s)))
           }
           error={pickError(stop, `stops.${i}`)}
           trailing={
@@ -76,6 +77,15 @@ export function StopsEditor({
             </>
           }
         />
+          <div className="flex items-center justify-between pl-4 pr-1">
+            <span className="type-meta text-muted-foreground">Time at stop {i + 1}</span>
+            <MinutesStepper
+              name={`stop ${i + 1}`}
+              value={stop.minutes}
+              onChange={(minutes) => onChange(stops.map((s) => (s.id === stop.id ? { ...s, minutes } : s)))}
+            />
+          </div>
+        </div>
       ))}
 
       <button

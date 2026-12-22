@@ -78,6 +78,11 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [],
           : `Unknown place id "${id}". Use ids from a tool result or the context.`,
       }
     },
+    /** The id of a place the model can use, by the provider's place id. */
+    idOf: (placeId: string): string | undefined => {
+      const id = ids.get(placeId)
+      return id && !pending.has(id) ? id : undefined
+    },
     /** The places used last, newest first. */
     recent: (limit: number): KnownPlace[] => [...used].reverse().slice(0, limit).map((id) => byId.get(id)!),
     /** Every place with its id, for the model's context. */

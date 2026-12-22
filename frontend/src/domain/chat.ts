@@ -14,15 +14,35 @@ export interface PlaceChoice extends ChatPlace {
   distanceM: number | null
 }
 
-/** Arrival if the trip leaves when Mate answered, worked out by the server's code. */
+/** The trip's times, worked out by the server's code from the route, the stop times and the person's clock. */
 export interface ArrivalCheck {
-  /** ISO time with its offset. */
+  /** When the trip arrives, leaving at the planned time. ISO time with its offset. */
   at: string
+  /** The planned departure, when it is not now. */
+  leaveAt?: string
+  /** With an arrive-by time: the latest the trip can leave. */
+  leaveBy?: string
   /** Minutes spent stopped, already part of `at`. */
   stopMinutes: number
   /** With an "arrive by" time, one of these two. */
   spareMinutes?: number
   lateMinutes?: number
+}
+
+/** When a trip runs: leaving now or at "HH:mm", or arriving by "HH:mm". */
+export type TimeAnchor = { type: "leave"; at: "now" | string } | { type: "arriveBy"; time: string }
+
+/** The times the person set on the trip times card, sent with the next message. */
+export interface ConfirmedTimes {
+  stops: { placeId: string; minutes: number }[]
+  anchor: TimeAnchor
+}
+
+/** A stop on the trip times card, with what is known or an estimate. */
+export interface TimesStop {
+  placeId: string
+  name: string
+  minutes: number
 }
 
 /**
@@ -33,6 +53,12 @@ export type MessagePart =
   | { type: "text"; text: string }
   /** Places to choose from. Tapping one sends it back as the next message. */
   | { type: "place-choices"; question: string; places: PlaceChoice[]; source: string }
+  /** The times a trip still needs. A null time is for the person to choose. Confirming sends them with the next message. */
+  | {
+      type: "trip-times"
+      stops: TimesStop[]
+      anchor: { type: "leave"; at: "now" | string | null } | { type: "arriveBy"; time: string | null }
+    }
   /**
    * A trip Mate suggests. Places and times only: the app resolves the route
    * itself with TripService, so the model never supplies coordinates.

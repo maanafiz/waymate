@@ -1,4 +1,4 @@
-import type { AgentReply, ChatPlace } from "@/domain/chat"
+import type { AgentReply, ChatPlace, ConfirmedTimes } from "@/domain/chat"
 import type { LatLng } from "@/lib/geo"
 
 /**
@@ -14,6 +14,8 @@ export interface ChatAgent {
     location?: LatLng
     /** Places found earlier in this conversation. */
     places?: ChatPlace[]
+    /** Times the person just confirmed on the trip times card. */
+    tripTimes?: ConfirmedTimes
     signal?: AbortSignal
     /** Pieces of the reply as they arrive. The resolved reply is the final version. */
     onText?: (text: string) => void

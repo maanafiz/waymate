@@ -70,6 +70,7 @@ export interface TripStops {
   legKm: number;
   legMinutes: number;
   lng: number;
+  plannedMinutes: number | null;
   position: number;
   steps: ColumnType<import("../../shared/schemas.js").RouteStep[], string, string>;
   tripId: string;
