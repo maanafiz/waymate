@@ -24,9 +24,9 @@ const destination: PlaceQuestion = {
   places: [place("m1", "Avalon Mall"), place("m2", "Avalon Mall Parking")],
 }
 
-function show(questions: PlaceQuestion[], disabled = false) {
+function show(questions: PlaceQuestion[], disabled = false, onOther = vi.fn()) {
   const onPick = vi.fn()
-  render(<PlaceChoices part={{ type: "place-choices", questions, source: "google" }} disabled={disabled} onPick={onPick} />)
+  render(<PlaceChoices part={{ type: "place-choices", questions, source: "google" }} disabled={disabled} onPick={onPick} onOther={onOther} />)
   return onPick
 }
 /** The place's button, by its name alone ("Signal Hill" is not "Signal Hill Rd"). */
@@ -88,12 +88,16 @@ describe("PlaceChoices", () => {
     expect(onPick.mock.calls[0][0]).toBe("Stop 1: Irving · Stop 2: Tim Hortons")
   })
 
-  it("closes on Something else, sending nothing, so they can type instead", () => {
-    const onPick = show([start, destination])
+  it("keeps the places on Something else, sending nothing, and asks for the chat box", () => {
+    const onOther = vi.fn()
+    const onPick = show([start, destination], false, onOther)
     fireEvent.click(screen.getByRole("button", { name: "Something else" }))
+    expect(onOther).toHaveBeenCalled()
     expect(onPick).not.toHaveBeenCalled()
-    expect(screen.queryByText("Which Signal Hill?")).toBeNull()
-    expect(screen.getByText(/in your own words/)).toBeTruthy()
+    expect(screen.getByText("Which Signal Hill?")).toBeTruthy()
+    expect(screen.getByText("Type what you mean below.")).toBeTruthy()
+    tap("Signal Hill")
+    expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
   })
 
   it("sends an older card's pick as words only", () => {

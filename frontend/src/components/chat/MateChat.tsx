@@ -41,6 +41,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     submit: onSubmit,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -70,6 +71,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
           )}
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
+              ref={inputRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Ask Mate…"
@@ -115,6 +117,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                       part={part}
                       disabled={pending}
                       onPick={(text, placeChoices) => void send(text, { placeChoices })}
+                      onOther={() => inputRef.current?.focus()}
                     />
                   ) : part.type === "trip-times" ? (
                     <TripTimesCard
