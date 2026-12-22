@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { RouteIcon, SendIcon } from "lucide-react";
+import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/shared/Panel";
@@ -42,7 +42,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     submit: onSubmit,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -72,22 +71,29 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
           )}
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
-              ref={inputRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Ask Mate…"
               aria-label="Message Mate"
               className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <Button
-              type="submit"
-              size="icon"
-              className="size-9 rounded-full"
-              aria-label="Send"
-              disabled={!draft.trim() || pending}
-            >
-              <SendIcon />
-            </Button>
+            {/* Keys keep these two separate elements, so a tap on Stop can never submit the form. */}
+            {pending ? (
+              <Button key="stop" type="button" size="icon" className="size-9 rounded-full" aria-label="Stop" onClick={cancel}>
+                <SquareIcon className="fill-current" />
+              </Button>
+            ) : (
+              <Button
+                key="send"
+                type="submit"
+                size="icon"
+                className="size-9 rounded-full"
+                aria-label="Send"
+                disabled={!draft.trim()}
+              >
+                <SendIcon />
+              </Button>
+            )}
           </form>
         </div>
       }
@@ -118,7 +124,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                       part={part}
                       disabled={pending}
                       onPick={(text, placeChoices) => void send(text, { placeChoices })}
-                      onOther={() => inputRef.current?.focus()}
                     />
                   ) : part.type === "trip-times" ? (
                     <TripTimesCard
@@ -139,7 +144,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
             )}
           </div>
         ))}
-        {pending && <ToolProgress steps={steps} streaming={streaming} onStop={cancel} />}
+        {pending && <ToolProgress steps={steps} streaming={streaming} />}
         {error && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="type-body text-destructive">
