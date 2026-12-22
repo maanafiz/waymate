@@ -129,3 +129,57 @@ describe("parseChatPlaces", () => {
     expect(parseChatPlaces("nothing")).toEqual([])
   })
 })
+
+describe("parseMessageParts: trip times card", () => {
+  const stops = [{ placeId: "g2", name: "Avalon Mall", minutes: 60 }]
+  const first = (part: object) => parseMessageParts([part])[0]
+
+  it("keeps a readable card, with a time to choose left empty", () => {
+    for (const anchor of [
+      { type: "leave", at: "now" },
+      { type: "leave", at: "15:00" },
+      { type: "leave", at: null },
+      { type: "arriveBy", time: "16:30" },
+      { type: "arriveBy", time: null },
+    ]) {
+      expect(first({ type: "trip-times", stops, anchor })).toEqual({ type: "trip-times", stops, anchor })
+    }
+  })
+
+  it("turns a card it cannot read into plain text", () => {
+    for (const bad of [
+      { stops, anchor: { type: "leave", at: "soon" } },
+      { stops, anchor: { type: "arriveBy", time: "25:00" } },
+      { stops: [{ ...stops[0], minutes: 241 }], anchor: { type: "leave", at: "now" } },
+      { stops: [{ ...stops[0], name: "" }], anchor: { type: "leave", at: "now" } },
+      { stops: "all", anchor: { type: "leave", at: "now" } },
+    ]) {
+      expect(first({ type: "trip-times", ...bad })).toEqual({ type: "text", text: "Mate asked about the times, but I couldn't read them." })
+    }
+  })
+})
+
+describe("parseMessageParts: times on the trip plan", () => {
+  it("keeps each stop's minutes, and drops a number the app would not accept", () => {
+    const request = { ...plan, stops: [{ ...at("Fuel"), minutes: 10 }, { ...at("Mall"), minutes: 999 }] }
+    const [p] = parseMessageParts([{ type: "trip-plan", request }])
+    expect(p.type === "trip-plan" && p.request.stops).toEqual([{ ...at("Fuel"), minutes: 10 }, at("Mall")])
+  })
+
+  it("keeps the leave-by and leave-at times of the check", () => {
+    const arrival = {
+      at: "2026-12-21T16:30:00-03:30",
+      leaveBy: "2026-12-21T15:40:00-03:30",
+      leaveAt: "nonsense",
+      stopMinutes: 30,
+      spareMinutes: 95,
+    }
+    const [p] = parseMessageParts([{ type: "trip-plan", request: plan, arrival }])
+    expect(p.type === "trip-plan" && p.arrival).toEqual({
+      at: arrival.at,
+      leaveBy: arrival.leaveBy,
+      stopMinutes: 30,
+      spareMinutes: 95,
+    })
+  })
+})

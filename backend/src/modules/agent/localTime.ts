@@ -36,3 +36,9 @@ export function minutesUntil(hhmm: string, at: Date, offset: number): number | n
   const ahead = (hours * 60 + minutes - now + 1440) % 1440
   return ahead <= ARRIVE_WITHIN_MINUTES ? ahead : null
 }
+
+/** The person's clock `minutes` from the start of this minute, as 24-hour HH:mm. */
+export function clockAfter(at: Date, offset: number, minutes: number): string {
+  const start = Math.floor(at.getTime() / MINUTE) * MINUTE
+  return new Date(start + (offset + minutes) * MINUTE).toISOString().slice(11, 16)
+}

@@ -12,7 +12,7 @@ export const httpChatAgent: ChatAgent = {
   suggestions: [
     "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
   ],
-  async send({ conversationId, message, location, places, signal, onText, onStatus }) {
+  async send({ conversationId, message, location, places, tripTimes, signal, onText, onStatus }) {
     let reply: AgentReply | undefined
     await postEvents(
       "/api/chat",
@@ -22,6 +22,7 @@ export const httpChatAgent: ChatAgent = {
         now: localIso(new Date()),
         ...(location && { location: { lat: location.lat, lng: location.lng } }),
         ...(places && places.length > 0 && { places }),
+        ...(tripTimes && { tripTimes }),
       },
       (event, data) => {
         if (event === "delta" || event === "status") {
