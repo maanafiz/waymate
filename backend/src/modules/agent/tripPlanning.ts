@@ -12,7 +12,7 @@ import type { RunContext } from './tools/registry.js'
 const TODAY = 'Trips can only be planned for today.'
 
 export const tripArgs = z.object({
-  from: z.string().describe('The start: "here" (only when startLocation is available) or a place id'),
+  start: z.string().describe(`The trip's start: "here" (only when startLocation is available) or a place id`),
   stops: z
     .array(
       z.object({
@@ -26,7 +26,7 @@ export const tripArgs = z.object({
     .max(8)
     .default([])
     .describe('Stops on the way, in order'),
-  to: z.string().describe('The destination: a place id, or "here" (only when startLocation is available)'),
+  destination: z.string().describe(`The trip's destination: a place id, or "here" (only when startLocation is available)`),
   leaveAt: hhmm.optional().describe(`24-hour HH:mm, only if said exactly; "at 3" is the next 3 o'clock`),
   leaveInMinutes: z
     .number()
@@ -74,14 +74,14 @@ export interface TripStop {
 export const NO_HERE = 'startLocation is "not available", so "here" cannot be used: use a place id, or ask the person where they mean.'
 
 /** The trip behind the ids, or what was wrong with them. */
-export function resolveTrip({ from, stops, to }: Pick<TripArgs, 'from' | 'stops' | 'to'>, ctx: RunContext) {
+export function resolveTrip({ start: startId, stops, destination: destinationId }: Pick<TripArgs, 'start' | 'stops' | 'destination'>, ctx: RunContext) {
   const unknown = (id: string) => ctx.places.refuse(id)
   const noLocation = { invalid: NO_HERE }
-  const start = ctx.places.start(from)
-  if (!start) return from === HERE ? noLocation : unknown(from)
+  const start = ctx.places.start(startId)
+  if (!start) return startId === HERE ? noLocation : unknown(startId)
   const points: KnownPlace[] = []
   // "here" works in every slot: a stop or the destination can be where the person is now ("come back here").
-  for (const id of [...stops.map((s) => s.id), to]) {
+  for (const id of [...stops.map((s) => s.id), destinationId]) {
     const place = id === HERE ? ctx.places.here() : ctx.places.get(id)
     if (!place) return id === HERE ? noLocation : unknown(id)
     points.push(place)

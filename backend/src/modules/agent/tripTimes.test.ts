@@ -29,7 +29,7 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
   ...extra,
 })
 // Salon is p1, Avalon Mall p2 and Irving p3: the client's places get ids in the order sent.
-const trip = (args: object = {}) => ({ from: 'here', stops: [{ id: 'p2', kind: 'other' }], to: 'p1', ...args })
+const trip = (args: object = {}) => ({ start: 'here', stops: [{ id: 'p2', kind: 'other' }], destination: 'p1', ...args })
 const mallFor = (minutes: number) => ({ stops: [{ id: 'p2', kind: 'other', minutes }] })
 
 function setup(llm: LlmProvider, minutes = 20) {

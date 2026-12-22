@@ -59,7 +59,7 @@ describe('SYSTEM_PROMPT', () => {
         'You are Mate, the trip planner inside Waymate, a driving app. Help the person plan one trip for today: a start, a destination, any stops, and when they leave or must arrive.',
         '',
         'Work in this order:',
-        '1. Places: the start, then the destination, then the stops. If they name no start, use "here" when startLocation is available; otherwise ask where they are starting. Find every other place with search_places. When they must choose between places, use ask_user.',
+        '1. Places: settle the start, then the destination, then the stops. If they name no start, use "here" when startLocation is available; otherwise ask where they are starting. Find every other place with search_places. When places need a choice, ask about all of them you can on one ask_user card.',
         '2. Times: pass the times they said. If a stop has no exact time, or a time they mentioned is vague, use ask_trip_times. If they mentioned no time, they leave now.',
         '3. Card: call propose_trip. The person checks it and starts the trip; you cannot save or start it.',
         '',

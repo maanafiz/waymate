@@ -39,12 +39,12 @@ const DESCRIPTIONS: Record<string, string> = {
 }
 
 const TRIP_FIELDS: [string[], string][] = [
-  [['from'], 'The start: "here" (only when startLocation is available) or a place id'],
+  [['start'], `The trip's start: "here" (only when startLocation is available) or a place id`],
   [['stops'], 'Stops on the way, in order'],
   [['stops', '[]', 'id'], 'A place id, or "here" (only when startLocation is available). Never made up'],
   [['stops', '[]', 'kind'], 'What the stop is for; sets the estimate when no time was given'],
   [['stops', '[]', 'minutes'], 'Exact minutes they said ("half an hour" is 30); leave out if they did not say, or said it vaguely'],
-  [['to'], 'The destination: a place id, or "here" (only when startLocation is available)'],
+  [['destination'], `The trip's destination: a place id, or "here" (only when startLocation is available)`],
   [['leaveAt'], '24-hour HH:mm, only if said exactly; "at 3" is the next 3 o\'clock'],
   [['arriveBy'], '24-hour HH:mm, only if said exactly; "by 4" is the next 4 o\'clock'],
   [['leaveInMinutes'], 'If they said "in N minutes"; the app works out the clock time'],
@@ -67,7 +67,10 @@ describe('tool definitions the model receives', () => {
 
   it('search_places: the approved fields, and no near or alongRoute', () => {
     assert.equal(field('search_places', ['query']), 'As the person said it, e.g. "Avalon Mall", "gas station"')
-    assert.equal(field('search_places', ['placeIs']), '"name" for a specific place or address; "type" for a kind of place')
+    assert.equal(
+      field('search_places', ['placeIs']),
+      '"name" for one specific place or address (e.g. "Avalon Mall", "25 Wadland Crescent"); "type" for a kind of place, or a chain or brand with many branches (e.g. "gas station", "salon", "Tim Hortons", "Irving")',
+    )
     assert.equal(field('search_places', ['slot']), 'The part of the trip it is for: "start", "destination" or "stop"')
     assert.equal(field('search_places', ['start']), 'The id you already have for the trip\'s start (a place id, or "here" only when startLocation is available)')
     assert.equal(field('search_places', ['destination']), 'The id you already have for the trip\'s destination (a place id, or "here" only when startLocation is available)')
@@ -77,9 +80,9 @@ describe('tool definitions the model receives', () => {
     assert.deepEqual(params.required.sort(), ['placeIs', 'query', 'slot'])
   })
 
-  it('ask_user: up to ten questions, ids never made up', () => {
+  it('ask_user: up to nine questions, ids never made up', () => {
     const params = tool('ask_user').parameters as any
-    assert.equal(params.properties.questions.maxItems, 10)
+    assert.equal(params.properties.questions.maxItems, 9)
     assert.match(field('ask_user', ['questions', '[]', 'placeIds']), /Never made up/)
   })
 

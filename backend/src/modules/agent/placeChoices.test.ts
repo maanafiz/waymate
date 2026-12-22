@@ -28,9 +28,9 @@ const known = (req: Parameters<LlmProvider['reply']>[0], name: string) =>
   contextOf(req).knownPlaces.find((p: { name: string }) => p.name === name)?.id ?? assert.fail(`${name} is not known`)
 
 const trip = (req: Parameters<LlmProvider['reply']>[0], stop: string) => ({
-  from: known(req, 'Signal Hill'),
+  start: known(req, 'Signal Hill'),
   stops: [{ id: stop, kind: 'fuel' }],
-  to: known(req, 'Avalon Mall'),
+  destination: known(req, 'Avalon Mall'),
 })
 
 describe('the place choices card across a conversation', () => {

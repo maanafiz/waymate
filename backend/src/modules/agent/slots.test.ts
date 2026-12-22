@@ -51,14 +51,14 @@ const herePoint = { label: '9 Elm Pl', ...here }
 
 describe('"here" in every slot', () => {
   it('is the destination: a round trip back to where the person is', async () => {
-    const { reply } = run([{ toolCalls: [call('propose_trip', { from: 'p1', to: 'here' })] }], { places: [mall] })
+    const { reply } = run([{ toolCalls: [call('propose_trip', { start: 'p1', destination: 'here' })] }], { places: [mall] })
     const trip = plan(await reply)
     assert.equal(trip.from.label, 'Avalon Mall')
     assert.deepEqual(trip.to, herePoint)
   })
 
   it('is a stop on the way', async () => {
-    const { reply, routes } = run([{ toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'here', minutes: 10 }], to: 'p2' })] }], {
+    const { reply, routes } = run([{ toolCalls: [call('propose_trip', { start: 'p1', stops: [{ id: 'here', minutes: 10 }], destination: 'p2' })] }], {
       places: [mall, salonPlace],
     })
     const trip = plan(await reply)
@@ -67,7 +67,7 @@ describe('"here" in every slot', () => {
   })
 
   it('is the start and the end, with a stop between: "come back here"', async () => {
-    const { reply } = run([{ toolCalls: [call('propose_trip', { from: 'here', stops: [{ id: 'p1', minutes: 30 }], to: 'here' })] }], { places: [mall] })
+    const { reply } = run([{ toolCalls: [call('propose_trip', { start: 'here', stops: [{ id: 'p1', minutes: 30 }], destination: 'here' })] }], { places: [mall] })
     const trip = plan(await reply)
     assert.equal(trip.from.gps, true)
     assert.deepEqual(trip.to, herePoint)
@@ -76,9 +76,9 @@ describe('"here" in every slot', () => {
 
   it('is refused in any slot without the person’s location', async () => {
     for (const args of [
-      { from: 'here', to: 'p1' },
-      { from: 'p1', stops: [{ id: 'here', minutes: 10 }], to: 'p1' },
-      { from: 'p1', to: 'here' },
+      { start: 'here', destination: 'p1' },
+      { start: 'p1', stops: [{ id: 'here', minutes: 10 }], destination: 'p1' },
+      { start: 'p1', destination: 'here' },
     ]) {
       const { reply, requests } = run([{ toolCalls: [call('propose_trip', args)] }, { text: 'Where are you?' }], { places: [mall], location: undefined })
       await reply
@@ -89,7 +89,7 @@ describe('"here" in every slot', () => {
   })
 
   it('keeps a confirmed time for a "here" stop', async () => {
-    const { reply } = run([{ toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'here' }], to: 'p2' })] }], {
+    const { reply } = run([{ toolCalls: [call('propose_trip', { start: 'p1', stops: [{ id: 'here' }], destination: 'p2' })] }], {
       places: [mall, salonPlace],
       tripTimes: { stops: [{ placeId: 'here', minutes: 25 }], anchor: { type: 'leave', at: 'now' } },
     })
@@ -101,7 +101,7 @@ describe('a named place and a kind of place in each slot', () => {
   it('finds a named start around the person, then uses it', async () => {
     const { reply, searches } = run([
       { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
-      { toolCalls: [call('propose_trip', { from: 'p1', to: 'here' })] },
+      { toolCalls: [call('propose_trip', { start: 'p1', destination: 'here' })] },
     ])
     const trip = plan(await reply)
     assert.deepEqual(searches, [{ text: 'Avalon Mall', near: here }])
@@ -111,7 +111,7 @@ describe('a named place and a kind of place in each slot', () => {
   it('finds a kind of place as the start, around the person', async () => {
     const { reply, searches } = run([
       { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'start' })] },
-      { toolCalls: [call('propose_trip', { from: 'p1', to: 'here' })] },
+      { toolCalls: [call('propose_trip', { start: 'p1', destination: 'here' })] },
     ])
     const trip = plan(await reply)
     assert.deepEqual(searches, [{ text: 'salon', near: here }])
@@ -123,7 +123,7 @@ describe('a named place and a kind of place in each slot', () => {
       [
         { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'stop' })] },
         { toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })] },
-        { toolCalls: [call('propose_trip', { from: 'here', stops: [{ id: 'p2', minutes: 30 }, { id: 'p3', minutes: 10 }], to: 'p1' })] },
+        { toolCalls: [call('propose_trip', { start: 'here', stops: [{ id: 'p2', minutes: 30 }, { id: 'p3', minutes: 10 }], destination: 'p1' })] },
       ],
       { places: [salonPlace] },
     )
@@ -152,7 +152,7 @@ describe('scripted conversations', () => {
       { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
       { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' })] },
       { toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'p1', destination: 'p2' })] },
-      { toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'p3', kind: 'fuel', minutes: 10 }], to: 'p2' })] },
+      { toolCalls: [call('propose_trip', { start: 'p1', stops: [{ id: 'p3', kind: 'fuel', minutes: 10 }], destination: 'p2' })] },
     ], { message: 'start from Avalon Mall, then a salon, stop for gas' })
     const trip = plan(await reply)
     const mallAt = { lat: 47.5578, lng: -52.7391 }
@@ -171,7 +171,7 @@ describe('scripted conversations', () => {
       { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
       { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' })] },
       { toolCalls: [call('search_places', { query: '25 Wadland Crescent', placeIs: 'name', slot: 'stop' })] },
-      { toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'p3', minutes: 20 }], to: 'p2' })] },
+      { toolCalls: [call('propose_trip', { start: 'p1', stops: [{ id: 'p3', minutes: 20 }], destination: 'p2' })] },
     ])
     const trip = plan(await reply)
     assert.deepEqual(searches[2], { text: '25 Wadland Crescent', near: here })

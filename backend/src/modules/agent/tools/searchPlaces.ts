@@ -25,7 +25,11 @@ export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
 
 const args = z.object({
   query: z.string().trim().min(2).max(200).describe('As the person said it, e.g. "Avalon Mall", "gas station"'),
-  placeIs: z.enum(['name', 'type']).describe('"name" for a specific place or address; "type" for a kind of place'),
+  placeIs: z
+    .enum(['name', 'type'])
+    .describe(
+      '"name" for one specific place or address (e.g. "Avalon Mall", "25 Wadland Crescent"); "type" for a kind of place, or a chain or brand with many branches (e.g. "gas station", "salon", "Tim Hortons", "Irving")',
+    ),
   slot: placeSlot.describe('The part of the trip it is for: "start", "destination" or "stop"'),
   start: z.string().optional().describe(`The id you already have for the trip's start (${TRIP_ID})`),
   destination: z.string().optional().describe(`The id you already have for the trip's destination (${TRIP_ID})`),
@@ -70,7 +74,7 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
         if (!start || !destination) {
           return { invalid: 'A type of place for a stop is searched along the route: settle the start and destination first, then pass their ids as start and destination.' }
         }
-        const trip = resolveTrip({ from: start, stops: [], to: destination }, ctx)
+        const trip = resolveTrip({ start, stops: [], destination }, ctx)
         if ('invalid' in trip) return trip
         const route = await findRoute(routes, trip.request, trip.destination, ctx)
         ctx.spend()

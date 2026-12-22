@@ -29,9 +29,9 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
   ...extra,
 })
 const coffeeStop = [{ id: 'p2', kind: 'coffee' }]
-const route = (args: object = {}) => call('compute_route', { from: 'here', stops: coffeeStop, to: 'p1', ...args })
+const route = (args: object = {}) => call('compute_route', { start: 'here', stops: coffeeStop, destination: 'p1', ...args })
 // A card needs every stop's time, so this one says how long the coffee stop is.
-const propose = (args: object = {}) => call('propose_trip', { from: 'here', stops: [{ id: 'p2', kind: 'coffee', minutes: 15 }], to: 'p1', ...args })
+const propose = (args: object = {}) => call('propose_trip', { start: 'here', stops: [{ id: 'p2', kind: 'coffee', minutes: 15 }], destination: 'p1', ...args })
 
 function setup(llm: LlmProvider, routes: RouteProvider = fakeRoutes().provider, at = clock) {
   const { store, saved } = memoryStore()
@@ -303,6 +303,14 @@ describe('search_places', () => {
     assert.deepEqual(asked.along, [{ text: 'fuel', path: [here, mall], near: { label: 'Current location', ...here, gps: true } }])
     assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
     assert.equal(destinations[0].placeId, 'g1')
+  })
+
+  it('a chain for a stop counts as a type: Tim Hortons is searched along the route', async () => {
+    const { output, asked, routes } = await searchOutput({ query: 'Tim Hortons', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })
+    assert.equal(routes.length, 1)
+    assert.equal(asked.near.length, 0)
+    assert.deepEqual((asked.along as { text: string }[]).map((a) => a.text), ['Tim Hortons'])
+    assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
   })
 
   it('a type for a stop without a location: along the route between two ids', async () => {
