@@ -71,7 +71,7 @@ export interface TimesStop {
  */
 export type MessagePart =
   | { type: "text"; text: string }
-  /** Up to four questions about places, asked one at a time on one card. The picks go with the next message. */
+  /** Up to nine questions about places, asked one at a time on one card. The picks go with the next message. */
   | { type: "place-choices"; questions: PlaceQuestion[]; source: string }
   /** The times a trip still needs. A null time is for the person to choose. Confirming sends them with the next message. */
   | {
