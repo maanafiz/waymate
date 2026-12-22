@@ -107,6 +107,8 @@ export async function runToolLoop(
       invalid.set(key, attempts)
     }
     messages.push({ role: 'tool', results })
+    // The model sees these results next round, so the ids in them may be used from then on.
+    ctx.places.reveal()
   }
   stats.gaveUp = 'limit'
   throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't finish that. Try asking for less at once.")
