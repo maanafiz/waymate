@@ -10,7 +10,10 @@ export const proposeTrip = (provider: RouteProvider) =>
   defineTool({
     name: 'propose_trip',
     description:
-      'Show the person the planned trip as a card they can start. Use it once the start, the destination and any stops are settled, and every stop has an exact time and any time the person mentioned is exact (otherwise call ask_trip_times). This ends your turn.',
+      'Show the finished trip as a card the person can start. Use it once the start, the destination and every stop are settled places, every stop has an exact time and any time they mentioned is exact; otherwise it refuses and tells you to call ask_trip_times. ' +
+      'Pass the trip\'s places and the times they said. ' +
+      'This ends your turn. The card shows the stops with their minutes and, when the route and the person\'s local time are available, when to leave and when it arrives. ' +
+      'You cannot save or start the trip: the person does, from the card.',
     status: 'Checking the trip…',
     args: tripArgs,
     async run(args, ctx) {

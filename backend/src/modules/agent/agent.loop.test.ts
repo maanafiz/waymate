@@ -15,7 +15,7 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
 })
 const here = { lat: 47.57, lng: -52.73 }
 const malls = [place('g1', 'Avalon Mall'), place('g2', 'Village Mall', 47.55, -52.75)]
-const search = (query = 'mall') => call('geocode_place', { query })
+const search = (query = 'mall') => call('search_places', { query })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
@@ -63,6 +63,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm)
     await agent.chat('u1', request({ location: here }))
     assert.deepEqual(lastResults(requests[1].messages)[0].output, {
+      searchedNear: 'the person',
       places: [
         { id: 'p1', name: 'Avalon Mall', address: "Avalon Mall, St. John's", straightLineKm: 1.2 },
         { id: 'p2', name: 'Village Mall', address: "Village Mall, St. John's", straightLineKm: 1.2 },
@@ -75,7 +76,7 @@ describe('tool loop', () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'I found nothing.' })
     const { agent } = setup(llm, fakePlaces())
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { places: [] })
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "anywhere (the person's location is not known)", places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -114,7 +115,7 @@ describe('tool loop', () => {
       call('compute_route', { from: 'here', to: 'p1' }),
       call('propose_trip', { from: 'here', to: 'p1' }),
       call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
-      call('search_nearby_places', { query: 'gas station', destination: 'p1' }),
+      call('search_places', { query: 'gas station', alongRoute: { to: 'p1' } }),
     ]
     for (const guess of guesses) {
       // The search and a call using its first id, side by side in one round.
@@ -145,7 +146,7 @@ describe('tool loop', () => {
   })
 
   it('refuses unknown tools and bad arguments, and gives up after two repairs', async () => {
-    for (const bad of [call('save_trip', {}), call('propose_trip', { from: 'here', to: 'p1' }), call('geocode_place', 'not json'), call('ask_user', { question: 'Which?', placeIds: [] })]) {
+    for (const bad of [call('save_trip', {}), call('propose_trip', { from: 'here', to: 'p1' }), call('search_places', 'not json'), call('ask_user', { question: 'Which?', placeIds: [] })]) {
       const { llm, requests } = scriptedLlm({ toolCalls: [bad] }, { toolCalls: [bad] }, { toolCalls: [bad] })
       const { agent, saved } = setup(llm)
       await assert.rejects(agent.chat('u1', request()), (e: unknown) => e instanceof UpstreamError && e.status === 502)
@@ -193,7 +194,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'ask_trip_times', 'propose_trip'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['search_places', 'ask_user', 'compute_route', 'ask_trip_times', 'propose_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)
@@ -279,7 +280,7 @@ describe('run log', () => {
     assert.ok(latencyMs >= 0)
     assert.deepEqual(
       toolCalls.map(({ name, ok }) => [name, ok]),
-      [['geocode_place', true], ['unknown', false], ['ask_user', true]],
+      [['search_places', true], ['unknown', false], ['ask_user', true]],
     )
     assert.doesNotMatch(JSON.stringify(runs), /mall|Mall|Jane|47\./)
   })
