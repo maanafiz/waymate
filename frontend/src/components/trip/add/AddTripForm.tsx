@@ -60,7 +60,9 @@ export function AddTripForm({
         setTried(true)
         const start = useGps && position ? { label: gpsAddress ?? CURRENT_LOCATION, ...position, gps: true } : from.point
         if (!canSubmit || !start || !to.point) return
-        const stopPoints = stops.flatMap((s) => (s.point ? [s.point] : []))
+        const stopPoints = stops.flatMap((s) =>
+          s.point ? [s.minutes === undefined ? s.point : { ...s.point, minutes: s.minutes }] : [],
+        )
         onSubmit({
           from: start,
           to: to.point,
