@@ -57,14 +57,19 @@ describe('tool definitions the model receives', () => {
     assert.equal((tool('search_places').parameters as any).properties.alongRoute.properties.from.default, undefined)
   })
 
-  it('ask_user: when, what to pass, that it ends the turn and how the answer comes back', () => {
+  it('ask_user: when, several questions on one card, never a list in text, how the answer comes back', () => {
     const { description } = tool('ask_user')
-    assert.match(description, /Use it when more than one place could be meant/)
-    assert.match(description, /not for times \(use ask_trip_times\)/)
+    assert.match(description, /Use it whenever they must choose between places: a name that could mean more than one place, or several options for a stop/)
+    assert.match(description, /Ask about every place you can ask about now, together, one question per slot; they are shown in slot order \(start, destination, stops\)/)
+    assert.match(description, /Ask about stops only once the destination is settled/)
+    assert.match(description, /Never list places in your text for them to choose from/)
+    assert.match(description, /not for times|Not for times \(use ask_trip_times\)/)
     assert.match(description, /This ends your turn and returns nothing now/)
-    assert.match(description, /CONTEXT knownPlaces/)
+    assert.match(description, /CONTEXT as chosenPlaces \(slot and id\)/)
     assert.match(description, /they may answer in words instead/)
-    assert.match(field('ask_user', ['question']), /names the slot/)
+    assert.match(field('ask_user', ['questions', '[]', 'question']), /names the slot/)
+    assert.match(field('ask_user', ['questions', '[]', 'slot']), /"start", "destination" or "stop"/)
+    assert.match(field('ask_user', ['questions', '[]', 'stopIndex']), /For a stop only/)
   })
 
   it('compute_route: when, what comes back, and that the numbers are not the model\'s to change', () => {
@@ -98,7 +103,7 @@ describe('tool definitions the model receives', () => {
   it('says where every place id must come from, and that "here" works in every slot', () => {
     assert.match(field('search_places', ['near']), ID_SOURCE)
     assert.match(field('search_places', ['alongRoute', 'to']), /"here"/)
-    assert.match(field('ask_user', ['placeIds']), /Place ids \(p1, p2, \.\.\.\) from earlier tool results or the CONTEXT. Never made up/)
+    assert.match(field('ask_user', ['questions', '[]', 'placeIds']), /Place ids \(p1, p2, \.\.\.\) from earlier tool results or the CONTEXT. Never made up/)
     for (const name of ['compute_route', 'ask_trip_times', 'propose_trip']) {
       assert.match(field(name, ['from']), ID_SOURCE)
       assert.match(field(name, ['to']), ID_SOURCE)

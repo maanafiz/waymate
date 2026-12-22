@@ -123,7 +123,7 @@ export function createAgentService({
             llm,
             instructions: SYSTEM_PROMPT,
             tools,
-            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, ctx.confirmedTimes) }],
+            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, ctx.confirmedTimes, request.placeChoices) }],
             ctx,
             onText,
           },
