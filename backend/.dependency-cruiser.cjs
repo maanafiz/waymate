@@ -48,6 +48,13 @@ module.exports = {
       to: { path: '^src/providers/gemini/|node_modules/@google/genai/' },
     },
     {
+      name: 'llm-support-only-for-llm-adapters',
+      comment: 'providers/llm/ is shared support for the model adapters (deadline, contract test). Nothing else uses it.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/providers/(gemini|openai|llm)/' },
+      to: { path: '^src/providers/llm/' },
+    },
+    {
       name: 'modules-not-into-other-modules',
       comment: 'A feature never imports another feature. Shared contracts go in shared/.',
       severity: 'error',

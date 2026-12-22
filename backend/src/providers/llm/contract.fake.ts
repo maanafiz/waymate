@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { UpstreamError } from '../core/errors.js'
-import type { LlmMessage, LlmProvider, ToolDefinition } from './llmProvider.js'
+import { UpstreamError } from '../../core/errors.js'
+import type { LlmMessage, LlmProvider, ToolDefinition } from '../llmProvider.js'
 
 // What every model adapter must do with tools. Each adapter's test runs this with its vendor's wire format,
 // because the architecture rules stop one file from importing two adapters.

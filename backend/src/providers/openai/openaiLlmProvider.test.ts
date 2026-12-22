@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { UpstreamError } from '../../core/errors.js'
 import { createLogger } from '../../core/logger.js'
-import { llmContract, silent, sse, STATE, stream, tools } from '../llmContract.fake.js'
+import { llmContract, silent, sse, STATE, stream, tools } from '../llm/contract.fake.js'
 import { createOpenAiLlmProvider } from './openaiLlmProvider.js'
 
 // No network and no key: a fake fetch stands in for OpenAI.

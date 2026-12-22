@@ -5,7 +5,7 @@ import type { RouteProvider } from '../../../providers/routeProvider.js'
 import { HERE } from '../placeRegistry.js'
 import { describePlaces } from './geocodePlace.js'
 import { defineTool } from './registry.js'
-import { findRoute, resolveTrip } from './trip.js'
+import { findRoute, resolveTrip } from '../tripPlanning.js'
 
 export const searchNearbyPlaces = (places: PlaceProvider, routes: RouteProvider) =>
   defineTool({

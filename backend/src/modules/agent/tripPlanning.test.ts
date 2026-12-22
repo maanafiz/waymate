@@ -1,4 +1,4 @@
-// Route, arrival and trip-card tools with a scripted model and a fake route provider.
+// Trip planning (tripPlanning.ts) through the route, arrival and trip-card tools, with a scripted model and a fake route provider.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NoRouteError, UpstreamError } from '../../core/errors.js'

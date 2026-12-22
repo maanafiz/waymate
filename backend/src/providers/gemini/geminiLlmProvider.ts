@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
-import { llmDeadline } from '../llmDeadline.js'
+import { llmDeadline } from '../llm/deadline.js'
 import type { LlmMessage, LlmProvider, ToolCall } from '../llmProvider.js'
 
 const MAX_OUTPUT_TOKENS = 1000
