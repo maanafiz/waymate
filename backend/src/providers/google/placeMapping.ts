@@ -24,6 +24,9 @@ const TRANSIT_TYPES = new Set([
   'ferry_terminal',
   'park_and_ride',
 ])
+/** A place that is shut, for good or for now, is no use as a stop or a destination. A place with no status is kept. */
+const CLOSED = new Set(['CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY'])
+
 const ASKS_FOR_TRANSIT = /\b(bus|buses|stops?|stations?|terminals?|transit|trains?|ferry|ferries|taxis?|metrobus|subway)\b/i
 
 // The only code that knows Text Search's response shape. Fields are optional so one odd place cannot fail the rest.
@@ -34,12 +37,13 @@ const googlePlace = z.object({
   location: z.object({ latitude: z.number(), longitude: z.number() }).optional(),
   accessibilityOptions: z.object({ wheelchairAccessibleParking: z.boolean().optional() }).optional(),
   primaryType: z.string().optional(),
+  businessStatus: z.string().optional(),
 })
 export const googleSearchResponse = z.object({ places: z.array(googlePlace).default([]) })
 
 /**
  * Google's places in Google's order, at most MAX_RESULTS, dropping any without an id, a name or a location,
- * and transit stops unless `text` asks for transit.
+ * closed places, and transit stops unless `text` asks for transit.
  */
 export function mapSearchResults(
   raw: z.infer<typeof googleSearchResponse>,
@@ -50,6 +54,7 @@ export function mapSearchResults(
   return raw.places.flatMap((p): PlaceCandidate[] => {
     if (!p.id || !p.displayName?.text || !p.location) return []
     if (!keepTransit && p.primaryType && TRANSIT_TYPES.has(p.primaryType)) return []
+    if (p.businessStatus && CLOSED.has(p.businessStatus)) return []
     const point = { lat: p.location.latitude, lng: p.location.longitude }
     return [
       {

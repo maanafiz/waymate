@@ -19,6 +19,8 @@ const FIELD_MASK = [
   'places.location',
   'places.accessibilityOptions',
   'places.primaryType',
+  // Text Search Pro, like the fields above: dropping closed places costs nothing extra.
+  'places.businessStatus',
 ].join(',')
 /** Places near the user rank first. Soft: places further away still appear. 50 km is Google's maximum. */
 const BIAS_RADIUS_M = 50_000

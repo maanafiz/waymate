@@ -13,11 +13,9 @@ import type { AgentRun, RunLogStore, RunOutcome } from './runLog.js'
 import { askTripTimes } from './tools/askTripTimes.js'
 import { askUser } from './tools/askUser.js'
 import { computeRoute } from './tools/computeRoute.js'
-import { estimateStopDuration } from './tools/estimateStopDuration.js'
-import { geocodePlace } from './tools/geocodePlace.js'
 import { proposeTrip } from './tools/proposeTrip.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
-import { searchNearbyPlaces } from './tools/searchNearbyPlaces.js'
+import { searchPlaces } from './tools/searchPlaces.js'
 
 export { MAX_ROUNDS } from './agent.loop.js'
 
@@ -50,10 +48,8 @@ export function createAgentService({
   runMs?: number
 }) {
   const tools = createToolRegistry([
-    geocodePlace(placeProvider),
-    searchNearbyPlaces(placeProvider, routeProvider),
+    searchPlaces(placeProvider, routeProvider),
     askUser(placeProvider.source),
-    estimateStopDuration(),
     computeRoute(routeProvider),
     askTripTimes(),
     proposeTrip(routeProvider),

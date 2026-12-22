@@ -5,19 +5,15 @@ import { fakePlaces, fakeRoutes } from '../agent.fake.js'
 import { askTripTimes } from './askTripTimes.js'
 import { askUser } from './askUser.js'
 import { computeRoute } from './computeRoute.js'
-import { estimateStopDuration } from './estimateStopDuration.js'
-import { geocodePlace } from './geocodePlace.js'
 import { proposeTrip } from './proposeTrip.js'
 import { createToolRegistry } from './registry.js'
-import { searchNearbyPlaces } from './searchNearbyPlaces.js'
+import { searchPlaces } from './searchPlaces.js'
 
 const routes = fakeRoutes().provider
 const places = fakePlaces()
 const { definitions } = createToolRegistry([
-  geocodePlace(places),
-  searchNearbyPlaces(places, routes),
+  searchPlaces(places, routes),
   askUser('fake'),
-  estimateStopDuration(),
   computeRoute(routes),
   askTripTimes(),
   proposeTrip(routes),
@@ -31,33 +27,26 @@ const field = (name: string, path: string[]) => {
 const ID_SOURCE = /place id \(p1, p2, \.\.\.\) from an earlier tool result or the CONTEXT/
 
 describe('tool definitions the model receives', () => {
-  it('has exactly the seven tools', () => {
-    assert.deepEqual(definitions.map((d) => d.name), [
-      'geocode_place',
-      'search_nearby_places',
-      'ask_user',
-      'estimate_stop_duration',
-      'compute_route',
-      'ask_trip_times',
-      'propose_trip',
-    ])
+  it('has exactly the five tools', () => {
+    assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'ask_user', 'compute_route', 'ask_trip_times', 'propose_trip'])
   })
 
-  it('says geocode_place is how a named place gets an id', () => {
-    const { description } = tool('geocode_place')
+  it('says search_places hands out ids, where to look per slot, and that results are not sorted by distance', () => {
+    const { description } = tool('search_places')
     assert.match(description, /each with an id \(p1, p2, \.\.\.\)/)
-    assert.match(description, /needs an id from here before it can be a start, a stop or a destination/)
+    assert.match(description, /not sorted by distance/)
+    assert.doesNotMatch(description, /nearest first/)
+    assert.match(description, /alongRoute from the start to the destination/)
   })
 
   it('says where every place id must come from', () => {
-    assert.match(field('search_nearby_places', ['destination']), ID_SOURCE)
-    assert.match(field('search_nearby_places', ['destination']), /call geocode_place first/)
-    assert.match(field('search_nearby_places', ['from']), /"here"/)
+    assert.match(field('search_places', ['near']), /"here"/)
+    assert.match(field('search_places', ['alongRoute', 'to']), /"here"/)
     assert.match(field('ask_user', ['placeIds']), /Place ids \(p1, p2, \.\.\.\) from earlier tool results or the CONTEXT. Never made up/)
     for (const name of ['compute_route', 'ask_trip_times', 'propose_trip']) {
       assert.match(field(name, ['from']), ID_SOURCE)
       assert.match(field(name, ['to']), ID_SOURCE)
-      assert.match(field(name, ['to']), /call geocode_place first/)
+      assert.match(field(name, ['to']), /call search_places first/)
       assert.match(field(name, ['stops', '[]', 'id']), ID_SOURCE)
     }
   })

@@ -1,6 +1,6 @@
 import type { ChatReply, ConfirmedTimes } from './agent.schemas.js'
 import { localLabel } from './localTime.js'
-import type { PlaceRegistry } from './placeRegistry.js'
+import { HERE, type PlaceRegistry } from './placeRegistry.js'
 import type { RunContext } from './tools/registry.js'
 
 /** Bump when the text changes. Logged with every turn. */
@@ -10,9 +10,13 @@ export const SYSTEM_PROMPT = `You are Mate, the assistant inside Waymate, a driv
 
 Help the person describe their trip: where they are going, any stops, and when they need to leave or arrive. Ask for one missing detail at a time.
 
-Use your tools for anything about places. geocode_place finds a named place; search_nearby_places finds a kind of place near the person or on the way to a destination. A place is referred to by its id, such as p1. Only use ids from a tool result or from the context. When more than one place could be meant, use ask_user.
+Use search_places for anything about places: a name, an address or a kind of place. A place is referred to by its id, such as p1, or by "here" for where the person is now. "here" can be the start, a stop or the destination ("come back here"). Only use ids from a tool result or from the context. When more than one place could be meant, use ask_user.
 
-Settle the trip in this order: first the places (start, stops, destination), then the times, then the card.
+Settle the trip in this order: first the places, then the times, then the card.
+- Places, one slot at a time: the start first, then the destination, then the stops.
+- Start: "here" unless they name another start. To find a named start, search_places without near.
+- Destination: search_places near the start, for a name or a kind of place ("a salon").
+- Stops: a name or an address, search_places near the start. A kind of place ("gas", "coffee"), search_places alongRoute from the start to the destination.
 - Times: pass every time the person said to the tools. An exact clock time goes in leaveAt or arriveBy ("by 4" is the next 4 o'clock). A time from now ("in 30 minutes") goes in leaveInMinutes or arriveInMinutes: the app works out the clock time, never you. A time that is not exact ("this afternoon", "around 4") goes in vagueTime. How long they stay at a stop goes in that stop's minutes, only when they said it exactly.
 - If they said both when they leave and when they must arrive, pass both: the departure leads and the arrival is checked.
 - If a stop has no exact time, or a time they mentioned is not exact, call ask_trip_times: they set the times on a card. Otherwise skip it.
@@ -67,7 +71,7 @@ export function remembered(parts: Part[]): string {
 export function withContext(message: string, places: PlaceRegistry, localNow: RunContext['localNow'], confirmed?: ConfirmedTimes): string {
   // Only stops the model can name by id: a confirmed time for a place it cannot see is no use to it.
   const confirmedStops = (confirmed?.stops ?? []).flatMap((s) => {
-    const id = places.idOf(s.placeId)
+    const id = s.placeId === HERE ? HERE : places.idOf(s.placeId)
     return id ? [{ id, minutes: s.minutes }] : []
   })
   const confirmedTimes = confirmed && {
