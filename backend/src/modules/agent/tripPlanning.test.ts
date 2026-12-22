@@ -210,7 +210,7 @@ describe('the name of where the person is', () => {
 
     assert.deepEqual(positions, [here])
     assert.deepEqual(from, { label: '48 Kenmount Rd', ...here, gps: true })
-    assert.match(asked?.role === 'user' ? asked.content : '', /"here":"48 Kenmount Rd"/)
+    assert.match(asked?.role === 'user' ? asked.content : '', /"startLocation":"available: 48 Kenmount Rd"/)
     assert.match(saved[1].content, /^\(Trip shown: from 48 Kenmount Rd to Avalon Mall/)
   })
 
@@ -218,7 +218,7 @@ describe('the name of where the person is', () => {
     const { from, asked } = await turn(async () => null)
 
     assert.equal(from?.label, 'Current location')
-    assert.match(asked?.role === 'user' ? asked.content : '', /"here":"available"/)
+    assert.match(asked?.role === 'user' ? asked.content : '', /"startLocation":"available"/)
   })
 })
 
@@ -288,7 +288,7 @@ describe('search_places', () => {
   })
 
   it('searches along the route between two places', async () => {
-    const { output, asked, routes, destinations } = await searchOutput({ alongRoute: { to: 'p1' } })
+    const { output, asked, routes, destinations } = await searchOutput({ alongRoute: { from: 'here', to: 'p1' } })
     assert.equal(routes.length, 1)
     assert.equal(asked.near.length, 0)
     assert.deepEqual(asked.along, [
@@ -309,7 +309,7 @@ describe('search_places', () => {
   })
 
   it('refuses near and alongRoute together', async () => {
-    const { result, asked } = await searchOutput({ near: 'here', alongRoute: { to: 'p1' } })
+    const { result, asked } = await searchOutput({ near: 'here', alongRoute: { from: 'here', to: 'p1' } })
     assert.equal(result.isError, true)
     assert.match(String(result.output), /near or alongRoute, not both/)
     assert.deepEqual(asked, { near: [], along: [] })

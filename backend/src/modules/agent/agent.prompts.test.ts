@@ -19,14 +19,13 @@ describe('withContext', () => {
     assert.deepEqual(JSON.parse(line.replace(/^CONTEXT /, '')), {
       localTime: 'Monday 2026-12-21 14:05',
       startLocation: 'available: 230 Elizabeth Ave',
-      here: '230 Elizabeth Ave',
       knownPlaces: [{ id: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd' }],
     })
   })
 
   it('says only "available" for where the person is when the address is unknown', () => {
     const out = withContext('hi', createPlaceRegistry({ lat: 47.57, lng: -52.73 }), undefined)
-    assert.equal(out, 'CONTEXT {"startLocation":"available","here":"available"}\n\nhi')
+    assert.equal(out, 'CONTEXT {"startLocation":"available"}\n\nhi')
   })
 
   it('keeps a place name that gives orders inside the data line, however it is written', () => {
@@ -39,12 +38,29 @@ describe('withContext', () => {
 })
 
 describe('SYSTEM_PROMPT', () => {
-  it('tells the model to ask where the trip starts when the start location is not available', () => {
-    assert.match(
-      SYSTEM_PROMPT,
-      /If startLocation is "not available" and the person has not named a start, ask where they are starting before searching for anything else\. If they named a start, use it\./,
-    )
-    assert.match(SYSTEM_PROMPT, /whether their start location is available \(startLocation\)/)
+  it('has one rule for the start: named, else here when available, else ask', () => {
+    assert.match(SYSTEM_PROMPT, /The start: if the person names a start, use it\. Otherwise, if startLocation is available, the start is "here"/)
+    assert.match(SYSTEM_PROMPT, /If startLocation is "not available", ask where they are starting before searching for anything else\./)
+    assert.match(SYSTEM_PROMPT, /whether their start location is available \(startLocation, with its street address when known\)/)
+    // No unconditional "start from here", and no second signal for the location.
+    assert.doesNotMatch(SYSTEM_PROMPT, /If they name no start, start from "here"/)
+    assert.doesNotMatch(SYSTEM_PROMPT, /When the CONTEXT has "here"/)
+  })
+
+  it('asks with cards, places before times, instead of one detail at a time', () => {
+    assert.doesNotMatch(SYSTEM_PROMPT, /one missing detail at a time/)
+    assert.match(SYSTEM_PROMPT, /Settle the places before the times/)
+    assert.match(SYSTEM_PROMPT, /use a card \(ask_user for places, ask_trip_times for times\) rather than asking in your text/)
+  })
+
+  it('says what to do when the plan does not fit, there is no route, or the trip changes', () => {
+    assert.match(SYSTEM_PROMPT, /lateMinutes\), say how late it would be and offer to drop or shorten a stop or change the time/)
+    assert.match(SYSTEM_PROMPT, /If there is no driving route between the places, say so and ask what to change/)
+    assert.match(SYSTEM_PROMPT, /plan again from that trip, keep the times they already gave or confirmed, and show a new card/)
+  })
+
+  it('says what to do when a tool fails', () => {
+    assert.match(SYSTEM_PROMPT, /If a tool fails and says it is retryable, try it once more\. Otherwise tell the person briefly, keep the places already found, and suggest the Add Trip form/)
   })
 })
 

@@ -76,7 +76,7 @@ describe('tool loop', () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'I found nothing.' })
     const { agent } = setup(llm, fakePlaces())
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "anywhere (the person's location is not known)", places: [] })
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "anywhere, in any country (the person's location is not known)", places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -87,7 +87,7 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here, now: '2020-01-01T00:00:00-03:30', places: [known] }))
     assert.equal(
       requests[0].messages[0].role === 'user' && requests[0].messages[0].content,
-      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","startLocation":"available","here":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}]}\n\ntake me to the mall',
+      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","startLocation":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}]}\n\ntake me to the mall',
     )
     // Only the words are kept.
     assert.equal(saved[0].content, 'take me to the mall')
@@ -114,7 +114,7 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here, message: 'take me to Avalon Mall' }))
     assert.equal(
       requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
-      'CONTEXT {"startLocation":"available: 230 Elizabeth Ave","here":"230 Elizabeth Ave"}\n\ntake me to Avalon Mall',
+      'CONTEXT {"startLocation":"available: 230 Elizabeth Ave"}\n\ntake me to Avalon Mall',
     )
   })
 
@@ -153,7 +153,7 @@ describe('tool loop', () => {
       call('compute_route', { from: 'here', to: 'p1' }),
       call('propose_trip', { from: 'here', to: 'p1' }),
       call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
-      call('search_places', { query: 'gas station', alongRoute: { to: 'p1' } }),
+      call('search_places', { query: 'gas station', alongRoute: { from: 'here', to: 'p1' } }),
     ]
     for (const guess of guesses) {
       // The search and a call using its first id, side by side in one round.
