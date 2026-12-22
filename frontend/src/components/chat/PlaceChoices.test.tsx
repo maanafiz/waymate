@@ -24,9 +24,9 @@ const destination: PlaceQuestion = {
   places: [place("m1", "Avalon Mall"), place("m2", "Avalon Mall Parking")],
 }
 
-function show(questions: PlaceQuestion[], disabled = false, onOther = vi.fn()) {
+function show(questions: PlaceQuestion[], disabled = false) {
   const onPick = vi.fn()
-  render(<PlaceChoices part={{ type: "place-choices", questions, source: "google" }} disabled={disabled} onPick={onPick} onOther={onOther} />)
+  render(<PlaceChoices part={{ type: "place-choices", questions, source: "google" }} disabled={disabled} onPick={onPick} />)
   return onPick
 }
 /** The place's button, by its name alone ("Signal Hill" is not "Signal Hill Rd"). */
@@ -88,14 +88,32 @@ describe("PlaceChoices", () => {
     expect(onPick.mock.calls[0][0]).toBe("Stop 1: Irving · Stop 2: Tim Hortons")
   })
 
-  it("keeps the places on Something else, sending nothing, and asks for the chat box", () => {
-    const onOther = vi.fn()
-    const onPick = show([start, destination], false, onOther)
+  const type = (words: string) => {
     fireEvent.click(screen.getByRole("button", { name: "Something else" }))
-    expect(onOther).toHaveBeenCalled()
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: words } })
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+  }
+
+  it("takes a typed answer for one question and moves to the next", () => {
+    const onPick = show([start, destination])
+    type("  my house  ")
     expect(onPick).not.toHaveBeenCalled()
-    expect(screen.getByText("Which Signal Hill?")).toBeTruthy()
-    expect(screen.getByText("Type what you mean below.")).toBeTruthy()
+    expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
+    expect(screen.queryByRole("textbox")).toBeNull()
+    tap("Avalon Mall")
+    expect(onPick).toHaveBeenCalledWith("Start: my house · Destination: Avalon Mall", [{ slot: "destination", placeId: "m1" }])
+  })
+
+  it("sends a single question's typed answer as it is", () => {
+    const onPick = show([start])
+    type("the one by the harbour")
+    expect(onPick).toHaveBeenCalledWith("the one by the harbour", undefined)
+  })
+
+  it("keeps the places tappable while typing, and takes no empty answer", () => {
+    show([start, destination])
+    fireEvent.click(screen.getByRole("button", { name: "Something else" }))
+    expect((screen.getByRole("button", { name: "Done" }) as HTMLButtonElement).disabled).toBe(true)
     tap("Signal Hill")
     expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
   })
