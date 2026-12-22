@@ -17,7 +17,7 @@ import { defaultAreaAt } from './modules/agent/searchArea.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
-import { createTripsRepository } from './modules/trips/trips.repository.js'
+import { createTripDraftStore, createTripsRepository } from './modules/trips/trips.repository.js'
 import { createTripsRouter } from './modules/trips/trips.routes.js'
 import { createTripsService } from './modules/trips/trips.service.js'
 import type { Providers } from './providers/index.js'
@@ -35,7 +35,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   const openApiDocument = buildOpenApiDocument()
   const db = createDatabase(pool)
   const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
-  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db), defaultArea: defaultAreaAt(config.DEFAULT_AREA) })
+  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), drafts: createTripDraftStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db), defaultArea: defaultAreaAt(config.DEFAULT_AREA) })
 
   const app = express()
   app.disable('x-powered-by')

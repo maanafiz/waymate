@@ -38,25 +38,52 @@ export interface ChatMessages {
   userId: string;
 }
 
-export interface Trips {
+export interface LiveTrips {
   arriveBy: string | null;
   clientRequestId: string;
-  createdAt: Generated<Timestamp>;
+  conversationId: string | null;
+  createdAt: Timestamp;
   deletedAt: Timestamp | null;
   departedAt: string;
+  draft: ColumnType<unknown, string | null, string | null> | null;
   endedAt: Timestamp | null;
-  id: Generated<string>;
+  id: string;
   name: string;
-  originGps: Generated<boolean>;
+  originGps: boolean;
   originLabel: string | null;
   originLat: number | null;
   originLng: number | null;
   pathEncoded: string;
   routeSource: string;
-  status: Generated<"in_progress" | "completed" | "cancelled">;
+  status: "in_progress" | "completed" | "cancelled";
   totalKm: number;
   totalMinutes: number;
   tripDate: string;
+  updatedAt: Timestamp;
+  userId: string;
+}
+
+export interface Trips {
+  arriveBy: string | null;
+  clientRequestId: string | null;
+  conversationId: string | null;
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+  departedAt: string | null;
+  draft: ColumnType<unknown, string | null, string | null> | null;
+  endedAt: Timestamp | null;
+  id: Generated<string>;
+  name: string | null;
+  originGps: Generated<boolean>;
+  originLabel: string | null;
+  originLat: number | null;
+  originLng: number | null;
+  pathEncoded: string | null;
+  routeSource: string | null;
+  status: Generated<"draft" | "in_progress" | "completed" | "cancelled">;
+  totalKm: number | null;
+  totalMinutes: number | null;
+  tripDate: string | null;
   updatedAt: Generated<Timestamp>;
   userId: string;
 }
@@ -86,6 +113,7 @@ export interface Users {
 export interface DB {
   agentRuns: AgentRuns;
   chatMessages: ChatMessages;
+  liveTrips: LiveTrips;
   trips: Trips;
   tripStops: TripStops;
   users: Users;

@@ -267,3 +267,42 @@ describe('planned stop minutes', () => {
     )
   })
 })
+
+describe('startDraft: the trip Mate planned becomes the started trip', () => {
+  const draft = { start: 'here' as const, stops: [], destination: { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 } }
+
+  async function withDraft() {
+    const { repo, draftStore } = createFakeTripsRepository()
+    const trips = createTripsService({ repo, routeProvider: fakeRouteProvider })
+    const id = await draftStore.save(USER, 'conv-1', draft)
+    return { trips, draftStore, id }
+  }
+
+  it('is invisible until started, then is the trip, with the draft gone', async () => {
+    const { trips, draftStore, id } = await withDraft()
+    await rejectsWith(trips.getTripDetail(USER, id), 404, 'NOT_FOUND')
+    assert.equal((await trips.listTrips(USER, 20)).total, 0)
+
+    const { trip, created } = await trips.startDraft(USER, id, body())
+    assert.equal(created, true)
+    assert.equal(trip.id, id)
+    assert.equal(trip.status, 'in_progress')
+    assert.deepEqual(await trips.getTripDetail(USER, id), trip)
+    assert.equal((await trips.listTrips(USER, 20)).total, 1)
+    assert.equal(await draftStore.get(USER, 'conv-1'), null)
+  })
+
+  it('a retry with the same clientRequestId returns the same trip', async () => {
+    const { trips, id } = await withDraft()
+    const first = await trips.startDraft(USER, id, body())
+    const retry = await trips.startDraft(USER, id, body())
+    assert.equal(retry.created, false)
+    assert.deepEqual(retry.trip, first.trip)
+  })
+
+  it('is a 404 for a draft that is not there or not the user’s', async () => {
+    const { trips, id } = await withDraft()
+    await rejectsWith(trips.startDraft('someone-else', id, body()), 404, 'NOT_FOUND')
+    await rejectsWith(trips.startDraft(USER, '00000000-0000-4000-8000-000000000999', body({ clientRequestId: '22222222-2222-4222-8222-222222222222' })), 404, 'NOT_FOUND')
+  })
+})

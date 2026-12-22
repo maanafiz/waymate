@@ -10,9 +10,25 @@
       "agent_runs.outcome": "\"answered\" | \"asked\" | \"proposed\" | \"timeout\" | \"cancelled\" | \"limit\" | \"bad_args\" | \"model_error\" | \"error\"",
       "agent_runs.tool_calls": "ColumnType<{ name: string; ok: boolean; ms: number }[], string, string>",
       "chat_messages.role": "\"assistant\" | \"user\"",
-      "trips.status": "Generated<\"in_progress\" | \"completed\" | \"cancelled\">",
+      "live_trips.client_request_id": "string",
+      "live_trips.created_at": "Timestamp",
+      "live_trips.departed_at": "string",
+      "live_trips.draft": "ColumnType<unknown, string | null, string | null> | null",
+      "live_trips.id": "string",
+      "live_trips.name": "string",
+      "live_trips.origin_gps": "boolean",
+      "live_trips.path_encoded": "string",
+      "live_trips.route_source": "string",
+      "live_trips.status": "\"in_progress\" | \"completed\" | \"cancelled\"",
+      "live_trips.total_km": "number",
+      "live_trips.total_minutes": "number",
+      "live_trips.trip_date": "string",
+      "live_trips.updated_at": "Timestamp",
+      "live_trips.user_id": "string",
       "trip_stops.kind": "\"stop\" | \"destination\"",
-      "trip_stops.steps": "ColumnType<import(\"../../shared/schemas.js\").RouteStep[], string, string>"
+      "trip_stops.steps": "ColumnType<import(\"../../shared/schemas.js\").RouteStep[], string, string>",
+      "trips.draft": "ColumnType<unknown, string | null, string | null> | null",
+      "trips.status": "Generated<\"draft\" | \"in_progress\" | \"completed\" | \"cancelled\">"
     }
   },
   "logLevel": "error"

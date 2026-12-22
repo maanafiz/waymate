@@ -28,8 +28,9 @@ interface TripPlanBlockProps {
   /**
    * The user pressed Start trip. A plan never starts a trip by itself.
    * `from` is the start, or null for a device position the server could not name (its address is then looked up).
+   * `tripId` is the planned trip on the server, which the start turns into the started trip.
    */
-  onStart: (route: Route, from: RoutePoint | null) => void
+  onStart: (route: Route, from: RoutePoint | null, tripId?: string) => void
 }
 
 /** How the plan fits its times, from the check the server made: "Arrive 4:12 PM · 18 min to spare". */
@@ -107,7 +108,7 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
         className="w-full rounded-xl"
         onClick={() => {
           const { from } = part.request
-          onStart(route, isGpsStart(from) && from.label === CURRENT_LOCATION ? null : from)
+          onStart(route, isGpsStart(from) && from.label === CURRENT_LOCATION ? null : from, part.tripId)
         }}
       >
         Start trip

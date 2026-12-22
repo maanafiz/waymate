@@ -85,6 +85,8 @@ export type MessagePart =
    */
   | {
       type: "trip-plan"
+      /** The trip Mate planned, kept on the server: Start turns it into the started trip. */
+      tripId?: string
       request: TripRequest
       /** ISO time the trip leaves. */
       departAt?: string

@@ -15,6 +15,7 @@ const OPERATIONS = [
   'post /api/places/search',
   'post /api/routes/preview',
   'post /api/trips',
+  'post /api/trips/{id}/start',
   'get /api/trips',
   'get /api/trips/{id}',
   'put /api/trips/{id}',

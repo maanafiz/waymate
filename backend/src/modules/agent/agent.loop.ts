@@ -81,6 +81,11 @@ export async function runToolLoop(
       let outcome
       try {
         outcome = await tools.run(call, ctx)
+        // A failure that may pass is tried once more here, so the model does not have to.
+        if ('error' in outcome && outcome.retryable) {
+          ctx.signal.throwIfAborted()
+          outcome = await tools.run(call, ctx)
+        }
         entry.ok = 'output' in outcome || 'end' in outcome
       } finally {
         entry.ms = Math.round(performance.now() - calledAt)
@@ -95,7 +100,7 @@ export async function runToolLoop(
         name: call.name,
         ...('output' in outcome
           ? { output: outcome.output }
-          : { isError: true, output: 'invalid' in outcome ? outcome.invalid : outcome }),
+          : { isError: true, output: 'invalid' in outcome ? outcome.invalid : { error: outcome.error } }),
       })
     }
     for (const key of wrong) {

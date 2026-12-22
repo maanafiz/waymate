@@ -17,6 +17,8 @@ export interface SavedTrip {
 export interface StartTripInput {
   /** A new uuid per trip, reused on every retry so a repeated call never makes a second trip. */
   clientRequestId: string
+  /** The trip Mate planned in a chat: it becomes this trip instead of a new one. */
+  tripId?: string
   request: TripRequest
   /** The route on screen; the real service ignores it and routes again from `request`. */
   route: Route

@@ -16,6 +16,12 @@ describe("parseMessageParts", () => {
     ])
   })
 
+  it("keeps the trip id of a plan, and drops one that is not an id", () => {
+    const tripId = "7d1f3c2a-4b5e-4f60-8a71-9b2c3d4e5f60"
+    expect(parseMessageParts([{ type: "trip-plan", tripId, request: plan }])).toEqual([{ type: "trip-plan", tripId, request: plan }])
+    expect(parseMessageParts([{ type: "trip-plan", tripId: "../users", request: plan }])).toEqual([{ type: "trip-plan", request: plan }])
+  })
+
   it("drops unknown part types", () => {
     expect(parseMessageParts([{ type: "html", html: "<script>x</script>" }, { type: "text", text: "ok" }])).toEqual([
       { type: "text", text: "ok" },

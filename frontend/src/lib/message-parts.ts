@@ -2,6 +2,9 @@ import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, PlaceQuestion, 
 import type { RoutePoint } from "@/domain/route"
 import { MAX_STOP_MINUTES, type StopPoint, type TripRequest } from "@/domain/trip"
 
+/** A trip id from the server. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const MAX_TEXT = 4000
 const MAX_PLACE = 200
 const MAX_STOPS = 10
@@ -174,6 +177,7 @@ function parsePart(v: unknown): MessagePart | null {
     const arrival = parseArrival(v.arrival)
     return {
       type: "trip-plan",
+      ...(typeof v.tripId === "string" && UUID.test(v.tripId) && { tripId: v.tripId }),
       request,
       ...(v.departAt !== undefined && { departAt: v.departAt as string }),
       ...(arrival && { arrival }),
