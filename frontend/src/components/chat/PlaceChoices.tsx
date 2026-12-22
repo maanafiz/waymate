@@ -15,14 +15,18 @@ export function PlaceChoices({
   part,
   disabled,
   onPick,
+  onOther,
 }: {
   part: ChoicesPart
   disabled: boolean
   onPick: (message: string, placeChoices?: PlaceChoiceAnswer[]) => void
+  /** They want none of these: take them to where they can type. */
+  onOther: () => void
 }) {
   const { questions } = part
   const [picks, setPicks] = useState<PlaceChoice[]>([])
-  const [closed, setClosed] = useState<"sent" | "other" | null>(null)
+  const [sent, setSent] = useState(false)
+  const [other, setOther] = useState(false)
   const step = Math.min(picks.length, questions.length - 1)
   const q = questions[step]
   const several = questions.length > 1
@@ -34,13 +38,9 @@ export function PlaceChoices({
       return
     }
     setPicks(next)
-    setClosed("sent")
+    setSent(true)
     const { message, placeChoices } = placeAnswer(questions, next)
     onPick(message, placeChoices)
-  }
-
-  if (closed === "other") {
-    return <p className="px-1 type-meta text-muted-foreground">Tell Mate what you mean in your own words.</p>
   }
 
   return (
@@ -56,9 +56,9 @@ export function PlaceChoices({
         <Button
           key={`${q.id}-${p.placeId}-${i}`}
           variant="outline"
-          aria-pressed={closed === "sent" && picks[step]?.placeId === p.placeId}
+          aria-pressed={sent && picks[step]?.placeId === p.placeId}
           className="h-auto w-full flex-col items-start gap-0 rounded-xl px-3 py-2 text-left whitespace-normal"
-          disabled={disabled || closed !== null}
+          disabled={disabled || sent}
           onClick={() => pick(p)}
         >
           <span className="type-body font-medium">{p.name}</span>
@@ -67,18 +67,27 @@ export function PlaceChoices({
           </span>
         </Button>
       ))}
-      {closed === null && (
+      {!sent && (
         <div className="flex gap-2">
           {step > 0 && (
             <Button type="button" variant="ghost" disabled={disabled} onClick={() => setPicks(picks.slice(0, step - 1))}>
               Back
             </Button>
           )}
-          <Button type="button" variant="ghost" disabled={disabled} onClick={() => setClosed("other")}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => {
+              setOther(true)
+              onOther()
+            }}
+          >
             Something else
           </Button>
         </div>
       )}
+      {other && !sent && <p className="px-1 type-meta text-muted-foreground">Type what you mean below.</p>}
       {part.source === "google" && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
     </div>
   )
