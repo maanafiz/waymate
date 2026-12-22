@@ -87,12 +87,50 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here, now: '2020-01-01T00:00:00-03:30', places: [known] }))
     assert.equal(
       requests[0].messages[0].role === 'user' && requests[0].messages[0].content,
-      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","here":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}]}\n\ntake me to the mall',
+      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","startLocation":"available","here":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}]}\n\ntake me to the mall',
     )
     // Only the words are kept.
     assert.equal(saved[0].content, 'take me to the mall')
     await agent.chat('u1', request({ message: 'thanks' }))
-    assert.equal(requests[1].messages.at(-1)?.role === 'user' && (requests[1].messages.at(-1) as { content: string }).content, 'thanks')
+    assert.equal(
+      requests[1].messages.at(-1)?.role === 'user' && (requests[1].messages.at(-1) as { content: string }).content,
+      'CONTEXT {"startLocation":"not available"}\n\nthanks',
+    )
+  })
+
+  it('tells the model the start location is not available when the request has no location', async () => {
+    const { llm, requests } = scriptedLlm({ text: 'Where are you starting from?' })
+    const { agent } = setup(llm)
+    await agent.chat('u1', request({ message: 'take me to Avalon Mall' }))
+    assert.equal(
+      requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
+      'CONTEXT {"startLocation":"not available"}\n\ntake me to Avalon Mall',
+    )
+  })
+
+  it('tells the model the start location is available, with the street address, when the request has one', async () => {
+    const { llm, requests } = scriptedLlm({ text: 'ok' })
+    const { agent } = setup(llm, fakePlaces(async () => malls, undefined, async () => '230 Elizabeth Ave'))
+    await agent.chat('u1', request({ location: here, message: 'take me to Avalon Mall' }))
+    assert.equal(
+      requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
+      'CONTEXT {"startLocation":"available: 230 Elizabeth Ave","here":"230 Elizabeth Ave"}\n\ntake me to Avalon Mall',
+    )
+  })
+
+  it('plans from a start the person named, without a location', async () => {
+    const { llm, requests } = scriptedLlm(
+      { toolCalls: [search('Avalon Mall')] },
+      { toolCalls: [call('propose_trip', { from: 'p1', to: 'p2' })] },
+    )
+    const { agent } = setup(llm)
+    const reply = await agent.chat('u1', request({ message: 'start from Avalon Mall and go to Village Mall' }))
+    assert.match(String((requests[0].messages.at(-1) as { content: string }).content), /^CONTEXT \{"startLocation":"not available"\}/)
+    const [part] = reply.parts
+    assert.ok(part.type === 'trip-plan')
+    assert.equal(part.request.from.label, 'Avalon Mall')
+    assert.equal(part.request.from.gps, false)
+    assert.equal(part.request.to.label, 'Village Mall')
   })
 
   it('rejects a place id it did not hand out, and lets the model repair it', async () => {

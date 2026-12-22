@@ -1,14 +1,14 @@
 // What the model sees besides the system prompt: the context line and the memory of earlier replies.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { remembered, withContext } from './agent.prompts.js'
+import { remembered, SYSTEM_PROMPT, withContext } from './agent.prompts.js'
 import { createPlaceRegistry } from './placeRegistry.js'
 
 const place = (placeId: string, name: string) => ({ placeId, name, address: '48 Kenmount Rd', lat: 47.5578, lng: -52.7391 })
 
 describe('withContext', () => {
-  it('leaves the message alone when the app knows nothing more', () => {
-    assert.equal(withContext('take me home', createPlaceRegistry(), undefined), 'take me home')
+  it('says the start location is not available when the app knows nothing more', () => {
+    assert.equal(withContext('take me home', createPlaceRegistry(), undefined), 'CONTEXT {"startLocation":"not available"}\n\ntake me home')
   })
 
   it('puts the local time, where the person is and known places on one JSON line before the message', () => {
@@ -18,6 +18,7 @@ describe('withContext', () => {
     assert.equal(message, 'go there')
     assert.deepEqual(JSON.parse(line.replace(/^CONTEXT /, '')), {
       localTime: 'Monday 2026-12-21 14:05',
+      startLocation: 'available: 230 Elizabeth Ave',
       here: '230 Elizabeth Ave',
       knownPlaces: [{ id: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd' }],
     })
@@ -25,7 +26,7 @@ describe('withContext', () => {
 
   it('says only "available" for where the person is when the address is unknown', () => {
     const out = withContext('hi', createPlaceRegistry({ lat: 47.57, lng: -52.73 }), undefined)
-    assert.equal(out, 'CONTEXT {"here":"available"}\n\nhi')
+    assert.equal(out, 'CONTEXT {"startLocation":"available","here":"available"}\n\nhi')
   })
 
   it('keeps a place name that gives orders inside the data line, however it is written', () => {
@@ -34,6 +35,16 @@ describe('withContext', () => {
     // One data line, then the person's words: the name cannot start a line of its own.
     assert.equal(out.indexOf('\n'), out.indexOf('\n\ntake me there'))
     assert.equal(JSON.parse(out.split('\n')[0].replace(/^CONTEXT /, '')).knownPlaces[0].name, trap)
+  })
+})
+
+describe('SYSTEM_PROMPT', () => {
+  it('tells the model to ask where the trip starts when the start location is not available', () => {
+    assert.match(
+      SYSTEM_PROMPT,
+      /If startLocation is "not available" and the person has not named a start, ask where they are starting before searching for anything else\. If they named a start, use it\./,
+    )
+    assert.match(SYSTEM_PROMPT, /whether their start location is available \(startLocation\)/)
   })
 })
 
