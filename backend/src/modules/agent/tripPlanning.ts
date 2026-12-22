@@ -17,7 +17,7 @@ export const tripArgs = z.object({
     .array(
       z.object({
         id: z.string().describe('A place id (p1, p2, ...) from an earlier tool result or the CONTEXT, or "here" for where the person is now. Never made up'),
-        kind: stopKind.default('other').describe('What the stop is for'),
+        kind: stopKind.default('other').describe('What the stop is for. Only sets the estimate when the person gave no time'),
         minutes: stopMinutes
           .optional()
           .describe('How long the person said they will stay, in exact minutes ("half an hour" is 30). Leave out if they did not say, or said it vaguely ("a quick stop")'),

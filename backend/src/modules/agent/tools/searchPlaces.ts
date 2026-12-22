@@ -22,16 +22,19 @@ export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
 
 const args = z
   .object({
-    query: z.string().trim().min(2).max(200).describe('A name, an address or a kind of place, e.g. "Avalon Mall", "25 Wadland Crescent", "salon"'),
-    near: z.string().optional().describe(`Where to look around: ${PLACE}. Leave out to look around the person`),
+    query: z.string().trim().min(2).max(200).describe('A name, an address or a kind of place, as the person said it, e.g. "Avalon Mall", "25 Wadland Crescent", "salon"'),
+    near: z.string().optional().describe(`Where to look around: ${PLACE}. Leave out to look around the person. Not with alongRoute`),
     alongRoute: z
       .object({
         from: z.string().default(HERE).describe(`Where the trip starts: ${PLACE}`),
         to: z.string().describe(`Where the trip ends: ${PLACE}`),
       })
       .optional()
-      .describe('Look along the drive between these two places instead, for a stop on the way'),
-    wheelchairParking: z.boolean().default(false).describe('Only places with wheelchair-accessible parking'),
+      .describe('Look along the drive between two places instead of around one, for a stop on the way. Not with near'),
+    wheelchairParking: z
+      .boolean()
+      .default(false)
+      .describe('Only places confirmed to have wheelchair-accessible parking; the result says how many others it left out'),
   })
   .refine((a) => !(a.near && a.alongRoute), { message: 'Give near or alongRoute, not both' })
 
@@ -49,10 +52,12 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider) =>
   defineTool({
     name: 'search_places',
     description:
-      'Find real places for a name, an address or a kind of place. Returns up to 5, each with an id (p1, p2, ...) you can use from your next step on; a place needs an id before it can be in a trip. ' +
-      'Results favour places near where you look, but are not sorted by distance: compare straightLineKm, which is a straight line, not by road. ' +
+      'Find real places for a name, an address or a kind of place. Use it for every place in a trip that has no id yet; it does not plan routes or times. ' +
       'Where to look: for the start, leave out near (around the person); for the destination, near the start; for a named stop, near the start; ' +
-      'for a kind of stop ("gas", "coffee"), alongRoute from the start to the destination, once both are settled.',
+      'for a kind of stop ("gas", "coffee"), alongRoute from the start to the destination, once both are settled. ' +
+      'Returns searchedNear and up to 5 places, each with an id (p1, p2, ...) you can use from your next step on. Closed places are left out, and so are transit stops unless the query asks for transit. ' +
+      'Do not assume: results favour places near where you look but are not sorted by distance; compare straightLineKm, a straight line from where you looked (the start, along a route), not by road. ' +
+      'A place has wheelchair-accessible parking only where wheelchairParking is true. There is nothing on opening hours or how busy a place is.',
     status: 'Searching for places…',
     args,
     async run({ query, near, alongRoute, wheelchairParking }, ctx) {

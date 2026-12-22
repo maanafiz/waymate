@@ -8,7 +8,11 @@ export const computeRoute = (provider: RouteProvider) =>
   defineTool({
     name: 'compute_route',
     description:
-      'Drive time, distance and the trip\'s times, with its stops: when it arrives leaving now or at the time the person said, or the latest it can leave for an arrive-by time, and the minutes to spare or late. Stops without a time the person gave use an estimate.',
+      'Work out the drive for a trip with its stops: time, road distance and when it arrives. Use it to answer how long, how far or when, and to check a plan before proposing it. It shows the person nothing and does not end your turn. ' +
+      'Pass the trip\'s places and the times the person said. ' +
+      'Returns driveMinutes and km by road, legs, stops with their minutes (isEstimate: true where the person gave no time), totalMinutes, leave ("now", a time, or "by" a time for an arrive-by), arrival, and spareMinutes or lateMinutes against an arrive-by. ' +
+      'timeNotSettled means a time they mentioned was not exact, so it assumed leaving now; problem says what to ask them. ' +
+      'Do not change these numbers or work out your own: repeat them. Arrival is unknown without the person\'s local time.',
     status: 'Working out the route…',
     args: tripArgs,
     async run(args, ctx) {
