@@ -32,8 +32,8 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   const [pending, setPending] = useState(false)
   // True once the reply has started to appear.
   const [streaming, setStreaming] = useState(false)
-  // What Mate says it is doing, until the next text arrives.
-  const [progress, setProgress] = useState<string | null>(null)
+  // What Mate says it has been doing, oldest first, until the next text arrives.
+  const [steps, setSteps] = useState<string[]>([])
   // Set when a turn fails; also what retry() sends again.
   const [error, setError] = useState<ChatFailure | null>(null)
   const nextId = useRef(0)
@@ -84,9 +84,13 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
         ...(tripTimes && { tripTimes }),
         ...(placeChoices && placeChoices.length > 0 && { placeChoices }),
         signal: ctl.signal,
-        onStatus: (status) => setProgress(status.slice(0, MAX_STATUS) || null),
+        onStatus: (status) => {
+          const step = status.slice(0, MAX_STATUS)
+          // The same step twice in a row (a retry, two searches at once) is one line.
+          if (step) setSteps((s) => (s.at(-1) === step ? s : [...s, step]))
+        },
         onText: (piece) => {
-          setProgress(null)
+          setSteps([])
           soFar += piece
           if (!soFar.trim()) return
           setStreaming(true)
@@ -112,7 +116,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
       controller.current = null
       setPending(false)
       setStreaming(false)
-      setProgress(null)
+      setSteps([])
     }
   }
 
@@ -132,7 +136,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     void send(draft)
   }
 
-  return { agent, messages, draft, setDraft, pending, streaming, progress, error, send, retry, cancel, submit }
+  return { agent, messages, draft, setDraft, pending, streaming, steps, error, send, retry, cancel, submit }
 }
 
 export type Chat = ReturnType<typeof useChat>
