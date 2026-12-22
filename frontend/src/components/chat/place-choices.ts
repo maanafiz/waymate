@@ -14,19 +14,26 @@ export function slotLabel(q: PlaceQuestion, questions: PlaceQuestion[]): string 
 
 /**
  * What the person picked, as words for the conversation and as data for Mate.
+ * A pick is a place, or what they typed instead: typed words go in the message only.
  * An older card has no slots: the picks go as plain words only, as before.
  */
 export function placeAnswer(
   questions: PlaceQuestion[],
-  picks: PlaceChoice[],
+  picks: (PlaceChoice | string)[],
 ): { message: string; placeChoices?: PlaceChoiceAnswer[] } {
-  const words = (p: PlaceChoice) => [p.name, p.address].filter(Boolean).join(", ")
+  const words = (p: PlaceChoice | string) => (typeof p === "string" ? p : [p.name, p.address].filter(Boolean).join(", "))
+  const name = (p: PlaceChoice | string) => (typeof p === "string" ? p : p.name)
+  // One question answered in their own words needs no label.
+  const [only] = picks
+  if (questions.length === 1 && typeof only === "string") return { message: only.slice(0, MAX_MESSAGE) }
   if (questions.some((q) => !q.slot)) {
     return { message: picks.map(words).join(" · ").slice(0, MAX_MESSAGE) }
   }
-  const message = questions.map((q, i) => `${slotLabel(q, questions)}: ${picks[i].name}`).join(" · ")
-  const placeChoices = questions.flatMap((q, i) =>
-    q.slot ? [{ slot: q.slot, ...(q.slot === "stop" && { stopIndex: q.stopIndex ?? 0 }), placeId: picks[i].placeId }] : [],
-  )
+  const message = questions.map((q, i) => `${slotLabel(q, questions)}: ${name(picks[i])}`).join(" · ")
+  const placeChoices = questions.flatMap((q, i) => {
+    const pick = picks[i]
+    if (!q.slot || typeof pick === "string") return []
+    return [{ slot: q.slot, ...(q.slot === "stop" && { stopIndex: q.stopIndex ?? 0 }), placeId: pick.placeId }]
+  })
   return { message: message.slice(0, MAX_MESSAGE), placeChoices }
 }

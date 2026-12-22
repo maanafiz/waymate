@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 
 import type { MessagePart, PlaceChoice, PlaceChoiceAnswer } from "@/domain/chat"
 import { Button } from "@/components/ui/button"
@@ -6,6 +6,12 @@ import { formatDistance } from "@/lib/format"
 import { placeAnswer, slotLabel } from "./place-choices"
 
 type ChoicesPart = Extract<MessagePart, { type: "place-choices" }>
+
+/** Keeps several typed answers within one message. */
+const MAX_TYPED = 100
+
+const isPicked = (pick: PlaceChoice | string | undefined, place: PlaceChoice) =>
+  typeof pick === "object" && pick.placeId === place.placeId
 
 /**
  * Places Mate offers to choose from: one question at a time, in the order Mate sent them.
@@ -15,24 +21,23 @@ export function PlaceChoices({
   part,
   disabled,
   onPick,
-  onOther,
 }: {
   part: ChoicesPart
   disabled: boolean
   onPick: (message: string, placeChoices?: PlaceChoiceAnswer[]) => void
-  /** They want none of these: take them to where they can type. */
-  onOther: () => void
 }) {
   const { questions } = part
-  const [picks, setPicks] = useState<PlaceChoice[]>([])
+  const [picks, setPicks] = useState<(PlaceChoice | string)[]>([])
   const [sent, setSent] = useState(false)
-  const [other, setOther] = useState(false)
+  // What they are typing instead of picking; null while the box is closed.
+  const [typed, setTyped] = useState<string | null>(null)
   const step = Math.min(picks.length, questions.length - 1)
   const q = questions[step]
   const several = questions.length > 1
 
-  function pick(place: PlaceChoice) {
+  function pick(place: PlaceChoice | string) {
     const next = [...picks.slice(0, step), place]
+    setTyped(null)
     if (next.length < questions.length) {
       setPicks(next)
       return
@@ -41,6 +46,12 @@ export function PlaceChoices({
     setSent(true)
     const { message, placeChoices } = placeAnswer(questions, next)
     onPick(message, placeChoices)
+  }
+
+  function done(e: FormEvent) {
+    e.preventDefault()
+    const words = typed?.trim()
+    if (words && !disabled) pick(words)
   }
 
   return (
@@ -56,7 +67,7 @@ export function PlaceChoices({
         <Button
           key={`${q.id}-${p.placeId}-${i}`}
           variant="outline"
-          aria-pressed={sent && picks[step]?.placeId === p.placeId}
+          aria-pressed={sent && isPicked(picks[step], p)}
           className="h-auto w-full flex-col items-start gap-0 rounded-xl px-3 py-2 text-left whitespace-normal"
           disabled={disabled || sent}
           onClick={() => pick(p)}
@@ -70,24 +81,36 @@ export function PlaceChoices({
       {!sent && (
         <div className="flex gap-2">
           {step > 0 && (
-            <Button type="button" variant="ghost" disabled={disabled} onClick={() => setPicks(picks.slice(0, step - 1))}>
+            <Button type="button" variant="ghost" disabled={disabled} onClick={() => {
+                setTyped(null)
+                setPicks(picks.slice(0, step - 1))
+              }}
+            >
               Back
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => {
-              setOther(true)
-              onOther()
-            }}
-          >
-            Something else
-          </Button>
+          {typed === null ? (
+            <Button type="button" variant="ghost" disabled={disabled} onClick={() => setTyped("")}>
+              Something else
+            </Button>
+          ) : (
+            <form onSubmit={done} className="flex min-w-0 flex-1 items-center gap-2">
+              <input
+                autoFocus
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                maxLength={MAX_TYPED}
+                placeholder="Type the place…"
+                aria-label="Something else"
+                className="h-8 min-w-0 flex-1 rounded-lg bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <Button type="submit" disabled={disabled || !typed.trim()}>
+                Done
+              </Button>
+            </form>
+          )}
         </div>
       )}
-      {other && !sent && <p className="px-1 type-meta text-muted-foreground">Type what you mean below.</p>}
       {part.source === "google" && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
     </div>
   )
