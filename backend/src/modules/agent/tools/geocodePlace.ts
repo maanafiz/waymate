@@ -19,7 +19,8 @@ export const geocodePlace = (provider: PlaceProvider) =>
   defineTool({
     name: 'geocode_place',
     description:
-      'Find real places for a name, address or kind of place, nearest first when the person\'s location is known. Returns up to 5 with their ids.',
+      'Find real places for a name or an address, nearest first when the person\'s location is known. Returns up to 5, each with an id (p1, p2, ...). ' +
+      'A named place needs an id from here before it can be a start, a stop or a destination in another tool. The ids can be used from your next step on.',
     status: 'Searching for places…',
     args: z.object({ query: z.string().trim().min(2).max(200).describe('What to search for, e.g. "Avalon Mall"') }),
     async run({ query }, ctx) {

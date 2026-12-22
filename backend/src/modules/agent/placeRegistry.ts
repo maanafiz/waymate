@@ -7,12 +7,17 @@ export const HERE = 'here'
 /**
  * One turn's map of place ids to real places: the ones the client sent back and the ones tools find.
  * The model passes ids, never coordinates, so it cannot make a place up.
+ *
+ * Ids are easy to guess (p1, p2, ...), so an id a tool hands out stays hidden until its result has gone back
+ * to the model (`reveal`). A call made in the same round as the search cannot use it.
  */
 export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [], address?: string | null) {
   const byId = new Map<string, KnownPlace>()
   const ids = new Map<string, string>()
   /** Ids in the order last used, oldest first. */
   const used = new Set<string>()
+  /** Handed out this round, not yet shown to the model. */
+  const pending = new Set<string>()
   const touch = (id: string) => {
     used.delete(id)
     used.add(id)
@@ -20,7 +25,9 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [],
 
   /** The same place keeps one id. */
   function add(place: KnownPlace): string {
-    const id = ids.get(place.placeId) ?? `p${byId.size + 1}`
+    const existing = ids.get(place.placeId)
+    const id = existing ?? `p${byId.size + 1}`
+    if (!existing) pending.add(id)
     ids.set(place.placeId, id)
     byId.set(id, {
       placeId: place.placeId,
@@ -35,6 +42,8 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [],
   }
 
   const knownIds = known.map(add)
+  // The client's places are in the context the model reads first.
+  pending.clear()
   // The client lists the most relevant first, so those count as used last.
   for (const id of [...knownIds].reverse()) touch(id)
 
@@ -52,11 +61,22 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [],
       // The placeholder is only for when the address lookup failed: a start still needs a label.
       return location && { label: this.address || 'Current location', lat: location.lat, lng: location.lng, gps: true }
     },
-    /** The place behind an id, or undefined for an id no one handed out. `here` is not in this list. */
+    /** The place behind an id, or undefined for an id no one handed out or the model has not seen yet. `here` is not in this list. */
     get(id: string): KnownPlace | undefined {
+      if (pending.has(id)) return undefined
       const place = byId.get(id)
       if (place) touch(id)
       return place
+    },
+    /** Call once a round's tool results have gone to the model: their ids may be used from now on. */
+    reveal: () => pending.clear(),
+    /** Why an id was refused, for the model. */
+    refuse(id: string) {
+      return {
+        invalid: pending.has(id)
+          ? `Place id "${id}" comes from a result you have not seen yet. Wait for that result, then use the id it gives.`
+          : `Unknown place id "${id}". Use ids from a tool result or the context.`,
+      }
     },
     /** The places used last, newest first. */
     recent: (limit: number): KnownPlace[] => [...used].reverse().slice(0, limit).map((id) => byId.get(id)!),

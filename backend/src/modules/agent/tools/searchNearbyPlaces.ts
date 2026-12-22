@@ -15,8 +15,11 @@ export const searchNearbyPlaces = (places: PlaceProvider, routes: RouteProvider)
     status: 'Searching for places…',
     args: z.object({
       query: z.string().trim().min(2).max(200).describe('What to look for, e.g. "gas station"'),
-      destination: z.string().optional().describe('The id of where they are going, to search on the way'),
-      from: z.string().default(HERE).describe('Where that trip starts: a place id or "here"'),
+      destination: z
+        .string()
+        .optional()
+        .describe('Where they are going, to search on the way: a place id (p1, p2, ...) from an earlier tool result or the CONTEXT. If it has no id yet, call geocode_place first'),
+      from: z.string().default(HERE).describe('Where that trip starts: "here" for where the person is now, or a place id from an earlier tool result or the CONTEXT'),
       wheelchairParking: z.boolean().default(false).describe('Only places with wheelchair-accessible parking'),
     }),
     async run({ query, destination, from, wheelchairParking }, ctx) {

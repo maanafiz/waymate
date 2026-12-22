@@ -8,11 +8,11 @@ import { STOP_MINUTES, stopKind } from './tools/estimateStopDuration.js'
 import type { RunContext } from './tools/registry.js'
 
 export const tripArgs = z.object({
-  from: z.string().describe('A place id, or "here" for where the person is now'),
+  from: z.string().describe('Where the trip starts: "here" for where the person is now, or a place id (p1, p2, ...) from an earlier tool result or the CONTEXT'),
   stops: z
     .array(
       z.object({
-        id: z.string(),
+        id: z.string().describe('A place id (p1, p2, ...) from an earlier tool result or the CONTEXT. Never made up'),
         kind: stopKind.default('other').describe('What the stop is for'),
         minutes: z.number().int().min(0).max(240).optional().describe('Only if the person said how long they will stop'),
       }),
@@ -20,7 +20,7 @@ export const tripArgs = z.object({
     .max(8)
     .default([])
     .describe('Stops on the way, in order'),
-  to: z.string().describe('The id of the destination'),
+  to: z.string().describe('The destination: a place id (p1, p2, ...) from an earlier tool result or the CONTEXT. If it has no id yet, call geocode_place first'),
   arriveBy: hhmm.optional().describe('24-hour HH:mm, if the person has to be there by then'),
 })
 
@@ -29,7 +29,7 @@ export const TIME_PASSED =
 
 /** The trip behind the ids, or what was wrong with them. */
 export function resolveTrip({ from, stops, to, arriveBy }: z.infer<typeof tripArgs>, ctx: RunContext) {
-  const unknown = (id: string) => ({ invalid: `Unknown place id "${id}". Use ids from a tool result or the context.` })
+  const unknown = (id: string) => ctx.places.refuse(id)
   const start = ctx.places.start(from)
   if (!start) return from === 'here' ? { invalid: "The person's location is not available. Ask where they start." } : unknown(from)
   const points: KnownPlace[] = []

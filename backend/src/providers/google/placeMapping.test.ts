@@ -49,4 +49,36 @@ describe('mapSearchResults', () => {
     const raw = googleSearchResponse.parse({ places: Array.from({ length: 8 }, (_, i) => ({ ...avalon, id: `p${i}` })) })
     assert.equal(mapSearchResults(raw).length, 5)
   })
+
+  it('leaves out transit stops that share a name with the place', () => {
+    const raw = googleSearchResponse.parse({
+      places: [
+        { ...avalon, id: 'mall', primaryType: 'shopping_mall' },
+        { ...avalon, id: 'stop', displayName: { text: 'Avalon Mall' }, primaryType: 'bus_stop' },
+        { ...avalon, id: 'station', primaryType: 'transit_station' },
+        { ...avalon, id: 'untyped' },
+      ],
+    })
+    assert.deepEqual(mapSearchResults(raw, undefined, 'Avalon Mall').map((p) => p.placeId), ['mall', 'untyped'])
+  })
+
+  it('keeps transit stops when the search asks for them', () => {
+    const raw = googleSearchResponse.parse({
+      places: [
+        { ...avalon, id: 'mall', primaryType: 'shopping_mall' },
+        { ...avalon, id: 'stop', primaryType: 'bus_stop' },
+      ],
+    })
+    assert.deepEqual(mapSearchResults(raw, undefined, 'bus stop Avalon Mall').map((p) => p.placeId), ['mall', 'stop'])
+  })
+
+  it('still returns at most 5 after leaving transit out', () => {
+    const raw = googleSearchResponse.parse({
+      places: [
+        { ...avalon, id: 's1', primaryType: 'bus_stop' },
+        ...Array.from({ length: 8 }, (_, i) => ({ ...avalon, id: `p${i}`, primaryType: 'store' })),
+      ],
+    })
+    assert.deepEqual(mapSearchResults(raw, undefined, 'Avalon Mall').map((p) => p.placeId), ['p0', 'p1', 'p2', 'p3', 'p4'])
+  })
 })
