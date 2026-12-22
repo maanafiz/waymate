@@ -1,4 +1,4 @@
-// Route, arrival and trip-card tools with a scripted model and a fake route provider.
+// Trip planning (tripPlanning.ts) through the route, arrival and trip-card tools, with a scripted model and a fake route provider.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NoRouteError, UpstreamError } from '../../core/errors.js'
@@ -29,7 +29,8 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
 })
 const coffeeStop = [{ id: 'p2', kind: 'coffee' }]
 const route = (args: object = {}) => call('compute_route', { from: 'here', stops: coffeeStop, to: 'p1', ...args })
-const propose = (args: object = {}) => call('propose_trip', { from: 'here', stops: coffeeStop, to: 'p1', ...args })
+// A card needs every stop's time, so this one says how long the coffee stop is.
+const propose = (args: object = {}) => call('propose_trip', { from: 'here', stops: [{ id: 'p2', kind: 'coffee', minutes: 15 }], to: 'p1', ...args })
 
 function setup(llm: LlmProvider, routes: RouteProvider = fakeRoutes().provider, at = clock) {
   const { store, saved } = memoryStore()
@@ -81,9 +82,18 @@ describe('route tools', () => {
         { to: 'Avalon Mall', km: 10, minutes: 10 },
       ],
       stops: [{ name: 'Jumping Bean', minutes: 15, isEstimate: true }],
-      arrival: '14:40',
+      // An arrive-by time and no departure: the latest it can leave, and the time to spare before then.
+      leave: 'by 15:55',
+      arrival: '16:30',
       spareMinutes: 110,
     })
+  })
+
+  it('arrives from leaving now when no time was mentioned', async () => {
+    const output = await routeOutput({})
+    assert.equal(output.leave, 'now')
+    assert.equal(output.arrival, '14:40')
+    assert.equal(output.spareMinutes, undefined)
   })
 
   it('says how late the person would be', async () => {
@@ -101,7 +111,8 @@ describe('route tools', () => {
   it('counts across midnight', async () => {
     const late = () => new Date('2026-12-22T03:20:00Z') // 23:50 on the 21st in St. John's
     const output = await routeOutput({ arriveBy: '00:40' }, {}, 20, late)
-    assert.equal(output.arrival, '00:25 on 2026-12-22')
+    assert.equal(output.leave, 'by 00:05 on 2026-12-22')
+    assert.equal(output.arrival, '00:40 on 2026-12-22')
     assert.equal(output.spareMinutes, 15)
   })
 
@@ -132,17 +143,18 @@ describe('route tools', () => {
         type: 'trip-plan',
         request: {
           from: { label: 'Current location', ...here, gps: true },
-          stops: [{ label: 'Jumping Bean', lat: 47.56, lng: -52.71 }],
+          stops: [{ label: 'Jumping Bean', lat: 47.56, lng: -52.71, minutes: 15 }],
           to: { label: 'Avalon Mall', lat: 47.5578, lng: -52.7391 },
           arriveBy: '16:30',
         },
-        arrival: { at: '2026-12-21T14:40:00-03:30', stopMinutes: 15, spareMinutes: 110 },
+        departAt: '2026-12-21T15:55:00-03:30',
+        arrival: { at: '2026-12-21T16:30:00-03:30', stopMinutes: 15, leaveBy: '2026-12-21T15:55:00-03:30', spareMinutes: 110 },
       },
     ])
     assert.ok(chatReply.safeParse(reply).success)
     assert.deepEqual(status, ['Working out the route…', 'Checking the trip…'])
     assert.equal(destinations.at(-1)?.placeId, 'g1')
-    assert.equal(saved[1].content, '(Trip shown: from Current location to Avalon Mall, stopping at Jumping Bean, to arrive by 16:30)')
+    assert.equal(saved[1].content, '(Trip shown: from Current location to Avalon Mall, stopping at Jumping Bean (15 min), leaving 15:55, to arrive by 16:30)')
   })
 
   it('shows the card without the check when the route service fails, and asks for no route without local time', async () => {

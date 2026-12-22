@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react"
 import { ApiError } from "@/api/client"
-import type { ChatMessage, ChatPlace } from "@/domain/chat"
+import type { ChatMessage, ChatPlace, ConfirmedTimes } from "@/domain/chat"
 import type { LatLng } from "@/lib/geo"
 import { parseChatPlace, parseChatPlaces, parseMessageParts } from "@/lib/message-parts"
 import type { ChatAgent } from "@/services/chat-agent"
@@ -14,6 +14,8 @@ export interface ChatFailure {
   message: string
   /** Where they were going, if Mate got as far as a route there. */
   destination: ChatPlace | null
+  /** Times confirmed with it, sent again on retry. */
+  tripTimes?: ConfirmedTimes
 }
 
 const destinationOf = (e: unknown) =>
@@ -38,8 +40,11 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   // Places Mate has found, sent back so they can be used without searching again.
   const places = useRef<ChatPlace[]>([])
 
-  /** `retry` re-sends a failed message without adding it to the conversation again. */
-  async function send(text: string, retry = false) {
+  /**
+   * `retry` re-sends a failed message without adding it to the conversation again.
+   * `tripTimes` goes with the message that confirms the trip times card.
+   */
+  async function send(text: string, { retry = false, tripTimes }: { retry?: boolean; tripTimes?: ConfirmedTimes } = {}) {
     const trimmed = text.trim()
     if (!trimmed || pending) return
     setError(null)
@@ -66,6 +71,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
         message: trimmed,
         ...(position && { location: position }),
         ...(places.current.length > 0 && { places: places.current }),
+        ...(tripTimes && { tripTimes }),
         signal: ctl.signal,
         onStatus: (status) => setProgress(status.slice(0, MAX_STATUS) || null),
         onText: (piece) => {
@@ -84,7 +90,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
       setMessages((m) => m.filter((x) => x.id !== replyId))
       // A user-initiated stop is not an error.
       if (!ctl.signal.aborted) {
-        setError({ message: trimmed, destination: destinationOf(e) })
+        setError({ message: trimmed, destination: destinationOf(e), ...(tripTimes && { tripTimes }) })
       }
     } finally {
       controller.current = null
@@ -95,7 +101,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   }
 
   function retry() {
-    if (error) void send(error.message, true)
+    if (error) void send(error.message, { retry: true, tripTimes: error.tripTimes })
   }
 
   function cancel() {

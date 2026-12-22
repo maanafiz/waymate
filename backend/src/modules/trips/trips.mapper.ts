@@ -25,6 +25,7 @@ const toLeg = (s: Omit<StopRecord, 'steps'>) => ({
   ...toLegFields(s),
   kind: s.kind,
   arrivedAt: iso(s.arrivedAt),
+  plannedMinutes: s.plannedMinutes,
 })
 
 export const toTripDetail = (t: TripRecord, stops: StopRecord[]): TripDetail => ({

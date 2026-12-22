@@ -17,7 +17,7 @@ function samePlaces(trip: TripRecord, stops: StopRecord[], req: TripRequest) {
     same(trip.origin, req.from) &&
     trip.origin.gps === req.from.gps &&
     stops.length === places.length &&
-    stops.every((s, i) => same(s, places[i])) &&
+    stops.every((s, i) => same(s, places[i]) && s.plannedMinutes === (req.stops[i]?.minutes ?? null)) &&
     (trip.arriveBy ?? null) === (req.arriveBy ?? null)
   )
 }
@@ -95,7 +95,7 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
         gps: body.from.gps,
       })
       if (tripId === null) return null // a parallel retry won the race
-      await repo.insertStops(tx, tripId, route)
+      await repo.insertStops(tx, tripId, route, { plannedMinutes: body.stops.map((s) => s.minutes) })
       return tripId
     })
 
@@ -140,7 +140,7 @@ export function createTripsService({ repo, routeProvider, now = () => new Date()
 
       await repo.updateRoute(tx, { id, userId, name, arriveBy: body.arriveBy ?? null, route, gps: body.from.gps })
       await repo.deleteStops(tx, id)
-      await repo.insertStops(tx, id, route, keep)
+      await repo.insertStops(tx, id, route, { keep, plannedMinutes: body.stops.map((s) => s.minutes) })
     })
     return getTripDetail(userId, id)
   }

@@ -23,7 +23,7 @@ describe('searchBody', () => {
       circle: { center: { latitude: 47.5615, longitude: -52.7126 }, radius: 50_000 },
     })
     assert.equal(body.textQuery, 'cafe')
-    assert.equal(body.pageSize, 5)
+    assert.equal(body.pageSize, 10)
   })
 
   it('sends no bias without near', () => {
@@ -42,6 +42,7 @@ describe('googlePlaceProvider.searchPlaces', () => {
     const init = fetchMock.mock.calls[0].arguments[1] as RequestInit
     const headers = init.headers as Record<string, string>
     assert.match(headers['X-Goog-FieldMask'], /places\.location/)
+    assert.match(headers['X-Goog-FieldMask'], /places\.primaryType/)
     assert.equal(headers['X-Goog-Api-Key'], 'test-key')
   })
 

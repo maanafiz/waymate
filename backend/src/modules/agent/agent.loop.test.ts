@@ -108,6 +108,42 @@ describe('tool loop', () => {
     assert.equal(reply.parts[0].type === 'place-choices' && reply.parts[0].places[0].placeId, 'g2')
   })
 
+  it('refuses an id from a result the model has not seen yet, in every tool that takes ids', async () => {
+    const guesses = [
+      call('ask_user', { question: 'Which?', placeIds: ['p1'] }),
+      call('compute_route', { from: 'here', to: 'p1' }),
+      call('propose_trip', { from: 'here', to: 'p1' }),
+      call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
+      call('search_nearby_places', { query: 'gas station', destination: 'p1' }),
+    ]
+    for (const guess of guesses) {
+      // The search and a call using its first id, side by side in one round.
+      const { llm, requests } = scriptedLlm({ toolCalls: [search(), guess] }, { text: 'Which one?' })
+      const { agent } = setup(llm)
+      const reply = await agent.chat('u1', request({ location: here, now: '2026-12-21T14:05:00-03:30' }))
+
+      const [, refused] = lastResults(requests[1].messages)
+      assert.equal(refused.isError, true, guess.name)
+      assert.match(String(refused.output), /Place id "p1" comes from a result you have not seen yet/, guess.name)
+      assert.deepEqual(reply.parts, [{ type: 'text', text: 'Which one?' }], guess.name)
+    }
+  })
+
+  it('accepts that id in the next round, once the model has seen it', async () => {
+    const { llm } = scriptedLlm({ toolCalls: [search()] }, { toolCalls: [call('ask_user', { question: 'Which?', placeIds: ['p1', 'p2'] })] })
+    const { agent } = setup(llm)
+    const reply = await agent.chat('u1', request({ location: here }))
+    assert.equal(reply.parts[0].type, 'place-choices')
+  })
+
+  it('lets the model use the places the client sent back straight away', async () => {
+    const known = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 }
+    const { llm } = scriptedLlm({ toolCalls: [call('propose_trip', { from: 'here', to: 'p1' })] })
+    const { agent } = setup(llm)
+    const reply = await agent.chat('u1', request({ location: here, places: [known] }))
+    assert.equal(reply.parts[0].type, 'trip-plan')
+  })
+
   it('refuses unknown tools and bad arguments, and gives up after two repairs', async () => {
     for (const bad of [call('save_trip', {}), call('propose_trip', { from: 'here', to: 'p1' }), call('geocode_place', 'not json'), call('ask_user', { question: 'Which?', placeIds: [] })]) {
       const { llm, requests } = scriptedLlm({ toolCalls: [bad] }, { toolCalls: [bad] }, { toolCalls: [bad] })
@@ -157,7 +193,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'propose_trip'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['geocode_place', 'search_nearby_places', 'ask_user', 'estimate_stop_duration', 'compute_route', 'ask_trip_times', 'propose_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)
@@ -232,7 +268,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-2',
+      promptVersion: 'agent-3',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,

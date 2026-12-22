@@ -32,19 +32,24 @@ interface TripPlanBlockProps {
   onStart: (route: Route, from: RoutePoint | null) => void
 }
 
-/** "Arrive 4:12 PM · 18 min to spare", from the check the server made when Mate answered. */
+/** How the plan fits its times, from the check the server made: "Arrive 4:12 PM · 18 min to spare". */
 function Arrival({ arrival }: { arrival: ArrivalCheck }) {
-  const { at, stopMinutes, spareMinutes, lateMinutes } = arrival
+  const { at, leaveBy, stopMinutes, spareMinutes, lateMinutes } = arrival
   const late = lateMinutes !== undefined
+  const fit = late
+    ? `${formatDuration(lateMinutes)} late${leaveBy ? " if you leave now" : ""}`
+    : leaveBy
+      ? `leave by ${fmtTime(new Date(leaveBy))} to be on time`
+      : spareMinutes !== undefined
+        ? `${formatDuration(spareMinutes)} to spare`
+        : null
   return (
     <p className={cn("px-1 type-meta", late ? "text-destructive" : "text-muted-foreground")}>
       <span className="font-semibold">
         Arrive {fmtTime(new Date(at))}
-        {late && ` · ${formatDuration(lateMinutes)} late`}
-        {!late && spareMinutes !== undefined && ` · ${formatDuration(spareMinutes)} to spare`}
+        {fit && ` · ${fit}`}
       </span>
-      {stopMinutes > 0 && ` · includes about ${formatDuration(stopMinutes)} stopped`}
-      {" · if you leave when Mate replied"}
+      {stopMinutes > 0 && ` · includes ${formatDuration(stopMinutes)} at stops`}
     </p>
   )
 }
@@ -93,9 +98,7 @@ export function TripPlanBlock({ part, service, onResolved, onStart }: TripPlanBl
         from={route.origin.label}
         legs={route.legs}
         timing={
-          part.departAt
-            ? { kind: "scheduled", leaveAt: new Date(part.departAt) }
-            : { kind: "now", stopMinutes: part.arrival?.stopMinutes }
+          part.departAt ? { kind: "scheduled", leaveAt: new Date(part.departAt) } : { kind: "now" }
         }
       />
       {part.arrival && <Arrival arrival={part.arrival} />}

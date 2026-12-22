@@ -7,13 +7,13 @@ One box per layer in `.dependency-cruiser.cjs`; an arrow means "imports". Every 
 flowchart TD
   root["Composition root<br/>createApp, deps, index, app, docs"]
   modules["modules<br/>agent, health, places, routing, trips"]
-  google["providers/google<br/>Google adapters"]
+  adapters["provider adapters<br/>google, gemini, openai, llm support"]
   providers["providers<br/>interfaces only"]
   root --> modules
-  root --> google
+  root --> adapters
   root --> providers
   modules --> providers
-  google --> providers
+  adapters --> providers
   subgraph foundation["Foundation: used by every layer"]
     core["core<br/>config, logger, errors, db, auth, http"]
     shared["shared<br/>schemas, geo, polyline"]

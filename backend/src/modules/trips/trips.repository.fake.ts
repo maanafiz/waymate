@@ -1,7 +1,7 @@
 import type { Executor } from '../../core/db/kysely.js'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
-import type { StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
+import type { StopExtras, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
 
 // Test doubles for the trips service: an in-memory repository and a deterministic route provider.
 
@@ -37,7 +37,7 @@ export function createFakeTripsRepository() {
     endedAt: t.endedAt,
     createdAt: t.createdAt,
   })
-  const stopsOf = (tripId: string, route: ComputedRoute, keep = new Map<number, Date>()): StopRecord[] =>
+  const stopsOf = (tripId: string, route: ComputedRoute, { keep = new Map<number, Date>(), plannedMinutes = [] }: StopExtras = {}): StopRecord[] =>
     route.stops.map((s, i) => ({
       id: uuid(),
       position: i,
@@ -49,6 +49,7 @@ export function createFakeTripsRepository() {
       legMinutes: s.legMinutes,
       steps: s.steps,
       arrivedAt: keep.get(i) ?? null,
+      plannedMinutes: i === route.stops.length - 1 ? null : (plannedMinutes[i] ?? null),
     }))
   const origin = (route: ComputedRoute, gps: boolean) => ({ ...route.origin, gps })
 
@@ -113,8 +114,8 @@ export function createFakeTripsRepository() {
       })
       return id
     },
-    async insertStops(_tx, tripId, route, keep) {
-      trips.get(tripId)!.stops = stopsOf(tripId, route, keep)
+    async insertStops(_tx, tripId, route, extras) {
+      trips.get(tripId)!.stops = stopsOf(tripId, route, extras)
     },
     async lockTrip(_tx, userId, id) {
       const t = live(userId, id)

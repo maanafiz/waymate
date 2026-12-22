@@ -226,3 +226,44 @@ describe('listTrips: keyset paging', () => {
     assert.equal(listed, false)
   })
 })
+
+describe('planned stop minutes', () => {
+  it('are saved per stop and come back on each leg; the destination has none', async () => {
+    const trips = setup()
+    const { trip } = await trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 20 }, cafe] }))
+    assert.deepEqual(
+      trip.legs.map((l) => l.plannedMinutes),
+      [20, null, null],
+    )
+  })
+
+  it('a retry with the same minutes replays; other minutes with the same key is a 409', async () => {
+    const trips = setup()
+    const first = await trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 20 }] }))
+    const retry = await trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 20 }] }))
+    assert.equal(retry.created, false)
+    assert.deepEqual(retry.trip, first.trip)
+    await rejectsWith(trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 25 }] })), 409, 'IDEMPOTENCY_KEY_REUSED')
+    await rejectsWith(trips.createTrip(USER, body({ stops: [fuel] })), 409, 'IDEMPOTENCY_KEY_REUSED')
+  })
+
+  it('replace saves the new minutes', async () => {
+    const trips = setup()
+    const { trip } = await trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 20 }] }))
+    const replaced = await trips.replaceTrip(USER, trip.id, { from: home, stops: [{ ...fuel, minutes: 45 }], to: mall })
+    assert.deepEqual(
+      replaced.legs.map((l) => l.plannedMinutes),
+      [45, null],
+    )
+  })
+
+  it('include=legs lists them too', async () => {
+    const trips = setup()
+    await trips.createTrip(USER, body({ stops: [{ ...fuel, minutes: 15 }] }))
+    const list = await trips.listTrips(USER, 20, undefined, true)
+    assert.deepEqual(
+      list.trips[0].legs?.map((l) => l.plannedMinutes),
+      [15, null],
+    )
+  })
+})

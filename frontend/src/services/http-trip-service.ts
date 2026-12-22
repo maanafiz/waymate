@@ -11,6 +11,8 @@ interface ApiLeg {
   minutes: number
   stop: RoutePoint
   steps: RouteLeg["steps"]
+  /** Saved trips only: the planned stay at this stop, null when not given. */
+  plannedMinutes?: number | null
 }
 interface ApiOrigin {
   label: string | null
@@ -55,12 +57,14 @@ const SAFE = { retry: true, timeoutMs: 15_000 }
 /** Writes that may not be safe to repeat are sent once. */
 const ONCE = { timeoutMs: 15_000 }
 
-const toLeg = (l: ApiLeg): RouteLeg => ({
+/** `planned` is the stay at this leg's stop, when known (a saved leg's own value, or the request's for a preview). */
+const toLeg = (l: ApiLeg, planned: number | null | undefined = l.plannedMinutes): RouteLeg => ({
   label: l.label,
   distanceKm: l.distanceKm,
   minutes: l.minutes,
   stop: l.stop,
   steps: l.steps,
+  ...(planned != null && { plannedMinutes: planned }),
 })
 
 const originPoint = (o: ApiOrigin, fallback: RoutePoint): RoutePoint =>
@@ -75,7 +79,8 @@ function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin
     origin: originPoint(origin, req.from),
     destination: last ?? req.to,
     path,
-    legs: legs.map(toLeg),
+    // A preview knows nothing of stop times: they come from the request. The last leg is the destination.
+    legs: legs.map((l, i) => toLeg(l, i < legs.length - 1 ? (l.plannedMinutes ?? req.stops[i]?.minutes) : undefined)),
     totalKm,
     totalMinutes,
     arriveBy: req.arriveBy,
@@ -128,7 +133,7 @@ async function preview(req: TripRequest): Promise<ApiPreview> {
 export const httpTripService: TripService = {
   async findRoute(req) {
     const p = await preview(req)
-    return { legs: p.legs.map(toLeg), totalMinutes: p.totalMinutes }
+    return { legs: p.legs.map((l) => toLeg(l)), totalMinutes: p.totalMinutes }
   },
 
   async getDrivingRoute(req) {

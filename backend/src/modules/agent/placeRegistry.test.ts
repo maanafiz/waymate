@@ -32,4 +32,18 @@ describe('place registry', () => {
     assert.equal(first.address.length, 500)
     assert.equal(second.name, 'Unnamed place')
   })
+
+  it('keeps a new id hidden until the model has seen it, but not the client’s places', () => {
+    const places = createPlaceRegistry(undefined, [at('a')])
+    assert.equal(places.get('p1')?.placeId, 'a')
+    assert.equal(places.add(at('b')), 'p2')
+    assert.equal(places.get('p2'), undefined)
+    assert.match(places.refuse('p2').invalid, /not seen yet/)
+    assert.match(places.refuse('p7').invalid, /Unknown place id "p7"/)
+    places.reveal()
+    assert.equal(places.get('p2')?.placeId, 'b')
+    // Found again later: the id the model already knows stays usable.
+    places.add(at('b'))
+    assert.equal(places.get('p2')?.placeId, 'b')
+  })
 })

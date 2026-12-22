@@ -13,7 +13,7 @@ const DEPCRUISE = join('node_modules', 'dependency-cruiser', 'bin', 'dependency-
 const LAYERS: [id: string, label: string, pattern: RegExp][] = [
   ['root', 'Composition root<br/>createApp, deps, index, app, docs', /^src\/((app|index|deps|createApp)\.ts|docs\/)/],
   ['modules', 'modules', /^src\/modules\//],
-  ['google', 'providers/google<br/>Google adapters', /^src\/providers\/google\//],
+  ['adapters', 'provider adapters<br/>google, gemini, openai, llm support', /^src\/providers\/(google|gemini|openai|llm)\//],
   ['providers', 'providers<br/>interfaces only', /^src\/providers\//],
   ['core', 'core<br/>config, logger, errors, db, auth, http', /^src\/core\//],
   ['shared', 'shared<br/>schemas, geo, polyline', /^src\/shared\//],

@@ -1,6 +1,6 @@
-import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice } from "@/domain/chat"
+import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, TimesStop } from "@/domain/chat"
 import type { RoutePoint } from "@/domain/route"
-import type { TripRequest } from "@/domain/trip"
+import { MAX_STOP_MINUTES, type StopPoint, type TripRequest } from "@/domain/trip"
 
 const MAX_TEXT = 4000
 const MAX_PLACE = 200
@@ -28,6 +28,13 @@ function parsePlace(v: unknown): RoutePoint | null {
   if (!inRange(lat, 90) || !inRange(lng, 180)) return null
   return { label, lat, lng }
 }
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+const isClock = (v: unknown): v is string => typeof v === "string" && HHMM.test(v)
+const isTime = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v))
+/** A stop time the server and the form accept. */
+const isStopMinutes = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_STOP_MINUTES
 
 const isMinutes = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_MINUTES
@@ -58,10 +65,12 @@ function parseChoice(v: unknown): PlaceChoice | null {
 /** The arrival check is extra: one that can't be read is left out and the plan still shows. */
 function parseArrival(v: unknown): ArrivalCheck | null {
   if (!isRecord(v)) return null
-  const { at, stopMinutes, spareMinutes, lateMinutes } = v
-  if (typeof at !== "string" || Number.isNaN(Date.parse(at)) || !isMinutes(stopMinutes)) return null
+  const { at, leaveAt, leaveBy, stopMinutes, spareMinutes, lateMinutes } = v
+  if (!isTime(at) || !isMinutes(stopMinutes)) return null
   return {
     at,
+    ...(isTime(leaveAt) && { leaveAt }),
+    ...(isTime(leaveBy) && { leaveBy }),
     stopMinutes,
     ...(isMinutes(spareMinutes) && { spareMinutes }),
     ...(isMinutes(lateMinutes) && { lateMinutes }),
@@ -75,11 +84,14 @@ function parseRequest(v: unknown): TripRequest | null {
   const end = parsePlace(to)
   if (!start || !end) return null
   if (!Array.isArray(stops) || stops.length > MAX_STOPS) return null
-  const stopPoints = stops.map(parsePlace)
-  if (!stopPoints.every((p): p is RoutePoint => p !== null)) return null
-  if (arriveBy !== undefined && (typeof arriveBy !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(arriveBy))) {
-    return null
-  }
+  // A stop keeps how long the person stays there, when the server sent a time it accepts.
+  const stopPoints = stops.map((s): StopPoint | null => {
+    const point = parsePlace(s)
+    const minutes = isRecord(s) ? s.minutes : undefined
+    return point && (isStopMinutes(minutes) ? { ...point, minutes } : point)
+  })
+  if (!stopPoints.every((p): p is StopPoint => p !== null)) return null
+  if (arriveBy !== undefined && !isClock(arriveBy)) return null
   // Only the start can be the device's position.
   const gps = isRecord(from) && from.gps === true
   return {
@@ -88,6 +100,29 @@ function parseRequest(v: unknown): TripRequest | null {
     stops: stopPoints,
     ...(arriveBy !== undefined && { arriveBy }),
   }
+}
+
+function parseTimesStop(v: unknown): TimesStop | null {
+  if (!isRecord(v)) return null
+  const { placeId, name, minutes } = v
+  if (typeof placeId !== "string" || placeId.length === 0 || placeId.length > MAX_PLACE_ID) return null
+  if (typeof name !== "string" || name.trim().length === 0 || name.length > MAX_PLACE) return null
+  return isStopMinutes(minutes) ? { placeId, name, minutes } : null
+}
+
+/** The trip times card: every stop readable and a time anchor it understands, or nothing. */
+function parseTripTimes(v: Record<string, unknown>): MessagePart | null {
+  const { stops, anchor } = v
+  if (!Array.isArray(stops) || stops.length > MAX_STOPS || !isRecord(anchor)) return null
+  const parsed = stops.map(parseTimesStop)
+  if (!parsed.every((s): s is TimesStop => s !== null)) return null
+  if (anchor.type === "leave" && (anchor.at === null || anchor.at === "now" || isClock(anchor.at))) {
+    return { type: "trip-times", stops: parsed, anchor: { type: "leave", at: anchor.at } }
+  }
+  if (anchor.type === "arriveBy" && (anchor.time === null || isClock(anchor.time))) {
+    return { type: "trip-times", stops: parsed, anchor: { type: "arriveBy", time: anchor.time } }
+  }
+  return null
 }
 
 function parsePart(v: unknown): MessagePart | null {
@@ -108,10 +143,13 @@ function parsePart(v: unknown): MessagePart | null {
       source: typeof source === "string" ? source.slice(0, MAX_SOURCE) : "",
     }
   }
+  if (v.type === "trip-times") {
+    return parseTripTimes(v) ?? { type: "text", text: "Mate asked about the times, but I couldn't read them." }
+  }
   if (v.type === "trip-plan") {
     const request = parseRequest(v.request)
     if (!request) return { type: "text", text: "Mate suggested a trip, but I couldn't read it." }
-    if (v.departAt !== undefined && (typeof v.departAt !== "string" || Number.isNaN(Date.parse(v.departAt)))) {
+    if (v.departAt !== undefined && !isTime(v.departAt)) {
       return { type: "text", text: "Mate suggested a trip, but I couldn't read its time." }
     }
     const arrival = parseArrival(v.arrival)

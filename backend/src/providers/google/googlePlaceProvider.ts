@@ -6,13 +6,20 @@ import type { PlaceCandidate, PlaceProvider } from '../placeProvider.js'
 import type { Logger } from '../../core/logger.js'
 import { PLACES_SERVICE, postJson } from './http.js'
 import { googleAddressAt } from './googleGeocode.js'
-import { googleSearchResponse, mapSearchResults, MAX_RESULTS } from './placeMapping.js'
+import { GOOGLE_PAGE_SIZE, googleSearchResponse, mapSearchResults } from './placeMapping.js'
 
 // Text Search (New): handles both a name ("Avalon Mall") and a category ("cafe"), so nothing classifies the text.
 const URL = 'https://places.googleapis.com/v1/places:searchText'
 // Only the fields we return: keeps the response small and the request cheaper.
-// accessibilityOptions is billed at the same tier as displayName.
-const FIELD_MASK = ['places.id', 'places.displayName', 'places.formattedAddress', 'places.location', 'places.accessibilityOptions'].join(',')
+// accessibilityOptions and primaryType are billed at the same tier as displayName (Text Search Pro).
+const FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.accessibilityOptions',
+  'places.primaryType',
+].join(',')
 /** Places near the user rank first. Soft: places further away still appear. 50 km is Google's maximum. */
 const BIAS_RADIUS_M = 50_000
 
@@ -20,7 +27,7 @@ const BIAS_RADIUS_M = 50_000
 export function searchBody({ text, near }: PlaceSearchRequest) {
   return {
     textQuery: text,
-    pageSize: MAX_RESULTS,
+    pageSize: GOOGLE_PAGE_SIZE,
     languageCode: 'en-CA',
     ...(near && {
       locationBias: {
@@ -44,7 +51,7 @@ export function alongRouteBody({ text, path }: { text: string; path: LatLng[] })
  * (through POST /api/places/search) and, later, the chatbot.
  */
 export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log: Logger }): PlaceProvider => {
-  async function search(body: unknown, near: LatLng | undefined, signal?: AbortSignal): Promise<PlaceCandidate[]> {
+  async function search(body: unknown, text: string, near: LatLng | undefined, signal?: AbortSignal): Promise<PlaceCandidate[]> {
     const raw = await postJson({
       url: URL,
       apiKey,
@@ -59,13 +66,13 @@ export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log
       log.warn({ upstream: PLACES_SERVICE.log }, 'Unexpected response shape')
       throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, 'The place search gave an unexpected answer')
     }
-    return mapSearchResults(parsed.data, near)
+    return mapSearchResults(parsed.data, near, text)
   }
 
   return {
     source: 'google',
-    searchPlaces: (query: PlaceSearchRequest, signal?: AbortSignal) => search(searchBody(query), query.near, signal),
-    searchAlongRoute: (req, signal) => search(alongRouteBody(req), req.near, signal),
+    searchPlaces: (query: PlaceSearchRequest, signal?: AbortSignal) => search(searchBody(query), query.text, query.near, signal),
+    searchAlongRoute: (req, signal) => search(alongRouteBody(req), req.text, req.near, signal),
     addressAt: (position, signal) => googleAddressAt({ position, apiKey, log, signal }),
   }
 }

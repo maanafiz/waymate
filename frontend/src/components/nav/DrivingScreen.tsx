@@ -8,7 +8,7 @@ import { NavBanner, type NavStatus } from "./NavBanner"
 import { ArrivedCard } from "./ArrivedCard"
 import { NavBar } from "./NavBar"
 import { SimulateAlerts } from "./SimulateAlerts"
-import { arrivedLegsBefore, flattenSteps, remainingFrom } from "./tripProgress"
+import { arrivedLegsBefore, flattenSteps, remainingWithStops } from "./tripProgress"
 
 export interface DrivingScreenProps {
   route: Route
@@ -71,7 +71,8 @@ export function DrivingScreen({ route, location, onFinish, onArrived, onReroute,
   }, [status])
 
   const step = steps[Math.min(index, steps.length - 1)]
-  const remaining = remainingFrom(steps, index)
+  // Planned stays at the stops ahead count too, so the arrival time is the real one.
+  const remaining = remainingWithStops(route, steps, index)
   const eta = new Date(startedAt.getTime() + remaining.minutes * 60000)
   const nextStep = steps[index + 1]
 

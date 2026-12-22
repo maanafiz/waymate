@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { NoRouteError, UpstreamError } from '../../../core/errors.js'
 import type { ToolCall, ToolDefinition } from '../../../providers/llmProvider.js'
 import type { ComputedRoute } from '../../../providers/routeProvider.js'
-import type { ChatReply, KnownPlace } from '../agent.schemas.js'
+import type { ChatReply, ConfirmedTimes, KnownPlace } from '../agent.schemas.js'
 import type { PlaceRegistry } from '../placeRegistry.js'
 
 /** What a tool gets besides its arguments: the state of this turn. */
@@ -11,6 +11,8 @@ export interface RunContext {
   signal: AbortSignal
   /** The moment this turn started and the person's offset from UTC in minutes. Unset when they sent no local time. */
   localNow?: { at: Date; offset: number }
+  /** Times the person confirmed on the trip times card with this message. They win over the model's arguments. */
+  confirmedTimes?: ConfirmedTimes
   /** Routes already computed this turn. */
   routes: Map<string, ComputedRoute>
   /** Notes that the turn got as far as a route to this place. */
@@ -94,3 +96,5 @@ export function createToolRegistry(tools: Tool[]) {
     },
   }
 }
+
+export type ToolRegistry = ReturnType<typeof createToolRegistry>
