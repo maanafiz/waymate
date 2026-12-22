@@ -135,7 +135,7 @@ describe('POST /api/chat stream', () => {
       { places: [mall], placeChoices: [{ slot: 'destination', placeId: 'nope' }] },
       { placeChoices: [{ slot: 'destination', placeId: 'p1' }] },
       { places: [mall], placeChoices: [{ slot: 'somewhere', placeId: 'p1' }] },
-      { places: [mall], placeChoices: Array(5).fill({ slot: 'stop', placeId: 'p1' }) },
+      { places: [mall], placeChoices: Array(11).fill({ slot: 'stop', placeId: 'p1' }) },
     ]) {
       assert.equal((await send(extra)).status, 400, JSON.stringify(extra).slice(0, 80))
     }

@@ -8,6 +8,7 @@ import type { RouteProvider } from '../../providers/routeProvider.js'
 import { call, fakePlaces, fakeRoutes, lastResults, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import { chatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
 import { createAgentService } from './agent.service.js'
+import { defaultAreaAt } from './searchArea.js'
 import { minutesUntil, offsetMinutes } from './localTime.js'
 import { STOP_MINUTES } from './stopEstimates.js'
 
@@ -224,6 +225,10 @@ describe('the name of where the person is', () => {
 
 describe('search_places', () => {
   const fuel = [place('g3', 'Irving'), { ...place('g4', 'Esso'), wheelchairParking: true }]
+  const mall = { lat: 47.5578, lng: -52.7391 }
+  const stJohns = { lat: 47.5615, lng: -52.7126 }
+  const DEFAULT = "St. John's (default area: the person's location is not available)"
+  const noGps = { location: undefined }
 
   /** Runs one search call and returns what the model was told, what the providers were asked and the reply. */
   async function searchOutput(args: object, extra: Partial<ChatRequest> = {}) {
@@ -243,11 +248,105 @@ describe('search_places', () => {
     return { output: result.output as Record<string, unknown>, result, asked, routes: routes.requests, reply, destinations }
   }
 
-  it('looks around the person when no centre is given', async () => {
-    const { output, asked, routes, reply } = await searchOutput({})
-    assert.deepEqual(asked, { near: [{ text: 'fuel', near: here }], along: [] })
-    assert.equal(routes.length, 0)
+  describe('a name, in any slot, is searched around the person’s area', () => {
+    for (const slot of ['start', 'destination', 'stop']) {
+      it(`${slot}, with a location: around the person`, async () => {
+        const { output, asked, routes } = await searchOutput({ placeIs: 'name', slot, start: 'p1', destination: 'p2' })
+        assert.deepEqual(asked, { near: [{ text: 'fuel', near: here }], along: [] })
+        assert.equal(routes.length, 0)
+        assert.equal(output.searchedNear, 'the person')
+      })
+      it(`${slot}, without a location: around the default area`, async () => {
+        const { output, asked } = await searchOutput({ placeIs: 'name', slot }, noGps)
+        assert.deepEqual(asked, { near: [{ text: 'fuel', near: stJohns }], along: [] })
+        assert.equal(output.searchedNear, DEFAULT)
+      })
+    }
+  })
+
+  it('a type for the start: around the person, else the default area', async () => {
+    const withGps = await searchOutput({ placeIs: 'type', slot: 'start' })
+    assert.deepEqual(withGps.asked.near, [{ text: 'fuel', near: here }])
+    assert.equal(withGps.output.searchedNear, 'the person')
+    const without = await searchOutput({ placeIs: 'type', slot: 'start' }, noGps)
+    assert.deepEqual(without.asked.near, [{ text: 'fuel', near: stJohns }])
+    assert.equal(without.output.searchedNear, DEFAULT)
+  })
+
+  it('a type for the destination: around the start, given as an id, with or without a location', async () => {
+    for (const extra of [{}, noGps]) {
+      const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'destination', start: 'p1' }, extra)
+      assert.deepEqual(asked, { near: [{ text: 'fuel', near: mall }], along: [] })
+      assert.equal(output.searchedNear, 'Avalon Mall')
+    }
+  })
+
+  it('a type for the destination: around the person for start "here"', async () => {
+    const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'destination', start: 'here' })
+    assert.deepEqual(asked.near, [{ text: 'fuel', near: here }])
     assert.equal(output.searchedNear, 'the person')
+  })
+
+  it('a type for the destination without a start is refused, saying what to do', async () => {
+    for (const extra of [{}, noGps]) {
+      const { result, asked } = await searchOutput({ placeIs: 'type', slot: 'destination' }, extra)
+      assert.equal(result.isError, true)
+      assert.match(String(result.output), /settle the start first, then pass its id as start/)
+      assert.deepEqual(asked, { near: [], along: [] })
+    }
+  })
+
+  it('a type for a stop: along the route from the start to the destination', async () => {
+    const { output, asked, routes, destinations } = await searchOutput({ placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })
+    assert.equal(routes.length, 1)
+    assert.equal(asked.near.length, 0)
+    assert.deepEqual(asked.along, [{ text: 'fuel', path: [here, mall], near: { label: 'Current location', ...here, gps: true } }])
+    assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
+    assert.equal(destinations[0].placeId, 'g1')
+  })
+
+  it('a type for a stop without a location: along the route between two ids', async () => {
+    const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'stop', start: 'p2', destination: 'p1' }, noGps)
+    assert.equal(asked.along.length, 1)
+    assert.equal(output.searchedNear, 'along the route from Jumping Bean to Avalon Mall')
+  })
+
+  it('a type for a stop without the start or the destination is refused, saying what to do', async () => {
+    for (const ends of [{}, { start: 'here' }, { destination: 'p1' }]) {
+      const { result, asked, routes } = await searchOutput({ placeIs: 'type', slot: 'stop', ...ends })
+      assert.equal(result.isError, true)
+      assert.match(String(result.output), /settle the start and destination first, then pass their ids as start and destination/)
+      assert.deepEqual(asked, { near: [], along: [] })
+      assert.equal(routes.length, 0)
+    }
+  })
+
+  it('refuses "here" without a location, for the destination and for a stop', async () => {
+    for (const args of [{ placeIs: 'type', slot: 'destination', start: 'here' }, { placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' }]) {
+      const { result, asked } = await searchOutput(args, noGps)
+      assert.equal(result.isError, true)
+      assert.match(String(result.output), /startLocation is "not available", so "here" cannot be used: use a place id/)
+      assert.deepEqual(asked, { near: [], along: [] })
+    }
+  })
+
+  it('refuses an id nobody handed out', async () => {
+    for (const args of [{ placeIs: 'type', slot: 'destination', start: 'p9' }, { placeIs: 'type', slot: 'stop', start: 'here', destination: 'p9' }]) {
+      const { result, asked } = await searchOutput(args)
+      assert.equal(result.isError, true)
+      assert.match(String(result.output), /Unknown place id "p9"/)
+      assert.deepEqual(asked, { near: [], along: [] })
+    }
+  })
+
+  it('needs placeIs and slot', async () => {
+    const { result, asked } = await searchOutput({})
+    assert.equal(result.isError, true)
+    assert.deepEqual(asked, { near: [], along: [] })
+  })
+
+  it('describes the places it found, with ids for the model', async () => {
+    const { output, reply } = await searchOutput({ placeIs: 'name', slot: 'destination' })
     assert.deepEqual(
       (output.places as { id: string; name: string; wheelchairParking?: boolean }[]).map((p) => [p.id, p.name, p.wheelchairParking]),
       [['p3', 'Irving', undefined], ['p4', 'Esso', true]],
@@ -255,69 +354,28 @@ describe('search_places', () => {
     assert.ok(reply.places?.some((p) => p.placeId === 'g4'))
   })
 
-  it('does a plain search when there is no centre and no location', async () => {
-    const { output, asked } = await searchOutput({}, { location: undefined })
-    assert.deepEqual(asked.near, [{ text: 'fuel' }])
-    assert.match(String(output.searchedNear), /anywhere/)
-  })
-
-  it('looks around the person for near "here"', async () => {
-    const { output, asked } = await searchOutput({ near: 'here' })
-    assert.deepEqual(asked.near, [{ text: 'fuel', near: here }])
-    assert.equal(output.searchedNear, 'the person')
-  })
-
-  it('refuses near "here" without a location', async () => {
-    const { result, asked } = await searchOutput({ near: 'here' }, { location: undefined })
-    assert.equal(result.isError, true)
-    assert.match(String(result.output), /location is not available/)
-    assert.equal(asked.near.length, 0)
-  })
-
-  it('looks around a known place for near an id, with only its coordinates', async () => {
-    const { output, asked } = await searchOutput({ near: 'p1' })
-    assert.deepEqual(asked.near, [{ text: 'fuel', near: { lat: 47.5578, lng: -52.7391 } }])
-    assert.equal(output.searchedNear, 'Avalon Mall')
-  })
-
-  it('refuses a centre id nobody handed out', async () => {
-    const { result, asked } = await searchOutput({ near: 'p9' })
-    assert.equal(result.isError, true)
-    assert.match(String(result.output), /Unknown place id "p9"/)
-    assert.equal(asked.near.length, 0)
-  })
-
-  it('searches along the route between two places', async () => {
-    const { output, asked, routes, destinations } = await searchOutput({ alongRoute: { from: 'here', to: 'p1' } })
-    assert.equal(routes.length, 1)
-    assert.equal(asked.near.length, 0)
-    assert.deepEqual(asked.along, [
-      {
-        text: 'fuel',
-        path: [here, { lat: 47.5578, lng: -52.7391 }],
-        near: { label: 'Current location', ...here, gps: true },
-      },
-    ])
-    assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
-    assert.equal(destinations[0].placeId, 'g1')
-  })
-
-  it('needs both ends for along the route', async () => {
-    const { result, asked } = await searchOutput({ alongRoute: { from: 'p1' } })
-    assert.equal(result.isError, true)
-    assert.equal(asked.along.length, 0)
-  })
-
-  it('refuses near and alongRoute together', async () => {
-    const { result, asked } = await searchOutput({ near: 'here', alongRoute: { from: 'here', to: 'p1' } })
-    assert.equal(result.isError, true)
-    assert.match(String(result.output), /near or alongRoute, not both/)
-    assert.deepEqual(asked, { near: [], along: [] })
-  })
-
   it('keeps only confirmed wheelchair parking when asked, and says how many it left out', async () => {
-    const { output } = await searchOutput({ wheelchairParking: true })
+    const { output } = await searchOutput({ placeIs: 'type', slot: 'start', wheelchairParking: true })
     assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Esso'])
     assert.equal(output.leftOutWithoutConfirmedWheelchairParking, 1)
+  })
+
+  it('looks in a configured default area', async () => {
+    const asked: unknown[] = []
+    const provider = fakePlaces(async (req) => (asked.push(req), fuel))
+    const { llm, requests } = scriptedLlm({ toolCalls: [call('search_places', { query: 'fuel', placeIs: 'name', slot: 'destination' })] }, { text: 'ok' })
+    const agent = createAgentService({
+      llm,
+      store: memoryStore().store,
+      log: silent,
+      placeProvider: provider,
+      routeProvider: fakeRoutes().provider,
+      runLog: memoryRunLog().runLog,
+      clock,
+      defaultArea: defaultAreaAt({ lat: 45, lng: -60 }),
+    })
+    await agent.chat('u1', request(noGps))
+    assert.deepEqual(asked, [{ text: 'fuel', near: { lat: 45, lng: -60 } }])
+    assert.match(String((lastResults(requests[1].messages)[0].output as { searchedNear: string }).searchedNear), /^the default area \(45, -60\)/)
   })
 })

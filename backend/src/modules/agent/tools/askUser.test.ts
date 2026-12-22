@@ -76,9 +76,21 @@ describe('ask_user', () => {
     assert.ok('invalid' in misplaced && /stopIndex is only for a stop/.test(misplaced.invalid))
   })
 
-  it('refuses more than four questions, an empty card, and an id nobody handed out', async () => {
-    const many = Array.from({ length: 5 }, (_, i) => ({ slot: 'stop', stopIndex: i, question: 'Which?', placeIds: ['p1'] }))
-    assert.ok('invalid' in (await run({ questions: many })))
+  it('takes up to ten questions, one per slot, and refuses eleven', async () => {
+    const stops = Array.from({ length: 8 }, (_, i) => ({ slot: 'stop', stopIndex: i, question: `Which stop ${i + 1}?`, placeIds: ['p1'] }))
+    const start = { slot: 'start', question: 'Which start?', placeIds: ['p2'] }
+    const destination = { slot: 'destination', question: 'Which destination?', placeIds: ['p3'] }
+    // Every slot but the destination: the start and all eight stops.
+    const nine = await run({ questions: [start, ...stops] })
+    assert.ok('end' in nine && nine.end.type === 'place-choices' && nine.end.questions.length === 9)
+    // Ten fits the limit, but the destination with stops is refused by the slot rule, not by the count.
+    const ten = await run({ questions: [start, destination, ...stops] })
+    assert.ok('invalid' in ten && /Ask the destination first/.test(ten.invalid) && !/at most|too_big|10/.test(ten.invalid))
+    const eleven = await run({ questions: [start, destination, ...stops, { slot: 'stop', stopIndex: 0, question: 'Again?', placeIds: ['p1'] }] })
+    assert.ok('invalid' in eleven && /10/.test(eleven.invalid))
+  })
+
+  it('refuses an empty card and an id nobody handed out', async () => {
     assert.ok('invalid' in (await run({ questions: [] })))
     const unknown = await run({ questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p9'] }] })
     assert.ok('invalid' in unknown && /Unknown place id "p9"/.test(unknown.invalid))

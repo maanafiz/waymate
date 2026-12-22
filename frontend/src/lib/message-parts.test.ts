@@ -102,9 +102,12 @@ describe("parseMessageParts: place choices", () => {
     expect(first(part)?.places.map((p) => p.name)).toEqual(["1", "2", "3", "4", "5"])
   })
 
-  it("shows at most 4 questions", () => {
-    const [part] = parseMessageParts([choices(["a", "b", "c", "d", "e"].map((id) => question({ id })))])
-    expect(part.type === "place-choices" && part.questions.length).toBe(4)
+  it("shows at most 10 questions, as the backend allows", () => {
+    const ids = Array.from({ length: 11 }, (_, i) => `q${i}`)
+    const [ten] = parseMessageParts([choices(ids.slice(0, 10).map((id) => question({ id })))])
+    expect(ten.type === "place-choices" && ten.questions.length).toBe(10)
+    const [part] = parseMessageParts([choices(ids.map((id) => question({ id })))])
+    expect(part.type === "place-choices" && part.questions.length).toBe(10)
   })
 
   it("turns a card with anything unusable into plain text", () => {

@@ -34,6 +34,20 @@ const schema = z.object({
     .optional()
     .transform((v) => v || undefined),
   OPENAI_MODEL: z.string().trim().min(1).default('gpt-6-luna'),
+  /** Where chat place searches look when the person's location is not known, as "lat,lng". Unset: St. John's, NL. */
+  DEFAULT_AREA: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return undefined
+      const [lat, lng, extra] = v.split(',').map((n) => Number(n.trim()))
+      if (extra !== undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
+        ctx.addIssue({ code: 'custom', message: 'must be "lat,lng", e.g. 47.5615,-52.7126' })
+        return z.NEVER
+      }
+      return { lat, lng }
+    }),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   /** Human-readable logs for local dev. Needs the pino-pretty dev dependency, so never set it in production. */
   LOG_PRETTY: bool,

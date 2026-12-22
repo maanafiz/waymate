@@ -15,7 +15,7 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
 })
 const here = { lat: 47.57, lng: -52.73 }
 const malls = [place('g1', 'Avalon Mall'), place('g2', 'Village Mall', 47.55, -52.75)]
-const search = (query = 'mall') => call('search_places', { query })
+const search = (query = 'mall') => call('search_places', { query, placeIs: 'name', slot: 'destination' })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
@@ -78,7 +78,7 @@ describe('tool loop', () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'I found nothing.' })
     const { agent } = setup(llm, fakePlaces())
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "anywhere, in any country (the person's location is not known)", places: [] })
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "St. John's (default area: the person's location is not available)", places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -155,7 +155,8 @@ describe('tool loop', () => {
       call('compute_route', { from: 'here', to: 'p1' }),
       call('propose_trip', { from: 'here', to: 'p1' }),
       call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
-      call('search_places', { query: 'gas station', alongRoute: { from: 'here', to: 'p1' } }),
+      call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' }),
+      call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' }),
     ]
     for (const guess of guesses) {
       // The search and a call using its first id, side by side in one round.

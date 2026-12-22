@@ -42,12 +42,7 @@ export const askUser = (source: string) =>
   defineTool({
     name: 'ask_user',
     description:
-      'Let the person choose places by tapping, on one card. Use it whenever they must choose between places: a name that could mean more than one place, or several options for a stop. ' +
-      'Ask about every place you can ask about now, together, one question per slot; they are shown in slot order (start, destination, stops). ' +
-      'Ask about stops only once the destination is settled: not on the same card as a destination question. Never list places in your text for them to choose from. Not for times (use ask_trip_times). ' +
-      'Pass, for each question, the slot (and stopIndex for a stop), a short question naming it, and 1 to 5 ids of places you have seen. ' +
-      'This ends your turn and returns nothing now: their picks come with their next message, in the CONTEXT as chosenPlaces (slot and id), with the places in knownPlaces. ' +
-      'Do not assume they pick: they may answer in words instead.',
+      "Let the person choose places by tapping, all on one card. Use it whenever they must choose between places: an unclear name, or several options. Ask every question you can now, one per slot. Never list places in your text for them to pick from. Not for times. Pass, for each question, the slot (and stopIndex for a stop), a short question that names the slot, and 1 to 5 ids of places you have seen. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces. Do not assume they pick: they may reply in words.",
     args,
     async run({ questions }, ctx) {
       const { location } = ctx.places

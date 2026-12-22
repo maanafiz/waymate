@@ -122,7 +122,7 @@ describe('the times on the trip card (propose_trip)', () => {
     assert.deepEqual(plan.arrival, { at: '2026-12-21T16:30:00-03:30', stopMinutes: 30, leaveBy: '2026-12-21T15:40:00-03:30', spareMinutes: 95 })
   })
 
-  it('says how late leaving now is, when it is already too late to leave by then', async () => {
+  it('a late plan is still a card, not a refusal: it says how late leaving now is', async () => {
     const plan = card((await one('propose_trip', trip({ ...mallFor(30), arriveBy: '14:30' }))).reply, 'trip-plan')
     assert.equal(plan.departAt, undefined)
     assert.deepEqual(plan.arrival, { at: '2026-12-21T14:55:00-03:30', stopMinutes: 30, leaveBy: '2026-12-21T13:40:00-03:30', lateMinutes: 25 })

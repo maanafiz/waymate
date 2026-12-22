@@ -37,14 +37,14 @@ describe('the place choices card across a conversation', () => {
   it('asks start and destination on one card, then a stop on the way, then the times, then shows the trip', async () => {
     const steps = [
       // Turn 1: both places are unclear, so both go on one card, start first.
-      { toolCalls: [call('search_places', { query: 'Signal Hill' }), call('search_places', { query: 'Avalon Mall' })] },
+      { toolCalls: [call('search_places', { query: 'Signal Hill', placeIs: 'name', slot: 'start' }), call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'destination' })] },
       { toolCalls: [call('ask_user', { questions: [
         { slot: 'destination', question: 'Which Avalon Mall?', placeIds: ['p3', 'p4'] },
         { slot: 'start', question: 'Which Signal Hill?', placeIds: ['p1', 'p2'] },
       ] })] },
       // Turn 2: the picks arrive as chosenPlaces; look for fuel along that route and ask which.
       (req: Parameters<LlmProvider['reply']>[0]) => ({
-        toolCalls: [call('search_places', { query: 'gas station', alongRoute: { from: idFor(req, 'start'), to: idFor(req, 'destination') } })],
+        toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: idFor(req, 'start'), destination: idFor(req, 'destination') })],
       }),
       // Four places came back with the message (p1 to p4), so the fuel found now is p5 and p6.
       { toolCalls: [call('ask_user', { questions: [{ slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p5', 'p6'] }] })] },

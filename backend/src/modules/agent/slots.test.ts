@@ -24,17 +24,23 @@ const byQuery: Record<string, ReturnType<typeof place>[]> = {
   'Avalon Mall': [place('m1', 'Avalon Mall', 47.5578, -52.7391)],
   salon: [place('s1', 'Salon A', 47.55, -52.75)],
   '25 Wadland Crescent': [place('w1', '25 Wadland Crescent', 47.53, -52.76)],
+  'gas station': [place('f1', 'Irving', 47.556, -52.745)],
 }
 
 function run(steps: Parameters<typeof scriptedLlm>, extra: Partial<ChatRequest> = {}, address: string | null = '9 Elm Pl') {
   const searches: PlaceSearchRequest[] = []
-  const provider = fakePlaces(async (req) => (searches.push(req), byQuery[req.text] ?? []), async () => [], async () => address)
+  const along: { text: string; path: unknown[] }[] = []
+  const provider = fakePlaces(
+    async (req) => (searches.push(req), byQuery[req.text] ?? []),
+    async (req) => (along.push({ text: req.text, path: req.path }), byQuery[req.text] ?? []),
+    async () => address,
+  )
   const routes = fakeRoutes()
   const { llm, requests } = scriptedLlm(...steps)
   const { store } = memoryStore()
   const { runLog } = memoryRunLog()
   const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: routes.provider, runLog, clock })
-  return { reply: agent.chat('u1', request(extra)), searches, routes: routes.requests, requests }
+  return { reply: agent.chat('u1', request(extra)), searches, along, routes: routes.requests, requests }
 }
 
 const plan = (reply: ChatReply) => {
@@ -94,7 +100,7 @@ describe('"here" in every slot', () => {
 describe('a named place and a kind of place in each slot', () => {
   it('finds a named start around the person, then uses it', async () => {
     const { reply, searches } = run([
-      { toolCalls: [call('search_places', { query: 'Avalon Mall' })] },
+      { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
       { toolCalls: [call('propose_trip', { from: 'p1', to: 'here' })] },
     ])
     const trip = plan(await reply)
@@ -102,9 +108,9 @@ describe('a named place and a kind of place in each slot', () => {
     assert.equal(trip.from.label, 'Avalon Mall')
   })
 
-  it('finds a kind of place as the start', async () => {
+  it('finds a kind of place as the start, around the person', async () => {
     const { reply, searches } = run([
-      { toolCalls: [call('search_places', { query: 'salon' })] },
+      { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'start' })] },
       { toolCalls: [call('propose_trip', { from: 'p1', to: 'here' })] },
     ])
     const trip = plan(await reply)
@@ -112,51 +118,63 @@ describe('a named place and a kind of place in each slot', () => {
     assert.equal(trip.from.label, 'Salon A')
   })
 
-  it('finds a named stop and a kind-of-place stop', async () => {
-    const { reply, searches } = run([
-      { toolCalls: [call('search_places', { query: 'Avalon Mall', near: 'here' }), call('search_places', { query: 'salon', near: 'here' })] },
-      { toolCalls: [call('propose_trip', { from: 'here', stops: [{ id: 'p1', minutes: 30 }, { id: 'p2', minutes: 45 }], to: 'here' })] },
-    ])
+  it('finds a named stop around the person and a kind-of-place stop along the route', async () => {
+    const { reply, searches, along } = run(
+      [
+        { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'stop' })] },
+        { toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })] },
+        { toolCalls: [call('propose_trip', { from: 'here', stops: [{ id: 'p2', minutes: 30 }, { id: 'p3', minutes: 10 }], to: 'p1' })] },
+      ],
+      { places: [salonPlace] },
+    )
     const trip = plan(await reply)
-    assert.equal(searches.length, 2)
-    assert.deepEqual(trip.stops.map((s) => s.label), ['Avalon Mall', 'Salon A'])
+    assert.deepEqual(searches, [{ text: 'Avalon Mall', near: here }])
+    assert.deepEqual(along, [{ text: 'gas station', path: [here, { lat: 47.55, lng: -52.75 }] }])
+    assert.deepEqual(trip.stops.map((s) => s.label), ['Avalon Mall', 'Irving'])
   })
 })
 
-describe('Mirza’s examples', () => {
-  it('a) "go to a salon, stop by Avalon Mall, from my current location"', async () => {
-    const { reply, searches } = run([
-      // Start: here. Destination: a kind of place, near the start. Then the named stop, near the start.
-      { toolCalls: [call('search_places', { query: 'salon', near: 'here' })] },
-      { toolCalls: [call('search_places', { query: 'Avalon Mall', near: 'here' })] },
-      { toolCalls: [call('propose_trip', { from: 'here', stops: [{ id: 'p2', minutes: 30 }], to: 'p1' })] },
-    ])
-    const trip = plan(await reply)
-    assert.deepEqual(searches, [
-      { text: 'salon', near: here },
-      { text: 'Avalon Mall', near: here },
-    ])
-    assert.equal(trip.from.gps, true)
-    assert.deepEqual(trip.stops.map((s) => [s.label, s.minutes]), [['Avalon Mall', 30]])
-    assert.equal(trip.to.label, 'Salon A')
+describe('scripted conversations', () => {
+  it('a) no GPS, "take me to Avalon Mall": searched in the default area, then asks where they start', async () => {
+    const { reply, searches, requests } = run(
+      [{ toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'destination' })] }, { text: 'Where are you starting from?' }],
+      { location: undefined, message: 'take me to Avalon Mall' },
+    )
+    assert.deepEqual((await reply).parts, [{ type: 'text', text: 'Where are you starting from?' }])
+    assert.deepEqual(searches, [{ text: 'Avalon Mall', near: { lat: 47.5615, lng: -52.7126 } }])
+    const [result] = lastResults(requests[1].messages)
+    assert.equal((result.output as { searchedNear: string }).searchedNear, "St. John's (default area: the person's location is not available)")
+    assert.match(requests[0].messages[0].role === 'user' ? requests[0].messages[0].content : '', /"startLocation":"not available"/)
   })
 
-  it('b) "start from Avalon Mall, stop at 25 Wadland Crescent, then a salon": salons near the start, not the person', async () => {
-    const { reply, searches } = run([
-      { toolCalls: [call('search_places', { query: 'Avalon Mall' })] },
-      { toolCalls: [call('search_places', { query: 'salon', near: 'p1' })] },
-      { toolCalls: [call('search_places', { query: '25 Wadland Crescent', near: 'p1' })] },
-      { toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'p3', minutes: 20 }], to: 'p2' })] },
-    ])
+  it('b) "start from Avalon Mall, then a salon, stop for gas": the salon around the start, gas along the route', async () => {
+    const { reply, searches, along } = run([
+      { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
+      { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' })] },
+      { toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'p1', destination: 'p2' })] },
+      { toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'p3', kind: 'fuel', minutes: 10 }], to: 'p2' })] },
+    ], { message: 'start from Avalon Mall, then a salon, stop for gas' })
     const trip = plan(await reply)
     const mallAt = { lat: 47.5578, lng: -52.7391 }
     assert.deepEqual(searches, [
       { text: 'Avalon Mall', near: here },
       { text: 'salon', near: mallAt },
-      { text: '25 Wadland Crescent', near: mallAt },
     ])
+    assert.deepEqual(along, [{ text: 'gas station', path: [mallAt, { lat: 47.55, lng: -52.75 }] }])
     assert.equal(trip.from.label, 'Avalon Mall')
-    assert.deepEqual(trip.stops.map((s) => [s.label, s.minutes]), [['25 Wadland Crescent', 20]])
+    assert.deepEqual(trip.stops.map((s) => [s.label, s.minutes]), [['Irving', 10]])
     assert.equal(trip.to.label, 'Salon A')
+  })
+
+  it('a named stop is searched around the person, even with a start elsewhere', async () => {
+    const { reply, searches } = run([
+      { toolCalls: [call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'start' })] },
+      { toolCalls: [call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' })] },
+      { toolCalls: [call('search_places', { query: '25 Wadland Crescent', placeIs: 'name', slot: 'stop' })] },
+      { toolCalls: [call('propose_trip', { from: 'p1', stops: [{ id: 'p3', minutes: 20 }], to: 'p2' })] },
+    ])
+    const trip = plan(await reply)
+    assert.deepEqual(searches[2], { text: '25 Wadland Crescent', near: here })
+    assert.deepEqual(trip.stops.map((s) => [s.label, s.minutes]), [['25 Wadland Crescent', 20]])
   })
 })
