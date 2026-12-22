@@ -111,7 +111,11 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
               ) : (
                 <div key={i} className="w-full">
                   {part.type === "place-choices" ? (
-                    <PlaceChoices part={part} disabled={pending} onPick={(text) => void send(text)} />
+                    <PlaceChoices
+                      part={part}
+                      disabled={pending}
+                      onPick={(text, placeChoices) => void send(text, { placeChoices })}
+                    />
                   ) : part.type === "trip-times" ? (
                     <TripTimesCard
                       part={part}

@@ -6,7 +6,7 @@ export const askTripTimes = () =>
   defineTool({
     name: 'ask_trip_times',
     description:
-      'Show the person a card to set the times still missing: how long they stay at each stop, and when they leave or must arrive. Use it only when a stop has no exact time or a time they mentioned is not exact; otherwise call propose_trip. ' +
+      'Show the person a card to set the times still missing: how long they stay at each stop, and when they leave or must arrive. Use it only once the start, the destination and every stop are settled places, and only when a stop has no exact time or a time they mentioned is not exact; otherwise call propose_trip. ' +
       'Pass the trip\'s places and every time they said: those are filled in, a stop without a time gets an estimate they can change, and an unclear time is left for them to set. ' +
       'This ends your turn and returns nothing now: their confirmed times come with their next message, in the CONTEXT as confirmedTimes, and override what you pass. ' +
       'Do not guess a time they did not say.',

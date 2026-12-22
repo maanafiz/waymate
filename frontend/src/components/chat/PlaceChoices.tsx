@@ -1,13 +1,16 @@
-import type { MessagePart } from "@/domain/chat"
+import { useState } from "react"
+
+import type { MessagePart, PlaceChoice, PlaceChoiceAnswer } from "@/domain/chat"
 import { Button } from "@/components/ui/button"
 import { formatDistance } from "@/lib/format"
+import { placeAnswer, slotLabel } from "./place-choices"
 
 type ChoicesPart = Extract<MessagePart, { type: "place-choices" }>
 
-/** The server cuts off a longer message. */
-const MAX_MESSAGE = 1000
-
-/** Places Mate offers to choose from. Tapping one sends it as the person's next message. */
+/**
+ * Places Mate offers to choose from: one question at a time, in the order Mate sent them.
+ * Tapping a place moves on; the last tap sends every pick with the next message.
+ */
 export function PlaceChoices({
   part,
   disabled,
@@ -15,18 +18,48 @@ export function PlaceChoices({
 }: {
   part: ChoicesPart
   disabled: boolean
-  onPick: (message: string) => void
+  onPick: (message: string, placeChoices?: PlaceChoiceAnswer[]) => void
 }) {
+  const { questions } = part
+  const [picks, setPicks] = useState<PlaceChoice[]>([])
+  const [closed, setClosed] = useState<"sent" | "other" | null>(null)
+  const step = Math.min(picks.length, questions.length - 1)
+  const q = questions[step]
+  const several = questions.length > 1
+
+  function pick(place: PlaceChoice) {
+    const next = [...picks.slice(0, step), place]
+    if (next.length < questions.length) {
+      setPicks(next)
+      return
+    }
+    setPicks(next)
+    setClosed("sent")
+    const { message, placeChoices } = placeAnswer(questions, next)
+    onPick(message, placeChoices)
+  }
+
+  if (closed === "other") {
+    return <p className="px-1 type-meta text-muted-foreground">Tell Mate what you mean in your own words.</p>
+  }
+
   return (
     <div className="flex flex-col gap-2">
-      <p className="type-body">{part.question}</p>
-      {part.places.map((p, i) => (
+      {several && (
+        <p className="px-1 type-meta text-muted-foreground">
+          {q.slot ? `${slotLabel(q, questions)} · ` : ""}
+          {step + 1} of {questions.length}
+        </p>
+      )}
+      <p className="type-body">{q.question}</p>
+      {q.places.map((p, i) => (
         <Button
-          key={`${p.placeId}-${i}`}
+          key={`${q.id}-${p.placeId}-${i}`}
           variant="outline"
+          aria-pressed={closed === "sent" && picks[step]?.placeId === p.placeId}
           className="h-auto w-full flex-col items-start gap-0 rounded-xl px-3 py-2 text-left whitespace-normal"
-          disabled={disabled}
-          onClick={() => onPick([p.name, p.address].filter(Boolean).join(", ").slice(0, MAX_MESSAGE))}
+          disabled={disabled || closed !== null}
+          onClick={() => pick(p)}
         >
           <span className="type-body font-medium">{p.name}</span>
           <span className="type-meta text-muted-foreground">
@@ -34,6 +67,18 @@ export function PlaceChoices({
           </span>
         </Button>
       ))}
+      {closed === null && (
+        <div className="flex gap-2">
+          {step > 0 && (
+            <Button type="button" variant="ghost" disabled={disabled} onClick={() => setPicks(picks.slice(0, step - 1))}>
+              Back
+            </Button>
+          )}
+          <Button type="button" variant="ghost" disabled={disabled} onClick={() => setClosed("other")}>
+            Something else
+          </Button>
+        </div>
+      )}
       {part.source === "google" && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
     </div>
   )

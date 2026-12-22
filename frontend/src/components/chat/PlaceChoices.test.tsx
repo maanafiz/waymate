@@ -1,0 +1,110 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { PlaceQuestion } from "@/domain/chat"
+import { PlaceChoices } from "./PlaceChoices"
+
+const place = (placeId: string, name: string, distanceM: number | null = null) => ({
+  placeId,
+  name,
+  address: `${name} Rd`,
+  lat: 47.5,
+  lng: -52.7,
+  distanceM,
+})
+const start: PlaceQuestion = {
+  id: "start",
+  slot: "start",
+  question: "Which Signal Hill?",
+  places: [place("h1", "Signal Hill", 1500), place("h2", "Signal Hill Rd")],
+}
+const destination: PlaceQuestion = {
+  id: "destination",
+  slot: "destination",
+  question: "Which Avalon Mall?",
+  places: [place("m1", "Avalon Mall"), place("m2", "Avalon Mall Parking")],
+}
+
+function show(questions: PlaceQuestion[], disabled = false) {
+  const onPick = vi.fn()
+  render(<PlaceChoices part={{ type: "place-choices", questions, source: "google" }} disabled={disabled} onPick={onPick} />)
+  return onPick
+}
+/** The place's button, by its name alone ("Signal Hill" is not "Signal Hill Rd"). */
+const tap = (name: string) =>
+  fireEvent.click(screen.getByText(name, { selector: "span.font-medium" }).closest("button") ?? screen.getByText("no such place"))
+
+afterEach(cleanup)
+
+describe("PlaceChoices", () => {
+  it("asks one question at a time and sends every pick with the last tap", () => {
+    const onPick = show([start, destination])
+    expect(screen.getByText("Start · 1 of 2")).toBeTruthy()
+    expect(screen.getByText("1.5 km · Signal Hill Rd", { exact: false })).toBeTruthy()
+    tap("Signal Hill")
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.getByText("Destination · 2 of 2")).toBeTruthy()
+    tap("Avalon Mall")
+    expect(onPick).toHaveBeenCalledWith("Start: Signal Hill · Destination: Avalon Mall", [
+      { slot: "start", placeId: "h1" },
+      { slot: "destination", placeId: "m1" },
+    ])
+    // Sent: nothing more to tap.
+    expect(screen.getAllByRole("button").every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
+    expect(screen.getByText("Results from Google Maps")).toBeTruthy()
+  })
+
+  it("goes back to change an earlier pick", () => {
+    const onPick = show([start, destination])
+    tap("Signal Hill Rd")
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
+    expect(screen.getByText("Which Signal Hill?")).toBeTruthy()
+    tap("Signal Hill")
+    tap("Avalon Mall Parking")
+    expect(onPick).toHaveBeenCalledWith("Start: Signal Hill · Destination: Avalon Mall Parking", [
+      { slot: "start", placeId: "h1" },
+      { slot: "destination", placeId: "m2" },
+    ])
+  })
+
+  it("sends a single question at once, with no step count or Back", () => {
+    const onPick = show([{ id: "stop-0", slot: "stop", stopIndex: 0, question: "Which gas station?", places: [place("f1", "Irving")] }])
+    expect(screen.queryByText(/of 1/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
+    tap("Irving")
+    expect(onPick).toHaveBeenCalledWith("Stop: Irving", [{ slot: "stop", stopIndex: 0, placeId: "f1" }])
+  })
+
+  it("names stops by their position when there are several", () => {
+    const stop = (stopIndex: number, name: string): PlaceQuestion => ({
+      id: `stop-${stopIndex}`,
+      slot: "stop",
+      stopIndex,
+      question: "Which?",
+      places: [place(`s${stopIndex}`, name)],
+    })
+    const onPick = show([stop(0, "Irving"), stop(1, "Tim Hortons")])
+    tap("Irving")
+    tap("Tim Hortons")
+    expect(onPick.mock.calls[0][0]).toBe("Stop 1: Irving · Stop 2: Tim Hortons")
+  })
+
+  it("closes on Something else, sending nothing, so they can type instead", () => {
+    const onPick = show([start, destination])
+    fireEvent.click(screen.getByRole("button", { name: "Something else" }))
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.queryByText("Which Signal Hill?")).toBeNull()
+    expect(screen.getByText(/in your own words/)).toBeTruthy()
+  })
+
+  it("sends an older card's pick as words only", () => {
+    const onPick = show([{ id: "place", question: "Which one?", places: [place("m1", "Avalon Mall")] }])
+    tap("Avalon Mall")
+    expect(onPick).toHaveBeenCalledWith("Avalon Mall, Avalon Mall Rd", undefined)
+  })
+
+  it("cannot be tapped while Mate is answering", () => {
+    const onPick = show([start, destination], true)
+    tap("Signal Hill")
+    expect(onPick).not.toHaveBeenCalled()
+  })
+})

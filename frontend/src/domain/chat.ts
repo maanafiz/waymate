@@ -14,6 +14,26 @@ export interface PlaceChoice extends ChatPlace {
   distanceM: number | null
 }
 
+/** Which part of the trip a place question is about. */
+export type PlaceSlot = "start" | "destination" | "stop"
+
+/** One question on the place choices card. An older reply has no slot: its pick goes back as plain words. */
+export interface PlaceQuestion {
+  id: string
+  slot?: PlaceSlot
+  /** Which stop, counted from 0, when the slot is a stop. */
+  stopIndex?: number
+  question: string
+  places: PlaceChoice[]
+}
+
+/** A place the person picked on the card, sent with the next message. */
+export interface PlaceChoiceAnswer {
+  slot: PlaceSlot
+  stopIndex?: number
+  placeId: string
+}
+
 /** The trip's times, worked out by the server's code from the route, the stop times and the person's clock. */
 export interface ArrivalCheck {
   /** When the trip arrives, leaving at the planned time. ISO time with its offset. */
@@ -51,8 +71,8 @@ export interface TimesStop {
  */
 export type MessagePart =
   | { type: "text"; text: string }
-  /** Places to choose from. Tapping one sends it back as the next message. */
-  | { type: "place-choices"; question: string; places: PlaceChoice[]; source: string }
+  /** Up to four questions about places, asked one at a time on one card. The picks go with the next message. */
+  | { type: "place-choices"; questions: PlaceQuestion[]; source: string }
   /** The times a trip still needs. A null time is for the person to choose. Confirming sends them with the next message. */
   | {
       type: "trip-times"

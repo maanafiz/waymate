@@ -121,8 +121,32 @@ describe('POST /api/chat stream', () => {
     }
   })
 
+  it('passes on the place picks, and rejects a pick that is not among the places sent', async () => {
+    let got: any
+    chat = async (_user, body) => {
+      got = body
+      return { parts: [{ type: 'text', text: 'ok' }] }
+    }
+    const placeChoices = [{ slot: 'destination', placeId: 'p1' }]
+    assert.equal((await send({ places: [mall], placeChoices })).status, 200)
+    assert.deepEqual(got.placeChoices, placeChoices)
+    chat = async () => assert.fail('not reached')
+    for (const extra of [
+      { places: [mall], placeChoices: [{ slot: 'destination', placeId: 'nope' }] },
+      { placeChoices: [{ slot: 'destination', placeId: 'p1' }] },
+      { places: [mall], placeChoices: [{ slot: 'somewhere', placeId: 'p1' }] },
+      { places: [mall], placeChoices: Array(5).fill({ slot: 'stop', placeId: 'p1' }) },
+    ]) {
+      assert.equal((await send(extra)).status, 400, JSON.stringify(extra).slice(0, 80))
+    }
+  })
+
   it('sends every kind of part, with at most five places to choose from', async () => {
-    const choices = (count: number) => ({ type: 'place-choices' as const, question: 'Which one?', places: Array(count).fill({ ...mall, distanceM: null }), source: 'fake' })
+    const choices = (count: number) => ({
+      type: 'place-choices' as const,
+      questions: [{ id: 'destination', slot: 'destination' as const, question: 'Which one?', places: Array(count).fill({ ...mall, distanceM: null }) }],
+      source: 'fake',
+    })
     const plan = { type: 'trip-plan' as const, request: { from: { label: 'Home', lat: 47, lng: -52, gps: false }, stops: [], to: { label: 'Mall', lat: 47.5, lng: -52.7 } }, arrival: { at: '2026-12-21T14:40:00-03:30', stopMinutes: 15, lateMinutes: 4 } }
     const reply = { parts: [{ type: 'text' as const, text: 'Here' }, choices(5), plan], places: [mall] }
     chat = async () => reply

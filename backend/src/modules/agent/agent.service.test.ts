@@ -51,7 +51,7 @@ describe('chat', () => {
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'Which mall?' }] })
     assert.deepEqual(
       seen[1].map((m) => (m as ChatTurn).content),
-      ['take me to the mall', 'Which mall?', 'Avalon'],
+      ['take me to the mall', 'Which mall?', 'CONTEXT {"startLocation":"not available"}\n\nAvalon'],
     )
   })
 
