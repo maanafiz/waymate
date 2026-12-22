@@ -13,12 +13,12 @@ import { findRoute, resolveDraft } from '../tripPlanning.js'
 import { defineTool, type RunContext } from './registry.js'
 
 /** Further than this from where an area search looked, a place is in another area. */
-export const OUTSIDE_AREA_KM = 50
+const OUTSIDE_AREA_KM = 50
 /** The note when every match was in another area. */
 export const FAR_ONLY = `Only far matches, more than ${OUTSIDE_AREA_KM} km away, so they are left out: ask which area.`
 
 /** Registers found places and describes them to the model. No coordinates: the model works with ids. */
-export function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
+function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
   return found.map((p) => ({
     id: places.add(p),
     name: p.name,

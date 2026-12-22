@@ -9,7 +9,7 @@ import type { TripDraft } from '../../shared/tripDraft.js'
 import { call, CONVERSATION, DRAFT_ID, fakePlaces, fakeRoutes, lastResults, memoryDrafts, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import { chatReply, type ChatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
 import { createAgentService, DRIVE_NOT_CHECKED } from './agent.service.js'
-import { minutesUntil, offsetMinutes, readClock, soonestToday } from './localTime.js'
+import { minutesUntil, offsetMinutes, readClock } from './localTime.js'
 import { defaultAreaAt } from './searchArea.js'
 import { STOP_MINUTES } from './stopEstimates.js'
 import { LEAVE_PASSED } from './tripPlanning.js'
@@ -72,12 +72,6 @@ describe('local time', () => {
     assert.deepEqual(readClock('0:40'), { exact: '00:40' })
     assert.equal(readClock('13:00 pm'), null)
     assert.equal(readClock('24:00'), null)
-  })
-
-  it('takes the soonest reading still ahead today', () => {
-    const at = clock() // 14:05
-    assert.equal(soonestToday(['03:00', '15:00'], at, -210), '15:00')
-    assert.equal(soonestToday(['03:00', '15:00'], new Date('2026-12-21T19:30:00Z'), -210), undefined) // 16:00
   })
 
   it('finds the next HH:mm within 12 hours, past midnight too', () => {

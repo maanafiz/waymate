@@ -40,7 +40,7 @@ export function createFakeTripsRepository() {
     endedAt: t.endedAt,
     createdAt: t.createdAt,
   })
-  const stopsOf = (tripId: string, route: ComputedRoute, { keep = new Map<number, Date>(), plannedMinutes = [] }: StopExtras = {}): StopRecord[] =>
+  const stopsOf = (route: ComputedRoute, { keep = new Map<number, Date>(), plannedMinutes = [] }: StopExtras = {}): StopRecord[] =>
     route.stops.map((s, i) => ({
       id: uuid(),
       position: i,
@@ -126,7 +126,7 @@ export function createFakeTripsRepository() {
       return saved
     },
     async insertStops(_tx, tripId, route, extras) {
-      trips.get(tripId)!.stops = stopsOf(tripId, route, extras)
+      trips.get(tripId)!.stops = stopsOf(route, extras)
     },
     async lockTrip(_tx, userId, id) {
       const t = live(userId, id)
