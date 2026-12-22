@@ -1,10 +1,10 @@
 // A whole conversation with the place choices card: start and destination on one card, then a stop on the way,
-// then the trip card. A scripted model and fake providers: this proves what the code carries between turns,
+// then the times card, then the trip card, with the trip kept between messages. A scripted model and fake providers: this proves what the code carries between turns,
 // not what a real model does.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { LlmProvider } from '../../providers/llmProvider.js'
-import { call, fakePlaces, fakeRoutes, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { call, DRAFT_ID, fakePlaces, fakeRoutes, memoryDrafts, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import type { ChatReply, ChatRequest, KnownPlace } from './agent.schemas.js'
 import { createAgentService } from './agent.service.js'
 
@@ -24,15 +24,6 @@ const contextOf = (req: Parameters<LlmProvider['reply']>[0]) => {
 const idFor = (req: Parameters<LlmProvider['reply']>[0], slot: string) =>
   contextOf(req).chosenPlaces.find((c: { slot: string }) => c.slot === slot)?.id ?? assert.fail(`no ${slot} picked`)
 
-const known = (req: Parameters<LlmProvider['reply']>[0], name: string) =>
-  contextOf(req).knownPlaces.find((p: { name: string }) => p.name === name)?.id ?? assert.fail(`${name} is not known`)
-
-const trip = (req: Parameters<LlmProvider['reply']>[0], stop: string) => ({
-  start: known(req, 'Signal Hill'),
-  stops: [{ id: stop, kind: 'fuel' }],
-  destination: known(req, 'Avalon Mall'),
-})
-
 describe('the place choices card across a conversation', () => {
   it('asks start and destination on one card, then a stop on the way, then the times, then shows the trip', async () => {
     const steps = [
@@ -42,25 +33,28 @@ describe('the place choices card across a conversation', () => {
         { slot: 'destination', question: 'Which Avalon Mall?', placeIds: ['p3', 'p4'] },
         { slot: 'start', question: 'Which Signal Hill?', placeIds: ['p1', 'p2'] },
       ] })] },
-      // Turn 2: the picks arrive as chosenPlaces; look for fuel along that route and ask which.
+      // Turn 2: the picks arrive as chosenPlaces. Record them, then look for fuel along that route and ask which.
       (req: Parameters<LlmProvider['reply']>[0]) => ({
-        toolCalls: [call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: idFor(req, 'start'), destination: idFor(req, 'destination') })],
+        toolCalls: [
+          call('update_trip', { start: idFor(req, 'start'), destination: idFor(req, 'destination') }),
+          call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop' }),
+        ],
       }),
       // Four places came back with the message (p1 to p4), so the fuel found now is p5 and p6.
       { toolCalls: [call('ask_user', { questions: [{ slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p5', 'p6'] }] })] },
-      // Turn 3: every place is settled; a fuel stop has no exact time yet, so the trip times card comes next.
-      // Only this message's pick is in chosenPlaces; the start and destination are known places by now.
+      // Turn 3: the stop is picked. It has no exact time yet, so show_trip shows the trip times card.
       (req: Parameters<LlmProvider['reply']>[0]) => ({
-        toolCalls: [call('ask_trip_times', trip(req, idFor(req, 'stop')))],
+        toolCalls: [call('update_trip', { stops: [{ id: idFor(req, 'stop'), purpose: 'fuel' }] }), call('show_trip')],
       }),
-      // Turn 4: the times are confirmed, so the trip card.
-      (req: Parameters<LlmProvider['reply']>[0]) => ({ toolCalls: [call('propose_trip', trip(req, known(req, 'Irving')))] }),
+      // Turn 4: the confirmed times are already in the trip, so the trip card.
+      { toolCalls: [call('show_trip')] },
     ]
     const { llm, requests } = scriptedLlm(...steps)
     const { store, saved } = memoryStore()
     const { runLog, runs } = memoryRunLog()
     const provider = fakePlaces(async (req) => byQuery[req.text] ?? [], async () => fuel)
-    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runLog, clock })
+    const { drafts } = memoryDrafts()
+    const agent = createAgentService({ llm, store, drafts, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runLog, clock })
 
     let sent: KnownPlace[] = []
     const turn = async (message: string, extra: Partial<ChatRequest> = {}): Promise<ChatReply> => {
@@ -110,5 +104,6 @@ describe('the place choices card across a conversation', () => {
     assert.equal(plan.request.from.label, 'Signal Hill')
     assert.deepEqual(plan.request.stops.map((s) => [s.label, s.minutes]), [['Irving', 10]])
     assert.equal(plan.request.to.label, 'Avalon Mall')
+    assert.equal(plan.tripId, DRAFT_ID)
   })
 })

@@ -4,6 +4,7 @@ import type { Logger } from '../../core/logger.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
+import type { TripDraft, TripDraftStore } from '../../shared/tripDraft.js'
 import { newLoopStats, runToolLoop, type Part } from './agent.loop.js'
 import { PROMPT_VERSION, remembered, SYSTEM_PROMPT, withContext } from './agent.prompts.js'
 import { MAX_KNOWN_PLACES, type ChatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
@@ -11,12 +12,12 @@ import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import { offsetMinutes } from './localTime.js'
 import { createPlaceRegistry } from './placeRegistry.js'
 import type { AgentRun, RunLogStore, RunOutcome } from './runLog.js'
-import { askTripTimes } from './tools/askTripTimes.js'
 import { askUser } from './tools/askUser.js'
-import { computeRoute } from './tools/computeRoute.js'
-import { proposeTrip } from './tools/proposeTrip.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
 import { searchPlaces } from './tools/searchPlaces.js'
+import { showTrip } from './tools/showTrip.js'
+import { updateTrip } from './tools/updateTrip.js'
+import { draftPlaces, withConfirmedTimes } from './tripDraft.js'
 
 export { MAX_ROUNDS } from './agent.loop.js'
 
@@ -27,10 +28,11 @@ export const HISTORY_LIMIT = 10
 export const MAX_PROVIDER_CALLS = 8
 export const RUN_MS = 25_000
 
-/** One chat turn: history and context in, the tool loop, then the reply saved and the run logged. */
+/** One chat turn: history, the trip and context in, the tool loop, then the trip and the reply saved and the run logged. */
 export function createAgentService({
   llm,
   store,
+  drafts,
   log,
   placeProvider,
   routeProvider,
@@ -41,6 +43,8 @@ export function createAgentService({
 }: {
   llm: LlmProvider | null
   store: ConversationStore
+  /** The conversation's trip between messages. */
+  drafts: TripDraftStore
   log: Logger
   placeProvider: PlaceProvider
   routeProvider: RouteProvider
@@ -54,9 +58,8 @@ export function createAgentService({
   const tools = createToolRegistry([
     searchPlaces(placeProvider, routeProvider, defaultArea),
     askUser(placeProvider.source),
-    computeRoute(routeProvider),
-    askTripTimes(),
-    proposeTrip(routeProvider),
+    updateTrip(routeProvider),
+    showTrip(routeProvider),
   ])
 
   /** A turn must not fail because it could not be written down. */
@@ -97,11 +100,17 @@ export function createAgentService({
       const runSignal = signal ? AbortSignal.any([signal, timeLimit]) : timeLimit
 
       // Looked up on every message, so it follows someone who is on the move. Not one of the model's provider calls.
-      const [history, address] = await Promise.all([
+      const [history, saved, address] = await Promise.all([
         store.recent(userId, conversationId, HISTORY_LIMIT),
+        drafts.get(userId, conversationId),
         request.location ? placeProvider.addressAt(request.location, runSignal) : null,
       ])
-      const places = createPlaceRegistry(request.location, request.places, address)
+      // A new trip starts where the person is, when the app knows.
+      const loaded: TripDraft = saved?.draft ?? (request.location ? { start: 'here', stops: [] } : { stops: [] })
+      // Times set on the trip times card win over anything said before.
+      const trip = request.tripTimes ? withConfirmedTimes(loaded, request.tripTimes) : loaded
+      // The trip's places come first: they are the most relevant.
+      const places = createPlaceRegistry(request.location, [...draftPlaces(trip), ...(request.places ?? [])], address)
       let providerCalls = 0
       const ctx: RunContext = {
         places,
@@ -112,7 +121,7 @@ export function createAgentService({
         },
         status: (text) => onStatus?.(text),
         ...(request.now && { localNow: { at: clock(), offset: offsetMinutes(request.now) } }),
-        ...(request.tripTimes && { confirmedTimes: request.tripTimes }),
+        trip,
         routes: new Map(),
         routed: (destination) => onRoute?.(destination),
       }
@@ -127,15 +136,19 @@ export function createAgentService({
             llm,
             instructions: SYSTEM_PROMPT,
             tools,
-            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, ctx.confirmedTimes, request.placeChoices) }],
+            messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, trip, request.placeChoices) }],
             ctx,
             onText,
           },
           stats,
         )
-        const parts: Part[] = [...(text ? [{ type: 'text' as const, text }] : []), ...(card ? [card] : [])]
-        if (!parts.length) throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
-        // Saved only once there is an answer, so sending a failed message again does not duplicate it.
+        if (!text && !card) throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
+        // Saved only once there is an answer: the trip first, then the messages. Sending a failed message again
+        // changes nothing, and a turn that fails between the two is safe to send again, as the changes apply the same.
+        const unchanged = JSON.stringify(ctx.trip) === JSON.stringify(saved?.draft ?? loaded)
+        const tripId = unchanged ? saved?.id : await drafts.save(userId, conversationId, ctx.trip)
+        const shown = card?.type === 'trip-plan' && tripId ? { ...card, tripId } : card
+        const parts: Part[] = [...(text ? [{ type: 'text' as const, text }] : []), ...(shown ? [shown] : [])]
         const question: ChatTurn = { role: 'user', content: message }
         await store.append(userId, conversationId, [question, { role: 'assistant', content: remembered(parts) }])
 

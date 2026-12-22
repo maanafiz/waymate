@@ -64,6 +64,7 @@ export function mapSearchResults(
         ...point,
         distanceM: near ? Math.round(distanceM(near, point)) : null,
         wheelchairParking: p.accessibilityOptions?.wheelchairAccessibleParking ?? null,
+        type: p.primaryType ?? null,
       },
     ]
   }).slice(0, MAX_RESULTS)

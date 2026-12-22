@@ -5,6 +5,7 @@ import type { LlmMessage, LlmProvider, LlmReply, ToolResult } from '../../provid
 import type { PlaceCandidate, PlaceProvider } from '../../providers/placeProvider.js'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
+import type { TripDraft, TripDraftStore } from '../../shared/tripDraft.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import type { AgentRun, RunLogStore } from './runLog.js'
 
@@ -18,6 +19,24 @@ export function memoryStore() {
   }
   return { store, saved }
 }
+
+/** Drafts by conversation, with the id each was saved under. `saves` counts the writes. */
+export function memoryDrafts(initial?: TripDraft) {
+  const byConversation = new Map<string, { id: string; draft: TripDraft }>()
+  let saves = 0
+  const drafts: TripDraftStore = {
+    get: async (_user, conversationId) => structuredClone(byConversation.get(conversationId) ?? (initial ? { id: DRAFT_ID, draft: initial } : null)),
+    async save(_user, conversationId, draft) {
+      saves++
+      byConversation.set(conversationId, { id: DRAFT_ID, draft: structuredClone(draft) })
+      return DRAFT_ID
+    },
+  }
+  return { drafts, saved: (conversationId = CONVERSATION) => byConversation.get(conversationId)?.draft, saves: () => saves }
+}
+
+export const CONVERSATION = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
+export const DRAFT_ID = '7d1f3c2a-4b5e-4f60-8a71-9b2c3d4e5f60'
 
 export function memoryRunLog() {
   const runs: AgentRun[] = []
@@ -51,7 +70,7 @@ export function lastResults(messages: LlmMessage[]): ToolResult[] {
   return last?.role === 'tool' ? last.results : assert.fail('the last message holds no tool results')
 }
 
-export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71): PlaceCandidate => ({
+export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71, type: string | null = null): PlaceCandidate => ({
   placeId,
   name,
   address: `${name}, St. John's`,
@@ -59,6 +78,7 @@ export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71):
   lng,
   distanceM: 1234,
   wheelchairParking: null,
+  type,
 })
 
 export const fakePlaces = (

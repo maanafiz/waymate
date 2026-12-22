@@ -2,61 +2,62 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { fakePlaces, fakeRoutes } from '../agent.fake.js'
-import { askTripTimes } from './askTripTimes.js'
 import { askUser } from './askUser.js'
-import { computeRoute } from './computeRoute.js'
-import { proposeTrip } from './proposeTrip.js'
 import { createToolRegistry } from './registry.js'
 import { searchPlaces } from './searchPlaces.js'
+import { showTrip } from './showTrip.js'
+import { updateTrip } from './updateTrip.js'
 
 const routes = fakeRoutes().provider
 const places = fakePlaces()
 const { definitions } = createToolRegistry([
   searchPlaces(places, routes),
   askUser('fake'),
-  computeRoute(routes),
-  askTripTimes(),
-  proposeTrip(routes),
+  updateTrip(routes),
+  showTrip(routes),
 ])
 const tool = (name: string) => definitions.find((d) => d.name === name) ?? assert.fail(`no tool ${name}`)
 const field = (name: string, path: string[]) => {
   let node: any = tool(name).parameters
-  for (const key of path) node = key === '[]' ? node.items : node.properties[key]
+  for (const key of path) {
+    // A field that can be null is a choice of its type or null: the description sits on the choice, the fields in its type.
+    if (node.anyOf) node = node.anyOf[0]
+    node = key === '[]' ? node.items : node.properties[key]
+  }
   return String(node.description ?? '')
 }
 // The approved text, word for word: a change to what the model is told should be a deliberate edit here too.
 const DESCRIPTIONS: Record<string, string> = {
   search_places:
-    "Find real places for the trip. Use it for every place that has no id yet. Pass the query as the person said it, whether it is a name or a type of place, the slot it is for, and the ids of the trip's start and destination if you have them. Returns up to 5 places, each with an id you can use from your next step, a name, an address and straightLineKm. Then: none, tell them or try one clearer query; one clear match, use it; several, ask_user; one clearly in another city or country, leave it out, and ask which area if none is left. Do not assume: results are not sorted by distance; straightLineKm is a straight line, not by road; wheelchair parking only where wheelchairParking is true; there is nothing on opening hours or how busy a place is.",
+    'Find real places for the trip. Use it for every place that has no id yet. Pass the query as the person said it, whether it is a name or a type of place, and the slot it is for. A type of stop is searched along the route between the start and destination set with update_trip, and a type of destination around the start, so set those first. Returns match, and up to 5 places, each with an id you can use from your next step, a name, an address, straightLineKm, a suggested purpose and outsideArea when it is far from where the search looked; note says when the search could not look where it should. Then: match one, use it; several, ask_user; none, tell them or try one clearer query. Leave out outsideArea places, and ask which area if none is left. Do not assume: results are not sorted by distance; straightLineKm is a straight line, not by road; wheelchair parking only where wheelchairParking is true; there is nothing on opening hours or how busy a place is.',
   ask_user:
     'Let the person choose places by tapping, all on one card. Use it whenever they must choose between places: an unclear name, or several options. Ask every question you can now, one per slot. Never list places in your text for them to pick from. Not for times. Pass, for each question, the slot (and stopIndex for a stop), a short question that names the slot, and 1 to 5 ids of places you have seen. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces. Do not assume they pick: they may reply in words.',
-  compute_route:
-    "Work out the drive for a trip: drive time, road distance, and when it arrives. Use it to answer how long, how far or when, and to check a plan. It shows the person nothing and does not end your turn. Pass the trip and the times they said; confirmedTimes override them. Returns driveMinutes, km, legs, stops with their minutes (isEstimate where they gave no time), totalMinutes, leave, arrival, and spareMinutes or lateMinutes. timeNotSettled means a time was vague, so it assumed leaving now; problem says what to ask them. If there is no driving route, it returns an error. Do not assume: repeat these numbers and never work out your own. Arrival is unknown without the person's local time.",
-  ask_trip_times:
-    'Show a card for the person to set the times still missing. Use it once every place is settled, when a stop has no exact time or a time they mentioned is vague; otherwise call propose_trip. Pass the trip and every time they said. Returns nothing now: this ends your turn. Their confirmed times come as CONTEXT confirmedTimes and override what you pass. Do not guess a time they did not say.',
-  propose_trip:
-    'Show the finished trip as a card they can start. Use it once every place is settled, every stop has an exact time and any time they mentioned is exact; otherwise it refuses and tells you to call ask_trip_times. A late plan is fine: the card shows how late. Pass the trip and the times they said; confirmedTimes override them. Returns nothing more: this ends your turn. The card shows the stops with their minutes, and when to leave and arrive when known. If there is no driving route, it returns an error: say so and ask what to change. Do not assume you can save or start the trip: the person does, from the card.',
+  update_trip:
+    "Record what the person settled in the trip, then check it: the start, the destination, the stops and the times they said. Use it for each place once it is settled and for every time they say. Pass only what changes: a field you leave out is kept, null clears it, and stops replaces the whole list. To answer how long or when without changing anything, call it with no fields. It shows the person nothing and does not end your turn. Returns the trip, missing (what still needs settling, and which stop times are estimates), and once the start and destination are set: driveMinutes, km, legs, stopMinutes, totalMinutes, leave, arrival, and spareMinutes or lateMinutes. problem says what to ask them. If there is no driving route, it returns an error. Do not assume: repeat these numbers and never work out your own. Arrival is unknown without the person's local time.",
+  show_trip:
+    'Show the trip to the person as a card. Use it once the start, the destination and every stop are settled. It shows the trip times card while a stop has no time or a time they mentioned is vague, otherwise the trip card they can start; a late plan is fine, the card shows how late. Takes nothing: it shows the trip as update_trip left it. Returns nothing now: this ends your turn. Confirmed times come with their next message, already in currentTrip. If the start or destination is not set, a time has passed or there is no driving route, it returns an error: say so and ask what to change. Do not assume you can save or start the trip: the person does, from the card.',
 }
 
 const TRIP_FIELDS: [string[], string][] = [
-  [['start'], `The trip's start: "here" (only when startLocation is available) or a place id`],
-  [['stops'], 'Stops on the way, in order'],
-  [['stops', '[]', 'id'], 'A place id, or "here" (only when startLocation is available). Never made up'],
-  [['stops', '[]', 'kind'], 'What the stop is for; sets the estimate when no time was given'],
-  [['stops', '[]', 'minutes'], 'Exact minutes they said ("half an hour" is 30); leave out if they did not say, or said it vaguely'],
+  [['start'], `The trip's start: a place id, or "here" (only when startLocation is available)`],
   [['destination'], `The trip's destination: a place id, or "here" (only when startLocation is available)`],
+  [['stops'], 'Every stop on the way, in order: this list replaces the stops. A stop sent again keeps its purpose and minutes unless you change them'],
+  [['stops', '[]', 'id'], 'A place id, or "here" (only when startLocation is available). Never made up'],
+  [['stops', '[]', 'purpose'], 'What the stop is for; sets the estimate when no time was given. A search result suggests one'],
+  [['stops', '[]', 'minutes'], 'Exact minutes they said ("half an hour" is 30); leave out if they did not say, or said it vaguely'],
   [['leaveAt'], '24-hour HH:mm, only if said exactly; "at 3" is the next 3 o\'clock'],
+  [['leaveInMinutes'], 'If they said "in N minutes" (0 is now); the app works out the clock time'],
   [['arriveBy'], '24-hour HH:mm, only if said exactly; "by 4" is the next 4 o\'clock'],
-  [['leaveInMinutes'], 'If they said "in N minutes"; the app works out the clock time'],
   [['arriveInMinutes'], 'If they said "in N minutes"; the app works out the clock time'],
+  [['vagueTime'], 'A time they mentioned vaguely ("this afternoon", "around 4")'],
   [['vagueTime', 'about'], '"leave" or "arrive": what the vague time is for'],
   [['vagueTime', 'said'], 'Their exact words'],
   [['day'], '"other" if they mean another day; trips are for today only'],
 ]
 
 describe('tool definitions the model receives', () => {
-  it('has exactly the five tools', () => {
-    assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'ask_user', 'compute_route', 'ask_trip_times', 'propose_trip'])
+  it('has exactly the four tools', () => {
+    assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'ask_user', 'update_trip', 'show_trip'])
   })
 
   for (const [name, text] of Object.entries(DESCRIPTIONS)) {
@@ -72,11 +73,9 @@ describe('tool definitions the model receives', () => {
       '"name" for one specific place or address (e.g. "Avalon Mall", "25 Wadland Crescent"); "type" for a kind of place, or a chain or brand with many branches (e.g. "gas station", "salon", "Tim Hortons", "Irving")',
     )
     assert.equal(field('search_places', ['slot']), 'The part of the trip it is for: "start", "destination" or "stop"')
-    assert.equal(field('search_places', ['start']), 'The id you already have for the trip\'s start (a place id, or "here" only when startLocation is available)')
-    assert.equal(field('search_places', ['destination']), 'The id you already have for the trip\'s destination (a place id, or "here" only when startLocation is available)')
     assert.equal(field('search_places', ['wheelchairParking']), 'Only places confirmed to have wheelchair-accessible parking')
     const params = tool('search_places').parameters as any
-    assert.deepEqual(Object.keys(params.properties), ['query', 'placeIs', 'slot', 'start', 'destination', 'wheelchairParking'])
+    assert.deepEqual(Object.keys(params.properties), ['query', 'placeIs', 'slot', 'wheelchairParking'])
     assert.deepEqual(params.required.sort(), ['placeIs', 'query', 'slot'])
   })
 
@@ -86,9 +85,13 @@ describe('tool definitions the model receives', () => {
     assert.match(field('ask_user', ['questions', '[]', 'placeIds']), /Never made up/)
   })
 
-  it('the trip tools share the approved field descriptions', () => {
-    for (const name of ['compute_route', 'ask_trip_times', 'propose_trip']) {
-      for (const [path, text] of TRIP_FIELDS) assert.equal(field(name, path), text, `${name} ${path.join('.')}`)
-    }
+  it('update_trip: every field optional, with the approved descriptions', () => {
+    const params = tool('update_trip').parameters as any
+    assert.equal(params.required, undefined)
+    for (const [path, text] of TRIP_FIELDS) assert.equal(field('update_trip', path), text, path.join('.'))
+  })
+
+  it('show_trip: takes nothing', () => {
+    assert.deepEqual((tool('show_trip').parameters as any).properties, {})
   })
 })

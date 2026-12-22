@@ -61,10 +61,14 @@ npm run db:types:check     # fails if the committed types no longer match the da
 ```
 
 `trips.status`, `trip_stops.kind` and `trip_stops.steps` get exact types through overrides in
-`.kysely-codegenrc.json`, because Postgres stores them as `text` and `jsonb`. The generator may print
+`.kysely-codegenrc.json`, because Postgres stores them as `text` and `jsonb`. So do the columns of the
+`live_trips` view (every trip except Mate's drafts), because Postgres reports every view column as nullable. The generator may print
 "Failed to parse type expression" for those overrides; that warning is harmless, the file is still correct.
 
 Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
+
+`trips.repository.db.test.ts` checks the `live_trips` view against a real Postgres. It runs only with
+`TEST_DATABASE_URL` set to an empty, migrated database; `npm test` skips it otherwise.
 
 ## Auth assumption
 
@@ -120,7 +124,7 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 ## Chat: Gemini or OpenAI
 
-`POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, `delta` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message, destination? }` if it fails halfway. Mate can find real places by name, address or kind (`search_places`; the code picks where to look from what the place is and which slot it fills: a name, or a kind of start, around the person; a kind of destination around the start; a kind of stop along the route. Without the person's location, "around the person" is the default area, St. John's, NL, or `DEFAULT_AREA=lat,lng`. Optionally only with wheelchair-accessible parking; closed places and transit stops are left out), offer them as choices (`ask_user`), work out a route and its times (`compute_route`), ask for the times still missing (`ask_trip_times`) and show a trip to start (`propose_trip`). "here" can be the start, a stop or the destination. Stop estimates come from a fixed table in code. It never saves a trip. Arrival times are worked out in code, from the server's clock and the offset in `now`. `places` in `done` is for the client to send back with its next message. The model passes place ids, never coordinates, and a turn is limited to 25 seconds, 6 model calls and 8 provider calls (`modules/agent`).
+`POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, `delta` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message, destination? }` if it fails halfway. Mate can find real places by name, address or kind (`search_places`; the code picks where to look from what the place is and which slot it fills: a name, or a kind of start, around the person; a kind of destination around the start; a kind of stop along the route. Without the person's location, "around the person" is the default area, St. John's, NL, or `DEFAULT_AREA=lat,lng`. Optionally only with wheelchair-accessible parking; closed places and transit stops are left out), offer them as choices (`ask_user`), record what was settled and check the route and its times (`update_trip`), and show the times card or the trip to start (`show_trip`, which picks the card in code). The trip being planned is kept per conversation as a draft (a `trips` row with status `draft`, never in the trips API); the `trip-plan` part's `tripId` is started with `POST /api/trips/{id}/start`. "here" can be the start, a stop or the destination. Stop estimates come from a fixed table in code. Mate never starts a trip. Arrival times are worked out in code, from the server's clock and the offset in `now`. `places` in `done` is for the client to send back with its next message. The model passes place ids, never coordinates, and a turn is limited to 25 seconds, 6 model calls and 8 provider calls (`modules/agent`).
 
 Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.1-flash-lite`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` and `agent_runs` tables. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
 

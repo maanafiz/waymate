@@ -69,7 +69,7 @@ describe('POST /api/places/search: bad input is a 400', () => {
 
 describe('POST /api/places/search: through the place provider', () => {
   const place = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75, distanceM: 3000 }
-  const found = { ...place, wheelchairParking: true }
+  const found = { ...place, wheelchairParking: true, type: 'shopping_mall' }
 
   it('returns { places, source } from the provider', async () => {
     answer = async () => [found]

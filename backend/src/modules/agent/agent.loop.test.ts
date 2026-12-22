@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import { UpstreamError } from '../../core/errors.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
-import { call, fakePlaces, fakeRoutes, lastResults, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { call, fakePlaces, fakeRoutes, lastResults, memoryDrafts, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
 import type { ChatRequest } from './agent.schemas.js'
 import { createAgentService, MAX_PROVIDER_CALLS, MAX_ROUNDS } from './agent.service.js'
 
@@ -20,7 +20,7 @@ const search = (query = 'mall') => call('search_places', { query, placeIs: 'name
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
   const { runLog, runs } = memoryRunLog()
-  const agent = createAgentService({ llm, store, log: silent, runLog, placeProvider: provider, routeProvider: fakeRoutes().provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
+  const agent = createAgentService({ llm, store, drafts: memoryDrafts().drafts, log: silent, runLog, placeProvider: provider, routeProvider: fakeRoutes().provider, runMs, clock: () => new Date('2026-12-21T17:35:00Z') })
   return { agent, saved, runs }
 }
 
@@ -66,9 +66,10 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here }))
     assert.deepEqual(lastResults(requests[1].messages)[0].output, {
       searchedNear: 'the person',
+      match: 'several',
       places: [
-        { id: 'p1', name: 'Avalon Mall', address: "Avalon Mall, St. John's", straightLineKm: 1.2 },
-        { id: 'p2', name: 'Village Mall', address: "Village Mall, St. John's", straightLineKm: 1.2 },
+        { id: 'p1', name: 'Avalon Mall', address: "Avalon Mall, St. John's", straightLineKm: 1.2, purpose: 'other' },
+        { id: 'p2', name: 'Village Mall', address: "Village Mall, St. John's", straightLineKm: 1.2, purpose: 'other' },
       ],
     })
     assert.doesNotMatch(JSON.stringify(requests[1].messages), /47\.5/)
@@ -78,7 +79,7 @@ describe('tool loop', () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'I found nothing.' })
     const { agent } = setup(llm, fakePlaces())
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "St. John's (default area: the person's location is not available)", places: [] })
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "St. John's (default area: the person's location is not available)", match: 'none', places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -89,7 +90,7 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here, now: '2020-01-01T00:00:00-03:30', places: [known] }))
     assert.equal(
       requests[0].messages[0].role === 'user' && requests[0].messages[0].content,
-      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","startLocation":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}]}\n\ntake me to the mall',
+      'CONTEXT {"localTime":"Monday 2026-12-21 14:05","startLocation":"available","knownPlaces":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd"}],"currentTrip":{"start":"here"}}\n\ntake me to the mall',
     )
     // Only the words are kept.
     assert.equal(saved[0].content, 'take me to the mall')
@@ -116,14 +117,14 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here, message: 'take me to Avalon Mall' }))
     assert.equal(
       requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
-      'CONTEXT {"startLocation":"available: 230 Elizabeth Ave"}\n\ntake me to Avalon Mall',
+      'CONTEXT {"startLocation":"available: 230 Elizabeth Ave","currentTrip":{"start":"here"}}\n\ntake me to Avalon Mall',
     )
   })
 
   it('plans from a start the person named, without a location', async () => {
     const { llm, requests } = scriptedLlm(
       { toolCalls: [search('Avalon Mall')] },
-      { toolCalls: [call('propose_trip', { start: 'p1', destination: 'p2' })] },
+      { toolCalls: [call('update_trip', { start: 'p1', destination: 'p2' }), call('show_trip')] },
     )
     const { agent } = setup(llm)
     const reply = await agent.chat('u1', request({ message: 'start from Avalon Mall and go to Village Mall' }))
@@ -152,11 +153,9 @@ describe('tool loop', () => {
   it('refuses an id from a result the model has not seen yet, in every tool that takes ids', async () => {
     const guesses = [
       call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1'] }] }),
-      call('compute_route', { start: 'here', destination: 'p1' }),
-      call('propose_trip', { start: 'here', destination: 'p1' }),
-      call('ask_trip_times', { start: 'here', destination: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
-      call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' }),
-      call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' }),
+      call('update_trip', { destination: 'p1' }),
+      call('update_trip', { start: 'p1' }),
+      call('update_trip', { stops: [{ id: 'p1', purpose: 'food' }] }),
     ]
     for (const guess of guesses) {
       // The search and a call using its first id, side by side in one round.
@@ -180,14 +179,14 @@ describe('tool loop', () => {
 
   it('lets the model use the places the client sent back straight away', async () => {
     const known = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 }
-    const { llm } = scriptedLlm({ toolCalls: [call('propose_trip', { start: 'here', destination: 'p1' })] })
+    const { llm } = scriptedLlm({ toolCalls: [call('update_trip', { destination: 'p1' }), call('show_trip')] })
     const { agent } = setup(llm)
     const reply = await agent.chat('u1', request({ location: here, places: [known] }))
     assert.equal(reply.parts[0].type, 'trip-plan')
   })
 
   it('refuses unknown tools and bad arguments, and gives up after two repairs', async () => {
-    for (const bad of [call('save_trip', {}), call('propose_trip', { start: 'here', destination: 'p1' }), call('search_places', 'not json'), call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: [] }] })]) {
+    for (const bad of [call('save_trip', {}), call('update_trip', { leaveAt: '25:00' }), call('search_places', 'not json'), call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: [] }] })]) {
       const { llm, requests } = scriptedLlm({ toolCalls: [bad] }, { toolCalls: [bad] }, { toolCalls: [bad] })
       const { agent, saved } = setup(llm)
       await assert.rejects(agent.chat('u1', request()), (e: unknown) => e instanceof UpstreamError && e.status === 502)
@@ -235,7 +234,7 @@ describe('tool loop', () => {
     const { agent } = setup(llm, provider)
     const reply = await agent.chat('u1', request())
     assert.equal(calls, 1)
-    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['search_places', 'ask_user', 'compute_route', 'ask_trip_times', 'propose_trip'])
+    assert.deepEqual(requests[1].tools?.map((t) => t.name), ['search_places', 'ask_user', 'update_trip', 'show_trip'])
     assert.equal(requests[1].instructions, requests[0].instructions)
     await agent.chat('u1', request({ places: reply.places }))
     const last = requests[2].messages.at(-1)
@@ -310,7 +309,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-3',
+      promptVersion: 'agent-4',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,
@@ -361,6 +360,7 @@ describe('run log', () => {
     const agent = createAgentService({
       llm,
       store,
+      drafts: memoryDrafts().drafts,
       log: silent,
       placeProvider: fakePlaces(),
       routeProvider: fakeRoutes().provider,

@@ -1,51 +1,59 @@
-// Trip planning (tripPlanning.ts) through the route, arrival and trip-card tools, with a scripted model and a fake route provider.
+// The conversation's trip through update_trip and show_trip, and the places search_places finds for it.
+// A scripted model and fake providers: no real model or Google.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NoRouteError, UpstreamError } from '../../core/errors.js'
 import type { LlmProvider, LlmReply } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
-import type { RouteProvider } from '../../providers/routeProvider.js'
-import { call, fakePlaces, fakeRoutes, lastResults, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
-import { chatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
+import type { TripDraft } from '../../shared/tripDraft.js'
+import { call, CONVERSATION, DRAFT_ID, fakePlaces, fakeRoutes, lastResults, memoryDrafts, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
+import { chatReply, type ChatReply, type ChatRequest, type KnownPlace } from './agent.schemas.js'
 import { createAgentService } from './agent.service.js'
-import { defaultAreaAt } from './searchArea.js'
 import { minutesUntil, offsetMinutes } from './localTime.js'
+import { defaultAreaAt } from './searchArea.js'
 import { STOP_MINUTES } from './stopEstimates.js'
+import { matchOf } from './tools/searchPlaces.js'
 
-const known: KnownPlace[] = [
-  { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.5578, lng: -52.7391 },
-  { placeId: 'g2', name: 'Jumping Bean', address: '1 Water St', lat: 47.56, lng: -52.71 },
-]
+const mall: KnownPlace = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.5578, lng: -52.7391 }
+const bean: KnownPlace = { placeId: 'g2', name: 'Jumping Bean', address: '1 Water St', lat: 47.56, lng: -52.71 }
+const irving: KnownPlace = { placeId: 'g3', name: 'Irving', address: '5 Topsail Rd', lat: 47.55, lng: -52.75 }
 const here = { lat: 47.57, lng: -52.73 }
 // 17:35:40 UTC is 14:05 in St. John's.
 const clock = () => new Date('2026-12-21T17:35:40Z')
 const now = '2026-12-21T14:05:00-03:30'
+// With no saved trip, the client's places are p1 (Avalon Mall), p2 (Jumping Bean) and p3 (Irving).
 const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
-  conversationId: '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10',
+  conversationId: CONVERSATION,
   message: 'mall with a coffee on the way',
   location: here,
-  places: known,
+  places: [mall, bean, irving],
   now,
   ...extra,
 })
-const coffeeStop = [{ id: 'p2', kind: 'coffee' }]
-const route = (args: object = {}) => call('compute_route', { start: 'here', stops: coffeeStop, destination: 'p1', ...args })
-// A card needs every stop's time, so this one says how long the coffee stop is.
-const propose = (args: object = {}) => call('propose_trip', { start: 'here', stops: [{ id: 'p2', kind: 'coffee', minutes: 15 }], destination: 'p1', ...args })
+type Step = Partial<LlmReply> | ((req: Parameters<LlmProvider['reply']>[0]) => Partial<LlmReply>)
 
-function setup(llm: LlmProvider, routes: RouteProvider = fakeRoutes().provider, at = clock) {
-  const { store, saved } = memoryStore()
-  const { runLog } = memoryRunLog()
-  const agent = createAgentService({ llm, store, log: silent, placeProvider: fakePlaces(), routeProvider: routes, runLog, clock: at })
-  return { agent, saved }
+function setup(llm: LlmProvider, { minutes = 20, draft, at = clock, places = fakePlaces(), routes = fakeRoutes(minutes) }: { minutes?: number; draft?: TripDraft; at?: () => Date; places?: PlaceProvider; routes?: ReturnType<typeof fakeRoutes> } = {}) {
+  const chat = memoryStore()
+  const drafts = memoryDrafts(draft)
+  const agent = createAgentService({ llm, store: chat.store, drafts: drafts.drafts, log: silent, placeProvider: places, routeProvider: routes.provider, runLog: memoryRunLog().runLog, clock: at })
+  return { agent, chat: chat.saved, drafts, routes }
 }
 
-/** Runs one compute_route call and returns what the model was told. */
-async function routeOutput(args: object, extra: Partial<ChatRequest> = {}, minutes = 20, at = clock) {
-  const { llm, requests } = scriptedLlm({ toolCalls: [route(args)] }, { text: 'ok' })
-  await setup(llm, fakeRoutes(minutes).provider, at).agent.chat('u1', request(extra))
-  return lastResults(requests[1].messages)[0].output as Record<string, unknown>
+/** One turn: the model's steps, then what it was told after each and the reply. */
+async function turn(steps: Step[], extra: Partial<ChatRequest> = {}, opts: Parameters<typeof setup>[1] = {}) {
+  const { llm, requests } = scriptedLlm(...steps)
+  const env = setup(llm, opts)
+  const reply = await env.agent.chat('u1', request(extra))
+  const result = (round: number, i = 0) => lastResults(requests[round].messages)[i]
+  return { ...env, reply, requests, result, output: (round = 1, i = 0) => result(round, i).output as Record<string, any> }
 }
+const update = (args: object = {}) => call('update_trip', args)
+const show = () => call('show_trip')
+const contextOf = (req: Parameters<LlmProvider['reply']>[0]) => {
+  const last = [...req.messages].reverse().find((m) => m.role === 'user')
+  return JSON.parse(String(last && 'content' in last ? last.content : '').split('\n')[0].replace(/^CONTEXT /, ''))
+}
+const card = (reply: ChatReply, type: string) => reply.parts.find((p) => p.type === type) as any
 
 describe('local time', () => {
   it('reads the offset of the client’s time', () => {
@@ -55,34 +63,131 @@ describe('local time', () => {
   })
 
   it('finds the next HH:mm within 12 hours, past midnight too', () => {
-    const at = clock()
-    assert.equal(minutesUntil('16:30', at, -210), 145)
-    assert.equal(minutesUntil('14:05', at, -210), 0)
-    assert.equal(minutesUntil('02:05', at, -210), 720)
-    assert.equal(minutesUntil('02:06', at, -210), null)
-    assert.equal(minutesUntil('14:00', at, -210), null)
+    const at = new Date('2026-12-22T03:20:00Z') // 23:50 in St. John's
+    assert.equal(minutesUntil('00:40', at, -210), 50)
+    assert.equal(minutesUntil('23:40', at, -210), null)
   })
 })
 
-describe('route tools', () => {
-  it('keeps the stop estimates in code, not as a tool', async () => {
-    assert.deepEqual(STOP_MINUTES, { fuel: 10, coffee: 15, pharmacy: 10, grocery: 25, food: 30, other: 15 })
-    const { llm, requests } = scriptedLlm({ text: 'ok' })
-    await setup(llm).agent.chat('u1', request())
-    assert.ok(!requests[0].tools?.some((t) => t.name === 'estimate_stop_duration'))
+describe('update_trip: changes merge into the trip', () => {
+  it('keeps what is left out, clears with null, replaces the stops, and saves the trip once the turn succeeds', async () => {
+    const { drafts, reply } = await turn([
+      { toolCalls: [update({ destination: 'p1', stops: [{ id: 'p2', purpose: 'coffee' }], arriveBy: '16:30' })] },
+      // The stops are replaced in the order sent; Jumping Bean keeps its purpose.
+      { toolCalls: [update({ stops: [{ id: 'p3', purpose: 'fuel' }, { id: 'p2' }] }), update({ arriveBy: null })] },
+      { text: 'Done.' },
+    ])
+    assert.deepEqual(drafts.saved(), {
+      start: 'here',
+      stops: [
+        { place: irving, purpose: 'fuel' },
+        { place: bean, purpose: 'coffee' },
+      ],
+      destination: mall,
+    })
+    assert.equal(drafts.saves(), 1)
+    assert.deepEqual(reply.parts, [{ type: 'text', text: 'Done.' }])
+  })
+
+  it('keeps a stop’s minutes when it is sent again, and null clears them', async () => {
+    const { drafts } = await turn([
+      { toolCalls: [update({ destination: 'p1', stops: [{ id: 'p2', purpose: 'coffee', minutes: 20 }, { id: 'p3', purpose: 'fuel', minutes: 5 }] })] },
+      { toolCalls: [update({ stops: [{ id: 'p2' }, { id: 'p3', minutes: null }] })] },
+      { text: 'ok' },
+    ])
+    assert.deepEqual(drafts.saved()?.stops.map((s) => [s.place.name, s.minutes]), [['Jumping Bean', 20], ['Irving', undefined]])
+  })
+
+  it('refuses the same place twice, an unknown id, "here" without a location and another day, changing nothing', async () => {
+    for (const [args, extra, expected] of [
+      [{ stops: [{ id: 'p2' }, { id: 'p2' }] }, {}, /Jumping Bean is in stops twice/],
+      [{ destination: 'p9' }, {}, /Unknown place id "p9"/],
+      [{ start: 'here' }, { location: undefined }, /"here" cannot be used/],
+      [{ stops: [{ id: 'here' }] }, { location: undefined }, /"here" cannot be used/],
+      [{ destination: 'p1', day: 'other' }, {}, /only be planned for today/],
+    ] as const) {
+      const { result, drafts } = await turn([{ toolCalls: [update(args)] }, { text: 'Which?' }], extra)
+      assert.equal(result(1).isError, true)
+      const output = result(1).output
+      assert.match(typeof output === 'string' ? output : JSON.stringify(output), expected)
+      assert.equal(drafts.saves(), 0)
+    }
+  })
+
+  it('takes "here" as a stop or the destination as where the person is now', async () => {
+    const { drafts } = await turn([{ toolCalls: [update({ stops: [{ id: 'p1', purpose: 'other' }], destination: 'here' })] }, { text: 'ok' }])
+    assert.deepEqual(drafts.saved()?.destination, { placeId: 'here', name: 'Current location', address: '', ...here })
+  })
+
+  it('turns times from now into clock times in code; without the person’s clock, the time stays vague', async () => {
+    const withClock = await turn([{ toolCalls: [update({ destination: 'p1', leaveInMinutes: 20 })] }, { text: 'ok' }])
+    assert.equal(withClock.drafts.saved()?.leaveAt, '14:25')
+    const without = await turn([{ toolCalls: [update({ destination: 'p1', arriveInMinutes: 30 })] }, { text: 'ok' }], { now: undefined })
+    assert.deepEqual(without.drafts.saved()?.vagueTime, { about: 'arrive', said: 'in 30 minutes' })
+    // An exact time settles a vague one.
+    const settled = await turn([{ toolCalls: [update({ vagueTime: { about: 'leave', said: 'this afternoon' } }), update({ leaveAt: '15:00' })] }, { text: 'ok' }])
+    assert.deepEqual([settled.drafts.saved()?.leaveAt, settled.drafts.saved()?.vagueTime], ['15:00', undefined])
+  })
+
+  it('starts a new trip "here" when the location is known, and saves nothing for a turn that changed nothing', async () => {
+    const { requests, drafts } = await turn([{ text: 'Where to?' }])
+    assert.deepEqual(contextOf(requests[0]).currentTrip, { start: 'here' })
+    assert.equal(drafts.saves(), 0)
+    const noGps = await turn([{ text: 'Where are you starting from?' }], { location: undefined })
+    assert.equal(contextOf(noGps.requests[0]).currentTrip, undefined)
+  })
+
+  it('writes the times set on the card into the trip, over anything said before', async () => {
+    const draft: TripDraft = { start: 'here', stops: [{ place: bean, purpose: 'coffee' }], destination: mall, vagueTime: { about: 'leave', said: 'later' } }
+    const { requests, drafts } = await turn([{ text: 'ok' }], { tripTimes: { stops: [{ placeId: 'g2', minutes: 25 }], anchor: { type: 'leave', at: '15:10' } } }, { draft })
+    assert.deepEqual(drafts.saved(), { start: 'here', stops: [{ place: bean, purpose: 'coffee', minutes: 25 }], destination: mall, leaveAt: '15:10' })
+    const { currentTrip } = contextOf(requests[0])
+    assert.deepEqual(currentTrip.stops, [{ id: 'p1', name: 'Jumping Bean', purpose: 'coffee', minutes: 25 }])
+    assert.equal(currentTrip.leaveAt, '15:10')
+  })
+
+  it('saves nothing when the turn fails', async () => {
+    const boom = () => {
+      throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)
+    }
+    const { llm } = scriptedLlm({ toolCalls: [update({ destination: 'p1' })] }, boom)
+    const { agent, drafts } = setup(llm)
+    const destinations: KnownPlace[] = []
+    await assert.rejects(agent.chat('u1', request(), { onRoute: (p) => destinations.push(p) }), UpstreamError)
+    assert.equal(drafts.saves(), 0)
+    // The turn got as far as a route, so the error can say where they were going.
+    assert.deepEqual(destinations, [mall])
+  })
+})
+
+describe('update_trip: the check', () => {
+  it('routes only once the start and destination are set, and says what is missing', async () => {
+    const { output, routes } = await turn([{ toolCalls: [update({ stops: [{ id: 'p2', purpose: 'coffee' }] })] }, { text: 'ok' }])
+    assert.equal(routes.requests.length, 0)
+    assert.deepEqual(output(), {
+      start: 'here',
+      destination: null,
+      stops: [{ name: 'Jumping Bean', purpose: 'coffee', minutes: 15, isEstimate: true }],
+      missing: ['destination not set', 'stop 1 (Jumping Bean) has no time: the coffee estimate of 15 min is used'],
+    })
   })
 
   it('adds the drive and the stops and says how much time is spare', async () => {
-    assert.deepEqual(await routeOutput({ arriveBy: '16:30' }), {
+    const { output } = await turn([{ toolCalls: [update({ destination: 'p1', stops: [{ id: 'p2', purpose: 'coffee' }], arriveBy: '16:30' })] }, { text: 'ok' }])
+    assert.deepEqual(output(), {
+      start: 'here',
+      destination: 'Avalon Mall',
+      stops: [{ name: 'Jumping Bean', purpose: 'coffee', minutes: 15, isEstimate: true }],
+      arriveBy: '16:30',
+      missing: ['stop 1 (Jumping Bean) has no time: the coffee estimate of 15 min is used'],
       driveMinutes: 20,
-      stopMinutes: 15,
-      totalMinutes: 35,
       km: 20,
       legs: [
         { to: 'Jumping Bean', km: 10, minutes: 10 },
         { to: 'Avalon Mall', km: 10, minutes: 10 },
       ],
-      stops: [{ name: 'Jumping Bean', minutes: 15, isEstimate: true }],
+      stopMinutes: 15,
+      totalMinutes: 35,
       // An arrive-by time and no departure: the latest it can leave, and the time to spare before then.
       leave: 'by 15:55',
       arrival: '16:30',
@@ -90,58 +195,58 @@ describe('route tools', () => {
     })
   })
 
-  it('arrives from leaving now when no time was mentioned', async () => {
-    const output = await routeOutput({})
-    assert.equal(output.leave, 'now')
-    assert.equal(output.arrival, '14:40')
-    assert.equal(output.spareMinutes, undefined)
+  it('arrives from leaving now, says how late, counts across midnight and says when a time has passed', async () => {
+    const check = async (args: object, opts: Parameters<typeof setup>[1] = {}, extra: Partial<ChatRequest> = {}) =>
+      (await turn([{ toolCalls: [update({ destination: 'p1', ...args })] }, { text: 'ok' }], extra, opts)).output()
+    assert.deepEqual(Object.values((({ leave, arrival }) => ({ leave, arrival }))(await check({}))), ['now', '14:25'])
+    assert.equal((await check({ arriveBy: '14:20' })).lateMinutes, 5)
+    const midnight = await check({ arriveBy: '00:40' }, { at: () => new Date('2026-12-22T03:20:00Z') })
+    assert.deepEqual([midnight.leave, midnight.arrival, midnight.spareMinutes], ['by 00:20 on 2026-12-22', '00:40 on 2026-12-22', 30])
+    assert.match(String((await check({ arriveBy: '09:00' })).problem), /passed/)
+    assert.match(String((await check({ arriveBy: '16:30' }, {}, { now: undefined })).arrival), /Unknown/)
   })
 
-  it('says how late the person would be', async () => {
-    const output = await routeOutput({ arriveBy: '14:30' })
-    assert.equal(output.lateMinutes, 10)
-    assert.equal(output.spareMinutes, undefined)
+  it('answers "how long?" with no fields, from the saved trip, and saves nothing', async () => {
+    const draft: TripDraft = { start: 'here', stops: [{ place: bean, purpose: 'coffee', minutes: 10 }], destination: mall }
+    const { output, drafts } = await turn([{ toolCalls: [update()] }, { text: 'About 30 minutes.' }], { message: 'how long will it take?' }, { draft })
+    assert.deepEqual([output().driveMinutes, output().totalMinutes, output().missing], [20, 30, []])
+    assert.equal(drafts.saves(), 0)
   })
 
-  it('takes the person’s own stop length over the estimate', async () => {
-    const output = await routeOutput({ stops: [{ id: 'p2', minutes: 45 }] })
-    assert.equal(output.stopMinutes, 45)
-    assert.deepEqual(output.stops, [{ name: 'Jumping Bean', minutes: 45, isEstimate: false }])
+  it('keeps no change that has no driving route, and says so', async () => {
+    const { result, drafts } = await turn([{ toolCalls: [update({ destination: 'p1' })] }, { text: 'No route.' }], {}, { routes: fakeRoutes(20, () => new NoRouteError()) })
+    assert.match(JSON.stringify(result(1).output), /No driving route/)
+    assert.equal(drafts.saves(), 0)
+  })
+})
+
+describe('show_trip: code picks the card', () => {
+  it('shows the times card while a stop has no time, with the estimate, leaving now', async () => {
+    const { reply, chat } = await turn([{ toolCalls: [update({ destination: 'p1', stops: [{ id: 'p2', purpose: 'coffee' }, { id: 'p3', purpose: 'fuel', minutes: 5 }] }), show()] }])
+    assert.deepEqual(reply.parts, [
+      {
+        type: 'trip-times',
+        stops: [
+          { placeId: 'g2', name: 'Jumping Bean', minutes: STOP_MINUTES.coffee },
+          { placeId: 'g3', name: 'Irving', minutes: 5 },
+        ],
+        anchor: { type: 'leave', at: 'now' },
+      },
+    ])
+    assert.equal(chat[1].content, '(Trip times card shown)')
   })
 
-  it('counts across midnight', async () => {
-    const late = () => new Date('2026-12-22T03:20:00Z') // 23:50 on the 21st in St. John's
-    const output = await routeOutput({ arriveBy: '00:40' }, {}, 20, late)
-    assert.equal(output.leave, 'by 00:05 on 2026-12-22')
-    assert.equal(output.arrival, '00:40 on 2026-12-22')
-    assert.equal(output.spareMinutes, 15)
+  it('leaves a vague time for the person to choose on the card', async () => {
+    const { reply } = await turn([{ toolCalls: [update({ destination: 'p1', vagueTime: { about: 'arrive', said: 'around 4' } }), show()] }])
+    assert.deepEqual(card(reply, 'trip-times').anchor, { type: 'arriveBy', time: null })
   })
 
-  it('says the time has passed instead of counting to tomorrow', async () => {
-    const output = await routeOutput({ arriveBy: '09:00' })
-    assert.match(String(output.problem), /passed/)
-    assert.equal(output.spareMinutes, undefined)
-  })
-
-  it('gives no arrival time without the person’s local time', async () => {
-    const output = await routeOutput({ arriveBy: '16:30' }, { now: undefined })
-    assert.match(String(output.arrival), /Unknown/)
-    assert.equal(output.spareMinutes, undefined)
-  })
-
-  it('shows a checked trip card, computes the route once and saves nothing but words', async () => {
-    const routes = fakeRoutes()
-    const { llm, requests } = scriptedLlm({ toolCalls: [route({ arriveBy: '16:30' })] }, { toolCalls: [propose({ arriveBy: '16:30' })] })
-    const { agent, saved } = setup(llm, routes.provider)
-    const status: string[] = []
-    const destinations: KnownPlace[] = []
-    const reply = await agent.chat('u1', request(), { onStatus: (s) => status.push(s), onRoute: (p) => destinations.push(p) })
-
-    assert.equal(requests.length, 2)
-    assert.equal(routes.requests.length, 1)
+  it('shows the trip card with its trip id once every time is set, routing once', async () => {
+    const { reply, routes, chat } = await turn([{ toolCalls: [update({ destination: 'p1', stops: [{ id: 'p2', purpose: 'coffee', minutes: 15 }], arriveBy: '16:30' }), show()] }])
     assert.deepEqual(reply.parts, [
       {
         type: 'trip-plan',
+        tripId: DRAFT_ID,
         request: {
           from: { label: 'Current location', ...here, gps: true },
           stops: [{ label: 'Jumping Bean', lat: 47.56, lng: -52.71, minutes: 15 }],
@@ -153,237 +258,159 @@ describe('route tools', () => {
       },
     ])
     assert.ok(chatReply.safeParse(reply).success)
-    assert.deepEqual(status, ['Working out the route…', 'Checking the trip…'])
-    assert.equal(destinations.at(-1)?.placeId, 'g1')
-    assert.equal(saved[1].content, '(Trip shown: from Current location to Avalon Mall, stopping at Jumping Bean (15 min), leaving 15:55, to arrive by 16:30)')
+    assert.equal(routes.requests.length, 1)
+    assert.equal(chat[1].content, '(Trip card shown)')
   })
 
-  it('shows the card without the check when the route service fails, and asks for no route without local time', async () => {
-    const down = fakeRoutes(20, () => new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true))
-    const first = scriptedLlm({ toolCalls: [propose()] })
-    const reply = await setup(first.llm, down.provider).agent.chat('u1', request())
-    assert.equal(reply.parts[0].type === 'trip-plan' && reply.parts[0].arrival, undefined)
-
-    const routes = fakeRoutes()
-    const second = scriptedLlm({ toolCalls: [propose()] })
-    const noClock = await setup(second.llm, routes.provider).agent.chat('u1', request({ now: undefined }))
-    assert.equal(noClock.parts[0].type, 'trip-plan')
-    assert.equal(routes.requests.length, 0)
-  })
-
-  it('shows no card when there is no route or the arrive-by time has passed', async () => {
-    for (const [routes, args, expected] of [
-      [fakeRoutes(20, () => new NoRouteError()), {}, /No driving route/],
-      [fakeRoutes(), { arriveBy: '09:00' }, /passed/],
+  it('refuses without a destination or with a passed time, and shows no card without a route', async () => {
+    for (const [args, opts, expected] of [
+      [{}, {}, /destination not set/],
+      [{ destination: 'p1', arriveBy: '09:00' }, {}, /passed/],
+      [{ destination: 'p1' }, { routes: fakeRoutes(20, () => new NoRouteError()) }, /No driving route/],
     ] as const) {
-      const { llm, requests } = scriptedLlm({ toolCalls: [propose(args)] }, { text: 'Which time do you mean?' })
-      const reply = await setup(llm, routes.provider).agent.chat('u1', request())
+      const { reply, requests } = await turn([{ toolCalls: [show()] }, { text: 'What should change?' }], {}, { ...opts, draft: { start: 'here', stops: [], ...('destination' in args && { destination: mall }), ...('arriveBy' in args && { arriveBy: args.arriveBy }) } })
       assert.match(JSON.stringify(lastResults(requests[1].messages)[0].output), expected)
       assert.deepEqual(reply.parts.map((p) => p.type), ['text'])
     }
   })
 
-  it('reports the destination when the turn fails after a route', async () => {
-    const boom: Partial<LlmReply> | (() => never) = () => {
-      throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)
-    }
-    const { llm } = scriptedLlm({ toolCalls: [route()] }, boom)
-    const destinations: KnownPlace[] = []
-    await assert.rejects(setup(llm).agent.chat('u1', request(), { onRoute: (p) => destinations.push(p) }), UpstreamError)
-    assert.deepEqual(destinations, [known[0]])
-  })
-})
-
-describe('the name of where the person is', () => {
-  async function turn(addressAt: PlaceProvider['addressAt']) {
-    const { llm, requests } = scriptedLlm({ toolCalls: [propose()] })
-    const { store, saved } = memoryStore()
-    const provider = fakePlaces(undefined, undefined, addressAt)
-    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: fakeRoutes().provider, runLog: memoryRunLog().runLog, clock })
-    const reply = await agent.chat('u1', request())
-    const card = reply.parts.find((p) => p.type === 'trip-plan')
-    return { from: card?.request.from, asked: requests[0].messages.at(-1), saved }
-  }
-
-  it('uses the street address for the start, the model and the history', async () => {
-    const positions: unknown[] = []
-    const { from, asked, saved } = await turn(async (position) => (positions.push(position), '48 Kenmount Rd'))
-
-    assert.deepEqual(positions, [here])
-    assert.deepEqual(from, { label: '48 Kenmount Rd', ...here, gps: true })
-    assert.match(asked?.role === 'user' ? asked.content : '', /"startLocation":"available: 48 Kenmount Rd"/)
-    assert.match(saved[1].content, /^\(Trip shown: from 48 Kenmount Rd to Avalon Mall/)
-  })
-
-  it('still answers when the address cannot be found', async () => {
-    const { from, asked } = await turn(async () => null)
-
-    assert.equal(from?.label, 'Current location')
-    assert.match(asked?.role === 'user' ? asked.content : '', /"startLocation":"available"/)
+  it('shows the card without the check when the route service fails', async () => {
+    const { reply } = await turn([{ toolCalls: [show()] }], {}, { draft: { start: 'here', stops: [], destination: mall }, routes: fakeRoutes(20, () => new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)) })
+    assert.equal(card(reply, 'trip-plan').arrival, undefined)
   })
 })
 
 describe('search_places', () => {
-  const fuel = [place('g3', 'Irving'), { ...place('g4', 'Esso'), wheelchairParking: true }]
-  const mall = { lat: 47.5578, lng: -52.7391 }
+  const fuel = [place('g4', 'Irving', 47.55, -52.75, 'gas_station'), { ...place('g5', 'Esso', 47.56, -52.72, 'gas_station'), wheelchairParking: true }]
   const stJohns = { lat: 47.5615, lng: -52.7126 }
   const DEFAULT = "St. John's (default area: the person's location is not available)"
   const noGps = { location: undefined }
 
-  /** Runs one search call and returns what the model was told, what the providers were asked and the reply. */
-  async function searchOutput(args: object, extra: Partial<ChatRequest> = {}) {
+  /** Runs one search, after the given trip changes, and returns what the model was told and what the providers were asked. */
+  async function search(args: object, extra: Partial<ChatRequest> = {}, draft?: TripDraft, found = fuel) {
     const asked: { near: unknown[]; along: unknown[] } = { near: [], along: [] }
-    const provider: PlaceProvider = fakePlaces(
-      async (req) => (asked.near.push(req), fuel),
-      async (req) => (asked.along.push(req), fuel),
-    )
-    const routes = fakeRoutes()
-    const { llm, requests } = scriptedLlm({ toolCalls: [call('search_places', { query: 'fuel', ...args })] }, { text: 'ok' })
-    const { store } = memoryStore()
-    const { runLog } = memoryRunLog()
-    const agent = createAgentService({ llm, store, log: silent, placeProvider: provider, routeProvider: routes.provider, runLog, clock })
-    const destinations: KnownPlace[] = []
-    const reply = await agent.chat('u1', request(extra), { onRoute: (p) => destinations.push(p) })
-    const result = lastResults(requests[1].messages)[0]
-    return { output: result.output as Record<string, unknown>, result, asked, routes: routes.requests, reply, destinations }
+    const places = fakePlaces(async (req) => (asked.near.push(req), found), async (req) => (asked.along.push(req), found))
+    const env = await turn([{ toolCalls: [call('search_places', { query: 'fuel', ...args })] }, { text: 'ok' }], extra, { places, draft })
+    return { ...env, output: env.output(), asked }
   }
 
-  describe('a name, in any slot, is searched around the person’s area', () => {
+  it('looks for a name around the person, in any slot, or in the default area without a location', async () => {
     for (const slot of ['start', 'destination', 'stop']) {
-      it(`${slot}, with a location: around the person`, async () => {
-        const { output, asked, routes } = await searchOutput({ placeIs: 'name', slot, start: 'p1', destination: 'p2' })
-        assert.deepEqual(asked, { near: [{ text: 'fuel', near: here }], along: [] })
-        assert.equal(routes.length, 0)
-        assert.equal(output.searchedNear, 'the person')
-      })
-      it(`${slot}, without a location: around the default area`, async () => {
-        const { output, asked } = await searchOutput({ placeIs: 'name', slot }, noGps)
-        assert.deepEqual(asked, { near: [{ text: 'fuel', near: stJohns }], along: [] })
-        assert.equal(output.searchedNear, DEFAULT)
-      })
+      const { output, asked, routes } = await search({ placeIs: 'name', slot }, {}, { start: 'here', stops: [], destination: mall })
+      assert.deepEqual(asked, { near: [{ text: 'fuel', near: here }], along: [] })
+      assert.equal(routes.requests.length, 0)
+      assert.equal(output.searchedNear, 'the person')
+    }
+    const { output, asked } = await search({ placeIs: 'name', slot: 'destination' }, noGps)
+    assert.deepEqual(asked.near, [{ text: 'fuel', near: stJohns }])
+    assert.equal(output.searchedNear, DEFAULT)
+  })
+
+  it('looks for a type of destination around the trip’s start, or the person’s area with a note when there is none', async () => {
+    const aroundStart = await search({ placeIs: 'type', slot: 'destination' }, noGps, { start: mall, stops: [] })
+    assert.deepEqual(aroundStart.asked.near, [{ text: 'fuel', near: { lat: mall.lat, lng: mall.lng } }])
+    assert.equal(aroundStart.output.searchedNear, 'Avalon Mall')
+    const noStart = await search({ placeIs: 'type', slot: 'destination' }, noGps)
+    assert.deepEqual(noStart.asked.near, [{ text: 'fuel', near: stJohns }])
+    assert.match(noStart.output.note, /Not around the start: it is not set/)
+  })
+
+  it('looks for a type of stop, or a chain, along the route between the trip’s start and destination', async () => {
+    for (const query of ['gas station', 'Tim Hortons']) {
+      const { output, asked, routes } = await search({ query, placeIs: 'type', slot: 'stop' }, {}, { start: 'here', stops: [], destination: mall })
+      assert.equal(routes.requests.length, 1)
+      assert.deepEqual(asked.along, [{ text: query, path: [here, { lat: mall.lat, lng: mall.lng }], near: { label: 'Current location', ...here, gps: true } }])
+      assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
     }
   })
 
-  it('a type for the start: around the person, else the default area', async () => {
-    const withGps = await searchOutput({ placeIs: 'type', slot: 'start' })
-    assert.deepEqual(withGps.asked.near, [{ text: 'fuel', near: here }])
-    assert.equal(withGps.output.searchedNear, 'the person')
-    const without = await searchOutput({ placeIs: 'type', slot: 'start' }, noGps)
-    assert.deepEqual(without.asked.near, [{ text: 'fuel', near: stJohns }])
-    assert.equal(without.output.searchedNear, DEFAULT)
-  })
-
-  it('a type for the destination: around the start, given as an id, with or without a location', async () => {
-    for (const extra of [{}, noGps]) {
-      const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'destination', start: 'p1' }, extra)
-      assert.deepEqual(asked, { near: [{ text: 'fuel', near: mall }], along: [] })
-      assert.equal(output.searchedNear, 'Avalon Mall')
-    }
-  })
-
-  it('a type for the destination: around the person for start "here"', async () => {
-    const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'destination', start: 'here' })
+  it('looks for a type of stop in the person’s area, with a note, while the destination is not set', async () => {
+    const { output, asked, routes } = await search({ placeIs: 'type', slot: 'stop' })
+    assert.equal(routes.requests.length, 0)
     assert.deepEqual(asked.near, [{ text: 'fuel', near: here }])
-    assert.equal(output.searchedNear, 'the person')
+    assert.match(output.note, /Not along a route: the start and destination are not both set/)
   })
 
-  it('a type for the destination without a start is refused, saying what to do', async () => {
-    for (const extra of [{}, noGps]) {
-      const { result, asked } = await searchOutput({ placeIs: 'type', slot: 'destination' }, extra)
-      assert.equal(result.isError, true)
-      assert.match(String(result.output), /settle the start first, then pass its id as start/)
-      assert.deepEqual(asked, { near: [], along: [] })
-    }
-  })
-
-  it('a type for a stop: along the route from the start to the destination', async () => {
-    const { output, asked, routes, destinations } = await searchOutput({ placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })
-    assert.equal(routes.length, 1)
-    assert.equal(asked.near.length, 0)
-    assert.deepEqual(asked.along, [{ text: 'fuel', path: [here, mall], near: { label: 'Current location', ...here, gps: true } }])
-    assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
-    assert.equal(destinations[0].placeId, 'g1')
-  })
-
-  it('a chain for a stop counts as a type: Tim Hortons is searched along the route', async () => {
-    const { output, asked, routes } = await searchOutput({ query: 'Tim Hortons', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' })
-    assert.equal(routes.length, 1)
-    assert.equal(asked.near.length, 0)
-    assert.deepEqual((asked.along as { text: string }[]).map((a) => a.text), ['Tim Hortons'])
-    assert.equal(output.searchedNear, 'along the route from Current location to Avalon Mall')
-  })
-
-  it('a type for a stop without a location: along the route between two ids', async () => {
-    const { output, asked } = await searchOutput({ placeIs: 'type', slot: 'stop', start: 'p2', destination: 'p1' }, noGps)
-    assert.equal(asked.along.length, 1)
-    assert.equal(output.searchedNear, 'along the route from Jumping Bean to Avalon Mall')
-  })
-
-  it('a type for a stop without the start or the destination is refused, saying what to do', async () => {
-    for (const ends of [{}, { start: 'here' }, { destination: 'p1' }]) {
-      const { result, asked, routes } = await searchOutput({ placeIs: 'type', slot: 'stop', ...ends })
-      assert.equal(result.isError, true)
-      assert.match(String(result.output), /settle the start and destination first, then pass their ids as start and destination/)
-      assert.deepEqual(asked, { near: [], along: [] })
-      assert.equal(routes.length, 0)
-    }
-  })
-
-  it('refuses "here" without a location, for the destination and for a stop', async () => {
-    for (const args of [{ placeIs: 'type', slot: 'destination', start: 'here' }, { placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' }]) {
-      const { result, asked } = await searchOutput(args, noGps)
-      assert.equal(result.isError, true)
-      assert.match(String(result.output), /startLocation is "not available", so "here" cannot be used: use a place id/)
-      assert.deepEqual(asked, { near: [], along: [] })
-    }
-  })
-
-  it('refuses an id nobody handed out', async () => {
-    for (const args of [{ placeIs: 'type', slot: 'destination', start: 'p9' }, { placeIs: 'type', slot: 'stop', start: 'here', destination: 'p9' }]) {
-      const { result, asked } = await searchOutput(args)
-      assert.equal(result.isError, true)
-      assert.match(String(result.output), /Unknown place id "p9"/)
-      assert.deepEqual(asked, { near: [], along: [] })
-    }
-  })
-
-  it('needs placeIs and slot', async () => {
-    const { result, asked } = await searchOutput({})
-    assert.equal(result.isError, true)
-    assert.deepEqual(asked, { near: [], along: [] })
-  })
-
-  it('describes the places it found, with ids for the model', async () => {
-    const { output, reply } = await searchOutput({ placeIs: 'name', slot: 'destination' })
-    assert.deepEqual(
-      (output.places as { id: string; name: string; wheelchairParking?: boolean }[]).map((p) => [p.id, p.name, p.wheelchairParking]),
-      [['p3', 'Irving', undefined], ['p4', 'Esso', true]],
-    )
+  it('gives each place an id, a suggested purpose and whether it is far away, and says whether one matches', async () => {
+    const far = place('g6', 'Irving Corner Brook', 48.95, -57.95)
+    const { output, reply } = await search({ query: 'Irving', placeIs: 'name', slot: 'stop' }, {}, undefined, [fuel[0], far])
+    assert.deepEqual(output.places, [
+      { id: 'p4', name: 'Irving', address: "Irving, St. John's", straightLineKm: 1.2, purpose: 'fuel' },
+      { id: 'p5', name: 'Irving Corner Brook', address: "Irving Corner Brook, St. John's", straightLineKm: 1.2, purpose: 'other', outsideArea: true },
+    ])
+    // The far one does not count, so one place matches.
+    assert.equal(output.match, 'one')
     assert.ok(reply.places?.some((p) => p.placeId === 'g4'))
   })
 
+  it('says one matches only when the first place alone holds the query', () => {
+    assert.equal(matchOf('Avalon Mall', ['Avalon Mall', 'Village Mall']), 'one')
+    assert.equal(matchOf('gas station', ['Irving', 'Esso']), 'several')
+    assert.equal(matchOf('mall', ['Avalon Mall', 'Village Mall']), 'several')
+    assert.equal(matchOf('anything', ['Esso']), 'one')
+    assert.equal(matchOf('anything', []), 'none')
+  })
+
   it('keeps only confirmed wheelchair parking when asked, and says how many it left out', async () => {
-    const { output } = await searchOutput({ placeIs: 'type', slot: 'start', wheelchairParking: true })
+    const { output } = await search({ placeIs: 'type', slot: 'start', wheelchairParking: true })
     assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Esso'])
     assert.equal(output.leftOutWithoutConfirmedWheelchairParking, 1)
   })
 
+  it('needs placeIs and slot', async () => {
+    const { result, asked } = await search({})
+    assert.equal(result(1).isError, true)
+    assert.deepEqual(asked, { near: [], along: [] })
+  })
+
   it('looks in a configured default area', async () => {
     const asked: unknown[] = []
-    const provider = fakePlaces(async (req) => (asked.push(req), fuel))
-    const { llm, requests } = scriptedLlm({ toolCalls: [call('search_places', { query: 'fuel', placeIs: 'name', slot: 'destination' })] }, { text: 'ok' })
+    const { llm } = scriptedLlm({ toolCalls: [call('search_places', { query: 'fuel', placeIs: 'name', slot: 'destination' })] }, { text: 'ok' })
     const agent = createAgentService({
       llm,
       store: memoryStore().store,
+      drafts: memoryDrafts().drafts,
       log: silent,
-      placeProvider: provider,
+      placeProvider: fakePlaces(async (req) => (asked.push(req), fuel)),
       routeProvider: fakeRoutes().provider,
       runLog: memoryRunLog().runLog,
-      clock,
-      defaultArea: defaultAreaAt({ lat: 45, lng: -60 }),
+      defaultArea: defaultAreaAt({ lat: 48.95, lng: -57.95 }),
     })
     await agent.chat('u1', request(noGps))
-    assert.deepEqual(asked, [{ text: 'fuel', near: { lat: 45, lng: -60 } }])
-    assert.match(String((lastResults(requests[1].messages)[0].output as { searchedNear: string }).searchedNear), /^the default area \(45, -60\)/)
+    assert.deepEqual(asked, [{ text: 'fuel', near: { lat: 48.95, lng: -57.95 } }])
+  })
+})
+
+describe('a conversation with the saved trip', () => {
+  it('plans, then "add a coffee stop": the model sends only the stops, and the card shows the whole trip', async () => {
+    const coffee = [place('g7', 'Tim Hortons', 47.565, -52.735, 'coffee_shop')]
+    const steps: Step[] = [
+      // Turn 1: the mall by 16:30, shown.
+      { toolCalls: [update({ destination: 'p1', arriveBy: '16:30' }), show()] },
+      // Turn 2: coffee on the way, found along the route, then only the stops are sent.
+      { toolCalls: [call('search_places', { query: 'coffee', placeIs: 'type', slot: 'stop' })] },
+      (req) => {
+        const id = lastResults(req.messages)[0].output as { places: { id: string; purpose: string }[] }
+        return { toolCalls: [update({ stops: [{ id: id.places[0].id, purpose: id.places[0].purpose, minutes: 10 }] }), show()] }
+      },
+    ]
+    const { llm, requests } = scriptedLlm(...steps)
+    const places = fakePlaces(async () => [], async () => coffee)
+    const { agent, drafts } = setup(llm, { places })
+    const first = await agent.chat('u1', request({ message: 'take me to Avalon Mall by 4:30' }))
+    assert.equal(card(first, 'trip-plan').request.stops.length, 0)
+
+    const second = await agent.chat('u1', request({ message: 'add a coffee stop', places: first.places }))
+    // The model saw the trip so far, and changed only the stops.
+    assert.deepEqual(contextOf(requests[1]).currentTrip, { start: 'here', destination: { id: 'p1', name: 'Avalon Mall' }, arriveBy: '16:30' })
+    const plan = card(second, 'trip-plan')
+    assert.deepEqual([plan.request.from.label, plan.request.stops.map((s: { label: string; minutes: number }) => [s.label, s.minutes]), plan.request.to.label, plan.request.arriveBy], [
+      'Current location',
+      [['Tim Hortons', 10]],
+      'Avalon Mall',
+      '16:30',
+    ])
+    assert.equal(plan.tripId, DRAFT_ID)
+    assert.deepEqual(drafts.saved()?.stops.map((s) => s.purpose), ['coffee'])
   })
 })
