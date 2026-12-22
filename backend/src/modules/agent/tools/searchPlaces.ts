@@ -106,8 +106,9 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       }
 
       const shown = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
-      // A place far from where an area search looked is in another area: left out, so the model never offers it.
-      const near = area ? shown.filter((p) => distanceM(area, p) <= OUTSIDE_AREA_KM * 1000) : shown
+      // A kind of place far from where an area search looked is in another area: left out, so the model never offers it.
+      // A named place can be anywhere ("the Gander Mall" from St. John's), so a name search keeps far places.
+      const near = area && placeIs === 'type' ? shown.filter((p) => distanceM(area, p) <= OUTSIDE_AREA_KM * 1000) : shown
       if (shown.length && !near.length) note = `${FAR_ONLY} ${note ?? ''}`.trim()
       const described = describePlaces(near, ctx.places)
       return {
