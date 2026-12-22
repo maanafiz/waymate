@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { PlaceChoices } from "./PlaceChoices";
+import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
 import { TripTimesCard } from "./TripTimesCard";
 import type { Chat, ChatFailure } from "./use-chat";
@@ -33,7 +34,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     setDraft,
     pending,
     streaming,
-    progress,
+    steps,
     error,
     send,
     retry,
@@ -138,14 +139,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
             )}
           </div>
         ))}
-        {pending && (
-          <p className="w-fit rounded-2xl bg-background px-3 py-2 type-body text-muted-foreground ring-1 ring-border">
-            {progress ?? (streaming ? "Mate is replying…" : "Mate is thinking…")}{" "}
-            <button type="button" onClick={cancel} className="font-medium text-primary underline">
-              Stop
-            </button>
-          </p>
-        )}
+        {pending && <ToolProgress steps={steps} streaming={streaming} onStop={cancel} />}
         {error && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="type-body text-destructive">
