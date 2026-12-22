@@ -43,6 +43,7 @@ describe('googlePlaceProvider.searchPlaces', () => {
     const headers = init.headers as Record<string, string>
     assert.match(headers['X-Goog-FieldMask'], /places\.location/)
     assert.match(headers['X-Goog-FieldMask'], /places\.primaryType/)
+    assert.match(headers['X-Goog-FieldMask'], /places\.businessStatus/)
     assert.equal(headers['X-Goog-Api-Key'], 'test-key')
   })
 

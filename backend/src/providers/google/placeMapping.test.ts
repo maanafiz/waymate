@@ -81,4 +81,26 @@ describe('mapSearchResults', () => {
     })
     assert.deepEqual(mapSearchResults(raw, undefined, 'Avalon Mall').map((p) => p.placeId), ['p0', 'p1', 'p2', 'p3', 'p4'])
   })
+
+  it('leaves out closed places, for good or for now, and keeps places with no status', () => {
+    const raw = googleSearchResponse.parse({
+      places: [
+        { ...avalon, id: 'open', businessStatus: 'OPERATIONAL' },
+        { ...avalon, id: 'gone', businessStatus: 'CLOSED_PERMANENTLY' },
+        { ...avalon, id: 'shut', businessStatus: 'CLOSED_TEMPORARILY' },
+        { ...avalon, id: 'unknown' },
+      ],
+    })
+    assert.deepEqual(mapSearchResults(raw, undefined, 'Avalon Mall').map((p) => p.placeId), ['open', 'unknown'])
+  })
+
+  it('still returns at most 5 after leaving closed places out', () => {
+    const raw = googleSearchResponse.parse({
+      places: [
+        { ...avalon, id: 'gone', businessStatus: 'CLOSED_PERMANENTLY' },
+        ...Array.from({ length: 8 }, (_, i) => ({ ...avalon, id: `p${i}`, businessStatus: 'OPERATIONAL' })),
+      ],
+    })
+    assert.deepEqual(mapSearchResults(raw).map((p) => p.placeId), ['p0', 'p1', 'p2', 'p3', 'p4'])
+  })
 })

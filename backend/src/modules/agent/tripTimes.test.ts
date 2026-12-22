@@ -9,7 +9,7 @@ import { chatReply, type ChatReply, type ChatRequest, type KnownPlace } from './
 import { createAgentService } from './agent.service.js'
 import { clockAfter } from './localTime.js'
 import { createPlaceRegistry } from './placeRegistry.js'
-import { STOP_MINUTES } from './tools/estimateStopDuration.js'
+import { STOP_MINUTES } from './stopEstimates.js'
 import { TIMES_UNSETTLED, TODAY_ONLY } from './tripPlanning.js'
 
 const known: KnownPlace[] = [

@@ -218,4 +218,17 @@ describe("useChat", () => {
     await act(() => result.current.send("thanks"))
     expect(send.mock.calls[2][0]).not.toHaveProperty("tripTimes")
   })
+
+  it("sends the place picks with that message only, and again on retry", async () => {
+    const placeChoices = [{ slot: "start" as const, placeId: "g1" }, { slot: "destination" as const, placeId: "g2" }]
+    const send = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(reply)
+    const { result } = renderHook(() => useChat(agentWith(send)))
+
+    await act(() => result.current.send("Start: Signal Hill · Destination: Avalon Mall", { placeChoices }))
+    expect(send.mock.calls[0][0].placeChoices).toEqual(placeChoices)
+    await act(async () => result.current.retry())
+    expect(send.mock.calls[1][0].placeChoices).toEqual(placeChoices)
+    await act(() => result.current.send("thanks"))
+    expect(send.mock.calls[2][0]).not.toHaveProperty("placeChoices")
+  })
 })

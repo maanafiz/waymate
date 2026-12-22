@@ -61,6 +61,12 @@ export function createPlaceRegistry(location?: LatLng, known: KnownPlace[] = [],
       // The placeholder is only for when the address lookup failed: a start still needs a label.
       return location && { label: this.address || 'Current location', lat: location.lat, lng: location.lng, gps: true }
     },
+    /** Where the person is now, as a place a stop or a destination can be ("come back here"). Undefined without a location. */
+    here(): KnownPlace | undefined {
+      return (
+        location && { placeId: HERE, name: this.address || 'Current location', address: this.address ?? '', lat: location.lat, lng: location.lng }
+      )
+    },
     /** The place behind an id, or undefined for an id no one handed out or the model has not seen yet. `here` is not in this list. */
     get(id: string): KnownPlace | undefined {
       if (pending.has(id)) return undefined

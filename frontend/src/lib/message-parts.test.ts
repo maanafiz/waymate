@@ -69,30 +69,60 @@ describe("parseMessageParts", () => {
 const found = (name: string, extra: object = {}) => ({ placeId: `id-${name}`, name, address: "48 Kenmount Rd", lat: 47.55, lng: -52.77, ...extra })
 
 describe("parseMessageParts: place choices", () => {
-  const choices = { type: "place-choices", question: "Which one?", source: "google", places: [found("A", { distanceM: 120 })] }
+  const question = (extra: object = {}) => ({ id: "destination", slot: "destination", question: "Which one?", places: [found("A", { distanceM: 120 })], ...extra })
+  const choices = (questions: object[]) => ({ type: "place-choices", source: "google", questions })
+  const first = (part: ReturnType<typeof parseMessageParts>[number]) => (part.type === "place-choices" ? part.questions[0] : undefined)
 
   it("keeps a valid card and drops extra fields", () => {
     const places = [found("A", { distanceM: 120, html: "<b>" }), found("B", { distanceM: null })]
-    expect(parseMessageParts([{ ...choices, places, extra: 1 }])).toEqual([
-      { ...choices, places: [found("A", { distanceM: 120 }), found("B", { distanceM: null })] },
+    expect(parseMessageParts([{ ...choices([question({ places, extra: 1 })]), extra: 1 }])).toEqual([
+      choices([question({ places: [found("A", { distanceM: 120 }), found("B", { distanceM: null })] })]),
     ])
+  })
+
+  it("keeps several questions in the order sent, with the stop's position only on a stop", () => {
+    const start = question({ id: "start", slot: "start", stopIndex: 3 })
+    const stop = question({ id: "stop-1", slot: "stop", stopIndex: 1 })
+    const [part] = parseMessageParts([choices([start, question(), stop])])
+    expect(part.type === "place-choices" && part.questions.map((q) => [q.id, q.slot, q.stopIndex])).toEqual([
+      ["start", "start", undefined],
+      ["destination", "destination", undefined],
+      ["stop-1", "stop", 1],
+    ])
+  })
+
+  it("reads an older card with one question and no slot", () => {
+    const [part] = parseMessageParts([{ type: "place-choices", question: "Which one?", source: "google", places: [found("A")] }])
+    expect(part.type === "place-choices" && part.questions).toEqual([{ id: "place", question: "Which one?", places: [{ ...found("A"), distanceM: null }] }])
   })
 
   it("shows at most 5 places and skips the ones it cannot read", () => {
     const places = [null, found(""), found("x".repeat(201)), found("far", { lat: 91 }), ...["1", "2", "3", "4", "5", "6"].map((n) => found(n))]
-    const [part] = parseMessageParts([{ ...choices, places }])
-    expect(part.type === "place-choices" && part.places.map((p) => p.name)).toEqual(["1", "2", "3", "4", "5"])
+    const [part] = parseMessageParts([choices([question({ places })])])
+    expect(first(part)?.places.map((p) => p.name)).toEqual(["1", "2", "3", "4", "5"])
   })
 
-  it("turns a card with nothing usable into plain text", () => {
-    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { places: [found("A", { placeId: "" })] }]) {
-      expect(parseMessageParts([{ ...choices, ...bad }])[0].type).toBe("text")
+  it("shows at most 4 questions", () => {
+    const [part] = parseMessageParts([choices(["a", "b", "c", "d", "e"].map((id) => question({ id })))])
+    expect(part.type === "place-choices" && part.questions.length).toBe(4)
+  })
+
+  it("turns a card with anything unusable into plain text", () => {
+    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { id: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }]) {
+      expect(parseMessageParts([choices([question(), question(bad)])])[0].type, JSON.stringify(bad)).toBe("text")
+    }
+    expect(parseMessageParts([choices([])])[0].type).toBe("text")
+  })
+
+  it("leaves out a stop position it cannot trust", () => {
+    for (const stopIndex of [-1, 8, 1.5, "2"]) {
+      expect(first(parseMessageParts([choices([question({ slot: "stop", stopIndex })])])[0])?.stopIndex).toBeUndefined()
     }
   })
 
   it("replaces a distance it cannot trust with none", () => {
-    const [part] = parseMessageParts([{ ...choices, places: [found("A", { distanceM: -5 })] }])
-    expect(part.type === "place-choices" && part.places[0].distanceM).toBeNull()
+    const [part] = parseMessageParts([choices([question({ places: [found("A", { distanceM: -5 })] })])])
+    expect(first(part)?.places[0].distanceM).toBeNull()
   })
 })
 

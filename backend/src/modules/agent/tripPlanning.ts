@@ -4,8 +4,9 @@ import { z } from 'zod'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import { hhmm, stopMinutes, tripRequestSchema, type TripRequest } from '../../shared/schemas.js'
 import type { ArrivalCheck, KnownPlace, TimeAnchor } from './agent.schemas.js'
+import { HERE } from './placeRegistry.js'
 import { clockAfter, localIso, minutesUntil } from './localTime.js'
-import { STOP_MINUTES, stopKind } from './tools/estimateStopDuration.js'
+import { STOP_MINUTES, stopKind } from './stopEstimates.js'
 import type { RunContext } from './tools/registry.js'
 
 const TODAY = 'Trips can only be planned for today.'
@@ -15,8 +16,8 @@ export const tripArgs = z.object({
   stops: z
     .array(
       z.object({
-        id: z.string().describe('A place id (p1, p2, ...) from an earlier tool result or the CONTEXT. Never made up'),
-        kind: stopKind.default('other').describe('What the stop is for'),
+        id: z.string().describe('A place id (p1, p2, ...) from an earlier tool result or the CONTEXT, or "here" for where the person is now. Never made up'),
+        kind: stopKind.default('other').describe('What the stop is for. Only sets the estimate when the person gave no time'),
         minutes: stopMinutes
           .optional()
           .describe('How long the person said they will stay, in exact minutes ("half an hour" is 30). Leave out if they did not say, or said it vaguely ("a quick stop")'),
@@ -25,7 +26,7 @@ export const tripArgs = z.object({
     .max(8)
     .default([])
     .describe('Stops on the way, in order'),
-  to: z.string().describe('The destination: a place id (p1, p2, ...) from an earlier tool result or the CONTEXT. If it has no id yet, call geocode_place first'),
+  to: z.string().describe('The destination: a place id (p1, p2, ...) from an earlier tool result or the CONTEXT, or "here" to come back to where the person is now. If it has no id yet, call search_places first'),
   leaveAt: hhmm.optional().describe(`24-hour HH:mm, only if the person said exactly when they leave. "at 3" is the next 3 o'clock. ${TODAY}`),
   leaveInMinutes: z
     .number()
@@ -69,12 +70,14 @@ export interface TripStop {
 /** The trip behind the ids, or what was wrong with them. */
 export function resolveTrip({ from, stops, to }: Pick<TripArgs, 'from' | 'stops' | 'to'>, ctx: RunContext) {
   const unknown = (id: string) => ctx.places.refuse(id)
+  const noLocation = { invalid: "The person's location is not available, so \"here\" cannot be used. Ask where they mean." }
   const start = ctx.places.start(from)
-  if (!start) return from === 'here' ? { invalid: "The person's location is not available. Ask where they start." } : unknown(from)
+  if (!start) return from === HERE ? noLocation : unknown(from)
   const points: KnownPlace[] = []
+  // "here" works in every slot: a stop or the destination can be where the person is now ("come back here").
   for (const id of [...stops.map((s) => s.id), to]) {
-    const place = ctx.places.get(id)
-    if (!place) return unknown(id)
+    const place = id === HERE ? ctx.places.here() : ctx.places.get(id)
+    if (!place) return id === HERE ? noLocation : unknown(id)
     points.push(place)
   }
   const destination: KnownPlace = points.at(-1)!

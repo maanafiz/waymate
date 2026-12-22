@@ -9,6 +9,20 @@ export const MAX_REPLY = 4000
 export const MAX_CHOICES = 5
 /** The most places the client sends back with a message. */
 export const MAX_KNOWN_PLACES = 10
+/** The most place questions on one card. */
+export const MAX_QUESTIONS = 4
+/** The most stops a trip has. */
+const MAX_STOP_INDEX = 7
+
+/** Which part of the trip a place is for. */
+export const placeSlot = z.enum(['start', 'destination', 'stop'])
+export type PlaceSlot = z.infer<typeof placeSlot>
+/** A stop's position among the stops, from 0. */
+export const stopIndex = z.number().int().min(0).max(MAX_STOP_INDEX)
+
+/** A place the person picked on the place choices card, sent with the next message. */
+export const placeChoice = z.object({ slot: placeSlot, stopIndex: stopIndex.optional(), placeId: z.string().min(1).max(500) })
+export type PlaceChoice = z.infer<typeof placeChoice>
 
 /** A place Mate found earlier in this conversation. The client keeps it and sends it back, so it can be used again without searching. */
 export const knownPlace = z.object({
@@ -43,13 +57,30 @@ export const chatRequest = z.object({
   places: z.array(knownPlace).max(MAX_KNOWN_PLACES).optional(),
   /** Set by the trip times card's Confirm. */
   tripTimes: confirmedTimes.optional(),
+  /** Set by the place choices card: what the person picked, one per question. */
+  placeChoices: z.array(placeChoice).max(MAX_QUESTIONS).optional(),
+}).superRefine((req, ctx) => {
+  // A pick must be one of the places the client sent back: the card only offers places from this conversation.
+  const known = new Set((req.places ?? []).map((p) => p.placeId))
+  req.placeChoices?.forEach((choice, i) => {
+    if (!known.has(choice.placeId)) ctx.addIssue({ code: 'custom', path: ['placeChoices', i, 'placeId'], message: 'Not one of the places sent with this message' })
+  })
 })
 
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(MAX_REPLY) })
-const placeChoicesPart = z.object({
-  type: z.literal('place-choices'),
+/** One question on the place choices card: which place the person means for one part of the trip. */
+const placeQuestion = z.object({
+  /** "start", "destination" or "stop-<index>": unique on the card. */
+  id: z.string().min(1).max(20),
+  slot: placeSlot,
+  stopIndex: stopIndex.optional(),
   question: z.string().min(1).max(MAX_REPLY),
   places: z.array(placeResult).min(1).max(MAX_CHOICES),
+})
+/** Places to choose from, one question per part of the trip, in slot order. */
+const placeChoicesPart = z.object({
+  type: z.literal('place-choices'),
+  questions: z.array(placeQuestion).min(1).max(MAX_QUESTIONS),
   /** Who the places come from, e.g. "google". */
   source: z.string(),
 })
