@@ -15,7 +15,7 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
 })
 const here = { lat: 47.57, lng: -52.73 }
 const malls = [place('g1', 'Avalon Mall'), place('g2', 'Village Mall', 47.55, -52.75)]
-const search = (query = 'mall') => call('search_places', { query })
+const search = (query = 'mall') => call('search_places', { query, placeIs: 'name', slot: 'destination' })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
@@ -78,7 +78,7 @@ describe('tool loop', () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, { text: 'I found nothing.' })
     const { agent } = setup(llm, fakePlaces())
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "anywhere, in any country (the person's location is not known)", places: [] })
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "St. John's (default area: the person's location is not available)", places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -123,7 +123,7 @@ describe('tool loop', () => {
   it('plans from a start the person named, without a location', async () => {
     const { llm, requests } = scriptedLlm(
       { toolCalls: [search('Avalon Mall')] },
-      { toolCalls: [call('propose_trip', { from: 'p1', to: 'p2' })] },
+      { toolCalls: [call('propose_trip', { start: 'p1', destination: 'p2' })] },
     )
     const { agent } = setup(llm)
     const reply = await agent.chat('u1', request({ message: 'start from Avalon Mall and go to Village Mall' }))
@@ -152,10 +152,11 @@ describe('tool loop', () => {
   it('refuses an id from a result the model has not seen yet, in every tool that takes ids', async () => {
     const guesses = [
       call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1'] }] }),
-      call('compute_route', { from: 'here', to: 'p1' }),
-      call('propose_trip', { from: 'here', to: 'p1' }),
-      call('ask_trip_times', { from: 'here', to: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
-      call('search_places', { query: 'gas station', alongRoute: { from: 'here', to: 'p1' } }),
+      call('compute_route', { start: 'here', destination: 'p1' }),
+      call('propose_trip', { start: 'here', destination: 'p1' }),
+      call('ask_trip_times', { start: 'here', destination: 'p1', vagueTime: { about: 'leave', said: 'this afternoon' } }),
+      call('search_places', { query: 'gas station', placeIs: 'type', slot: 'stop', start: 'here', destination: 'p1' }),
+      call('search_places', { query: 'salon', placeIs: 'type', slot: 'destination', start: 'p1' }),
     ]
     for (const guess of guesses) {
       // The search and a call using its first id, side by side in one round.
@@ -179,14 +180,14 @@ describe('tool loop', () => {
 
   it('lets the model use the places the client sent back straight away', async () => {
     const known = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 }
-    const { llm } = scriptedLlm({ toolCalls: [call('propose_trip', { from: 'here', to: 'p1' })] })
+    const { llm } = scriptedLlm({ toolCalls: [call('propose_trip', { start: 'here', destination: 'p1' })] })
     const { agent } = setup(llm)
     const reply = await agent.chat('u1', request({ location: here, places: [known] }))
     assert.equal(reply.parts[0].type, 'trip-plan')
   })
 
   it('refuses unknown tools and bad arguments, and gives up after two repairs', async () => {
-    for (const bad of [call('save_trip', {}), call('propose_trip', { from: 'here', to: 'p1' }), call('search_places', 'not json'), call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: [] }] })]) {
+    for (const bad of [call('save_trip', {}), call('propose_trip', { start: 'here', destination: 'p1' }), call('search_places', 'not json'), call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: [] }] })]) {
       const { llm, requests } = scriptedLlm({ toolCalls: [bad] }, { toolCalls: [bad] }, { toolCalls: [bad] })
       const { agent, saved } = setup(llm)
       await assert.rejects(agent.chat('u1', request()), (e: unknown) => e instanceof UpstreamError && e.status === 502)

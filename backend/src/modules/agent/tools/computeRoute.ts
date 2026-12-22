@@ -8,12 +8,7 @@ export const computeRoute = (provider: RouteProvider) =>
   defineTool({
     name: 'compute_route',
     description:
-      'Work out the drive for a trip with its stops: time, road distance and when it arrives. Use it to answer how long, how far or when, and to check a plan before proposing it. It shows the person nothing and does not end your turn. ' +
-      'Pass the trip\'s places and the times the person said; times they confirmed on the trip times card (CONTEXT confirmedTimes) override what you pass. ' +
-      'Returns driveMinutes and km by road, legs, stops with their minutes (isEstimate: true where the person gave no time), totalMinutes, leave ("now", a time, or "by" a time for an arrive-by), arrival, and spareMinutes or lateMinutes against an arrive-by. ' +
-      'timeNotSettled means a time they mentioned was not exact, so it assumed leaving now; problem says what to ask them. ' +
-      'If there is no driving route between the places, it returns an error saying so. ' +
-      'Do not change these numbers or work out your own: repeat them. Arrival is unknown without the person\'s local time.',
+      "Work out the drive for a trip: drive time, road distance, and when it arrives. Use it to answer how long, how far or when, and to check a plan. It shows the person nothing and does not end your turn. Pass the trip and the times they said; confirmedTimes override them. Returns driveMinutes, km, legs, stops with their minutes (isEstimate where they gave no time), totalMinutes, leave, arrival, and spareMinutes or lateMinutes. timeNotSettled means a time was vague, so it assumed leaving now; problem says what to ask them. If there is no driving route, it returns an error. Do not assume: repeat these numbers and never work out your own. Arrival is unknown without the person's local time.",
     status: 'Working out the route…',
     args: tripArgs,
     async run(args, ctx) {

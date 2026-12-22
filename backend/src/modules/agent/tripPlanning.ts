@@ -12,42 +12,45 @@ import type { RunContext } from './tools/registry.js'
 const TODAY = 'Trips can only be planned for today.'
 
 export const tripArgs = z.object({
-  from: z.string().describe('Where the trip starts: "here" for where the person is now, or a place id (p1, p2, ...) from an earlier tool result or the CONTEXT'),
+  start: z.string().describe(`The trip's start: "here" (only when startLocation is available) or a place id`),
   stops: z
     .array(
       z.object({
-        id: z.string().describe('A place id (p1, p2, ...) from an earlier tool result or the CONTEXT, or "here" for where the person is now. Never made up'),
-        kind: stopKind.default('other').describe('What the stop is for. Only sets the estimate when the person gave no time'),
+        id: z.string().describe('A place id, or "here" (only when startLocation is available). Never made up'),
+        kind: stopKind.default('other').describe('What the stop is for; sets the estimate when no time was given'),
         minutes: stopMinutes
           .optional()
-          .describe('How long the person said they will stay, in exact minutes ("half an hour" is 30). Leave out if they did not say, or said it vaguely ("a quick stop")'),
+          .describe('Exact minutes they said ("half an hour" is 30); leave out if they did not say, or said it vaguely'),
       }),
     )
     .max(8)
     .default([])
     .describe('Stops on the way, in order'),
-  to: z.string().describe('The destination: a place id (p1, p2, ...) from an earlier tool result or the CONTEXT, or "here" to come back to where the person is now. If it has no id yet, call search_places first'),
-  leaveAt: hhmm.optional().describe(`24-hour HH:mm, only if the person said exactly when they leave. "at 3" is the next 3 o'clock. ${TODAY}`),
+  destination: z.string().describe(`The trip's destination: a place id, or "here" (only when startLocation is available)`),
+  leaveAt: hhmm.optional().describe(`24-hour HH:mm, only if said exactly; "at 3" is the next 3 o'clock`),
   leaveInMinutes: z
     .number()
     .int()
     .min(0)
     .max(720)
     .optional()
-    .describe('If the person said they leave in so many minutes ("in half an hour" is 30). The app works out the clock time'),
-  arriveBy: hhmm.optional().describe(`24-hour HH:mm, only if the person said exactly when they must arrive. "by 4" is the next 4 o'clock. ${TODAY}`),
+    .describe('If they said "in N minutes"; the app works out the clock time'),
+  arriveBy: hhmm.optional().describe(`24-hour HH:mm, only if said exactly; "by 4" is the next 4 o'clock`),
   arriveInMinutes: z
     .number()
     .int()
     .min(1)
     .max(720)
     .optional()
-    .describe('If the person said they must be there within so many minutes ("in 20 minutes" is 20). The app works out the clock time'),
+    .describe('If they said "in N minutes"; the app works out the clock time'),
   vagueTime: z
-    .object({ about: z.enum(['leave', 'arrive']), said: z.string().trim().min(1).max(100) })
+    .object({
+      about: z.enum(['leave', 'arrive']).describe('"leave" or "arrive": what the vague time is for'),
+      said: z.string().trim().min(1).max(100).describe('Their exact words'),
+    })
     .optional()
-    .describe('A time the person mentioned but not exactly ("this afternoon", "around 4", "before lunch"): whether it is about leaving or arriving, and their words'),
-  day: z.enum(['today', 'other']).default('today').describe(`"other" if the person means another day, such as tomorrow. ${TODAY}`),
+    .describe('A time they mentioned vaguely ("this afternoon", "around 4")'),
+  day: z.enum(['today', 'other']).default('today').describe('"other" if they mean another day; trips are for today only'),
 })
 export type TripArgs = z.infer<typeof tripArgs>
 
@@ -67,15 +70,18 @@ export interface TripStop {
   minutes?: number
 }
 
+/** What the model is told when it uses "here" without the person's location. */
+export const NO_HERE = 'startLocation is "not available", so "here" cannot be used: use a place id, or ask the person where they mean.'
+
 /** The trip behind the ids, or what was wrong with them. */
-export function resolveTrip({ from, stops, to }: Pick<TripArgs, 'from' | 'stops' | 'to'>, ctx: RunContext) {
+export function resolveTrip({ start: startId, stops, destination: destinationId }: Pick<TripArgs, 'start' | 'stops' | 'destination'>, ctx: RunContext) {
   const unknown = (id: string) => ctx.places.refuse(id)
-  const noLocation = { invalid: "The person's location is not available, so \"here\" cannot be used. Ask where they mean." }
-  const start = ctx.places.start(from)
-  if (!start) return from === HERE ? noLocation : unknown(from)
+  const noLocation = { invalid: NO_HERE }
+  const start = ctx.places.start(startId)
+  if (!start) return startId === HERE ? noLocation : unknown(startId)
   const points: KnownPlace[] = []
   // "here" works in every slot: a stop or the destination can be where the person is now ("come back here").
-  for (const id of [...stops.map((s) => s.id), to]) {
+  for (const id of [...stops.map((s) => s.id), destinationId]) {
     const place = id === HERE ? ctx.places.here() : ctx.places.get(id)
     if (!place) return id === HERE ? noLocation : unknown(id)
     points.push(place)
