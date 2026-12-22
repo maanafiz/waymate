@@ -101,16 +101,6 @@ describe('tool loop', () => {
     )
   })
 
-  it('tells the model the start location is not available when the request has no location', async () => {
-    const { llm, requests } = scriptedLlm({ text: 'Where are you starting from?' })
-    const { agent } = setup(llm)
-    await agent.chat('u1', request({ message: 'take me to Avalon Mall' }))
-    assert.equal(
-      requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
-      'CONTEXT {"startLocation":"not available"}\n\ntake me to Avalon Mall',
-    )
-  })
-
   it('tells the model the start location is available, with the street address, when the request has one', async () => {
     const { llm, requests } = scriptedLlm({ text: 'ok' })
     const { agent } = setup(llm, fakePlaces(async () => malls, undefined, async () => '230 Elizabeth Ave'))

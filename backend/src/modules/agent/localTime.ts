@@ -26,7 +26,7 @@ export function localLabel(at: Date, offset: number): string {
 }
 
 /** How far ahead an "arrive by" time may be. Further than this, it is taken to have passed. */
-export const ARRIVE_WITHIN_MINUTES = 12 * 60
+const ARRIVE_WITHIN_MINUTES = 12 * 60
 
 /** Whole minutes from the person's clock to the next HH:mm, past midnight if need be. Null if that is more than 12 hours away. */
 export function minutesUntil(hhmm: string, at: Date, offset: number): number | null {

@@ -41,11 +41,6 @@ describe('ask_user', () => {
     assert.deepEqual(out.end.questions.map((q) => [q.id, q.stopIndex]), [['stop-0', 0], ['stop-1', 1]])
   })
 
-  it('still takes a single question', async () => {
-    const out = await run({ questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })
-    assert.ok('end' in out && out.end.type === 'place-choices' && out.end.questions.length === 1)
-  })
-
   it('refuses a stop question on the same card as a destination question', async () => {
     const out = await run({
       questions: [

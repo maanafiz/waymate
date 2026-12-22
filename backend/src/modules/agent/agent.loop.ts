@@ -13,7 +13,7 @@ const MAX_REPAIRS = 2
 export type Part = ChatReply['parts'][number]
 
 /** Counted as the loop goes, so they are there for the run log even when it throws. */
-export interface LoopStats {
+interface LoopStats {
   rounds: number
   inputTokens: number
   outputTokens: number
