@@ -460,6 +460,80 @@ The server works out the drive before the model starts, and the tools reuse that
 
 ### B1. search_places: code chooses where to look
 
+**Input.** The model sends four fields:
+
+| Field | Meaning |
+| --- | --- |
+| `query` | What the person said, 2 to 200 characters |
+| `placeIs` | `name` for one specific place, `type` for a kind of place or a chain |
+| `slot` | The part of the trip: `start`, `destination` or `stop` |
+| `wheelchairParking` | Optional, `false` unless set: keep only places confirmed to have wheelchair-accessible parking |
+
+```json
+{ "query": "Tim Hortons", "placeIs": "type", "slot": "stop", "wheelchairParking": false }
+```
+
+**Output.** The server answers with up to 5 places and never any coordinates:
+
+| Field | Meaning |
+| --- | --- |
+| `searchedNear` | Where it looked |
+| `match` | `one`, `several` or `none` |
+| `note` | Optional: why it could not look where it should, or found only far places |
+| `places` | Each with `id`, `name`, `address` and `purpose`, and when known `straightLineKm`, `wheelchairParking` and `temporarilyClosed` |
+
+```json
+{
+  "searchedNear": "along the route from the person to Avalon Mall",
+  "match": "several",
+  "places": [
+    { "id": "p3", "name": "Tim Hortons", "address": "Topsail Rd, St. John's", "purpose": "coffee", "straightLineKm": 2.4 }
+  ]
+}
+```
+
+```mermaid
+flowchart LR
+  Model["Model<br/>picks the arguments"]
+  Tool["search_places"]
+  Where{"Where to look?<br/>chosen by code"}
+  RoutesG["Routes API<br/>drive route"]
+  PlacesG["Places API<br/>text search"]
+  Filter["Filters<br/>wheelchair, 50 km"]
+  Out["Output<br/>match, places, note"]
+
+  Model -- "query, placeIs, slot" --> Tool
+  Tool --> Where
+  Where -- "type + stop" --> RoutesG
+  RoutesG -- "route line" --> PlacesG
+  Where -- "name, or type + start or destination" --> PlacesG
+  Where -- "no route yet" --> Out
+  PlacesG --> Filter
+  Filter --> Out
+  Out --> Model
+
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef out fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Tool,Where,Filter agent
+  class RoutesG,PlacesG google
+  class Model openai
+  class Out out
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Chooses `query`, `placeIs`, `slot` and `wheelchairParking`. It never chooses a search area |
+| `search_places` | Checks the arguments, then hands the search to code |
+| Where to look | Code picks the area from `placeIs` and `slot`. A type of stop is searched along the route, a type of destination around the start, and anything else around the person's area. With no route yet, a type of stop skips the search and only returns the `no_route` note |
+| Routes API | Gives the drive from the start to the destination, used only to search along the route |
+| Places API | One text search, along the route line or within 50 km of the chosen point. A named place may be far away |
+| Filters | Wheelchair parking, if asked. For a type of place in an area search, results over 50 km away are dropped, and if all were that far the `far_only` note asks which area |
+| Output | The match, up to 5 places with short ids, and the note. The model only sees ids, so a place it hasn't seen can't be used |
+
+The flow chart below shows the same choice step by step.
+
 ```mermaid
 flowchart TD
   A["search_places call"] --> B{"What is it?"}
