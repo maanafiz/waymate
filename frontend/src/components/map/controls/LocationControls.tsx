@@ -3,6 +3,7 @@ import { useMap } from "@vis.gl/react-google-maps"
 
 import { usePanTo } from "@/components/map"
 import type { CurrentLocation } from "@/hooks/use-current-location"
+import { cn } from "@/lib/utils"
 import { LocateMeButton } from "./LocateMeButton"
 import { LocationNotice } from "./LocationNotice"
 
@@ -13,15 +14,17 @@ const LOCATE_ZOOM = 16
  * Pass it to <WaymateMap overlay>, since it needs usePanTo().
  */
 type Props = CurrentLocation & {
-  /** Controls stacked below the locate button (e.g. Ask Mate). */
+  /** Controls stacked below the locate button (e.g. the Mate button). */
   children?: ReactNode
   /** Hide the stack (e.g. while a panel covers the corner) without unmounting. */
   hidden?: boolean
+  /** Sit to the left of the open right-hand panel instead of in the corner (desktop only). */
+  besidePanel?: boolean
   /** Called from the blocked-location notice. */
   onEnterAddress?: () => void
 }
 
-export function LocationControls({ status, position, request, children, hidden, onEnterAddress }: Props) {
+export function LocationControls({ status, position, request, children, hidden, besidePanel, onEnterAddress }: Props) {
   const panTo = usePanTo()
   const map = useMap()
   const centeredOnce = useRef(false)
@@ -61,7 +64,15 @@ export function LocationControls({ status, position, request, children, hidden, 
   }
 
   return (
-    <div className={`pointer-events-none absolute bottom-10 right-4 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto${hidden ? " hidden" : ""}`}>
+    <div
+      className={cn(
+        "pointer-events-none absolute bottom-10 right-4 z-10 flex flex-col items-end gap-2 [&>*]:pointer-events-auto",
+        // Panel width (380px) plus its 16px margin and a 16px gap. Below lg there is no room
+        // next to History and Add trip, so it sits above them.
+        besidePanel && "right-[412px] bottom-36 max-w-[calc(100vw-428px)] lg:bottom-10",
+        hidden && "hidden",
+      )}
+    >
       <LocationNotice status={status} onEnterAddress={onEnterAddress} />
       <LocateMeButton status={status} centered={centered} onClick={onClick} className="shadow-lg" />
       {children}
