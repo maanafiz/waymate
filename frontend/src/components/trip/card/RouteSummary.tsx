@@ -3,7 +3,7 @@ import { atClock } from "@/lib/format"
 import { routeTitle } from "./place"
 import { Button } from "@/components/ui/button"
 import { TripCard, type TripTiming } from "./TripCard"
-import type { RouteResult } from "@/domain/trip"
+import { leaveTimeFor, type RouteResult } from "@/domain/trip"
 
 /** The next time it is `hhmm` on the clock: a time that already passed today means tomorrow. */
 function nextClock(hhmm: string, base: Date) {
@@ -30,7 +30,7 @@ export function RouteSummary({
   const timing: TripTiming = arriveBy
     ? {
         kind: "scheduled",
-        leaveAt: new Date(nextClock(arriveBy, now).getTime() - route.totalMinutes * 60000),
+        leaveAt: leaveTimeFor(nextClock(arriveBy, now), route),
       }
     : { kind: "now" }
 
