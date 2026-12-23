@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronUp, MapPin, Plus } from "lucide-react"
+import { ChevronDown, ChevronUp } from "lucide-react"
 
 import { MinutesStepper } from "@/components/shared/MinutesStepper"
 import { DeleteButton } from "@/components/ui/delete-button"
-import { fieldClass, placeInputClass } from "./form-style"
+import { rowFieldClass, rowInputClass } from "./form-style"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import type { usePlaces } from "./use-places"
+import { TimelineRow } from "./TimelineRow"
 import type { StopItem } from "./use-trip-draft"
 
 const moveButton =
@@ -35,12 +36,13 @@ export function StopsEditor({
   return (
     <>
       {stops.map((stop, i) => (
-        <div key={stop.id} className="flex flex-col gap-2">
+        <TimelineRow key={stop.id}>
+        <div className="flex flex-col gap-1">
         <PlaceInput
-          className={fieldClass}
-          inputClassName={placeInputClass}
-          icon={<MapPin className="size-4 text-brand-amber" />}
-          placeholder={`Stop ${i + 1}`}
+          className={rowFieldClass}
+          inputClassName={rowInputClass}
+          icon={null}
+          placeholder="Search stop"
           ariaLabel={`Stop ${i + 1}`}
           places={places}
           value={stop}
@@ -77,7 +79,7 @@ export function StopsEditor({
             </>
           }
         />
-          <div className="flex items-center justify-between pl-4 pr-1">
+          <div className="flex items-center justify-between">
             <span className="type-meta text-muted-foreground">Time at stop {i + 1}</span>
             <MinutesStepper
               name={`stop ${i + 1}`}
@@ -86,15 +88,18 @@ export function StopsEditor({
             />
           </div>
         </div>
+        </TimelineRow>
       ))}
 
-      <button
-        type="button"
-        onClick={() => onChange([...stops, { id: newStopId(), text: "" }])}
-        className="flex h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-amber-200 bg-accent px-4 type-body font-semibold text-primary"
-      >
-        <Plus className="size-4" /> Add stop
-      </button>
+      <TimelineRow add>
+        <button
+          type="button"
+          onClick={() => onChange([...stops, { id: newStopId(), text: "" }])}
+          className="flex min-h-10 w-full items-center text-left type-body font-semibold text-primary"
+        >
+          Add stop
+        </button>
+      </TimelineRow>
     </>
   )
 }

@@ -1,12 +1,13 @@
 import { useState } from "react"
-import { MapPin } from "lucide-react"
+import { TripSurface } from "@/components/shared/TripSurface"
 import { Button } from "@/components/ui/button"
 import { Field } from "./Field"
-import { fieldClass, placeInputClass } from "./form-style"
+import { fieldClass, rowFieldClass, rowInputClass } from "./form-style"
 import { FromField } from "./FromField"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { isPlaceChosen } from "./place-validation"
 import { StopsEditor } from "./StopsEditor"
+import { TimelineRow } from "./TimelineRow"
 import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
 import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
@@ -71,54 +72,58 @@ export function AddTripForm({
         })
       }}
     >
-      <FromField
-        places={places}
-        value={from}
-        onChange={(v) => {
-          clear((k) => k === "from")
-          setFrom(v)
-        }}
-        error={pickError(from, "from")}
-        useGps={useGps}
-        locating={!position}
-        address={gpsAddress}
-        addressStatus={gpsAddressStatus}
-        gpsBlocked={gpsBlocked}
-        startFocused={focusFrom}
-        onType={() => setTypedFrom(true)}
-        onUseGps={() => {
-          setTypedFrom(false)
-          setFrom({ text: "" })
-        }}
-      />
+      <TripSurface>
+        <TimelineRow>
+          <FromField
+            places={places}
+            value={from}
+            onChange={(v) => {
+              clear((k) => k === "from")
+              setFrom(v)
+            }}
+            error={pickError(from, "from")}
+            useGps={useGps}
+            locating={!position}
+            address={gpsAddress}
+            addressStatus={gpsAddressStatus}
+            gpsBlocked={gpsBlocked}
+            startFocused={focusFrom}
+            onType={() => setTypedFrom(true)}
+            onUseGps={() => {
+              setTypedFrom(false)
+              setFrom({ text: "" })
+            }}
+          />
+        </TimelineRow>
 
-      <Field label="To">
-        <PlaceInput
-          className={fieldClass}
-          inputClassName={placeInputClass}
-          icon={<MapPin className="size-4 text-primary" />}
-          placeholder="Enter destination"
-          ariaLabel="To"
+        <StopsEditor
           places={places}
-          value={to}
-          onChange={(v) => {
-            clear((k) => k === "to")
-            setTo(v)
+          stops={stops}
+          onChange={(next) => {
+            clear((k) => k.startsWith("stops."))
+            setStops(next)
           }}
-          error={pickError(to, "to")}
+          newStopId={newStopId}
+          pickError={pickError}
         />
-      </Field>
 
-      <StopsEditor
-        places={places}
-        stops={stops}
-        onChange={(next) => {
-          clear((k) => k.startsWith("stops."))
-          setStops(next)
-        }}
-        newStopId={newStopId}
-        pickError={pickError}
-      />
+        <TimelineRow last>
+          <PlaceInput
+            className={rowFieldClass}
+            inputClassName={rowInputClass}
+            icon={null}
+            placeholder="Where to?"
+            ariaLabel="To"
+            places={places}
+            value={to}
+            onChange={(v) => {
+              clear((k) => k === "to")
+              setTo(v)
+            }}
+            error={pickError(to, "to")}
+          />
+        </TimelineRow>
+      </TripSurface>
 
       <Field label="Arrive by">
         <TimePicker

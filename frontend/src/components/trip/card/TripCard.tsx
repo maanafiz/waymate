@@ -3,6 +3,7 @@ import { RouteIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { StepTimeline } from "@/components/shared/StepTimeline"
+import { TripSurface } from "@/components/shared/TripSurface"
 import { fmtTime, formatDuration } from "@/lib/format"
 import { CURRENT_LOCATION, type RouteLeg } from "@/domain/trip"
 import { useHasPassed } from "./use-has-passed"
@@ -53,7 +54,7 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
   const source = from ?? CURRENT_LOCATION
 
   return (
-    <div className="rounded-2xl bg-background p-3 ring-1 ring-border">
+    <TripSurface>
       <div className="flex items-center justify-between gap-2">
         <h3 className="min-w-0 type-heading">{title}</h3>
         <Badge>
@@ -86,6 +87,6 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
           })),
         ]}
       />
-    </div>
+    </TripSurface>
   )
 }
