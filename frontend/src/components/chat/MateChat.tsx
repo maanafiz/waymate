@@ -3,6 +3,7 @@ import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MateIcon } from "@/components/shared/MateIcon";
 import { Panel } from "@/components/shared/Panel";
 import { useScrollEnd } from "@/hooks/use-scroll-end";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,6 @@ import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { ChatTurn } from "./ChatTurn";
 import { ChatWelcome } from "./ChatWelcome";
-import { MateIcon } from "./MateIcon";
 import { PlaceChoices } from "./PlaceChoices";
 import { StartOver } from "./StartOver";
 import { ToolProgress } from "./ToolProgress";
@@ -74,7 +74,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
   return (
     <Panel
       title="Mate"
-      icon={<MateIcon />}
+      icon={<MateIcon motion="draw" />}
       onClose={onClose}
       footer={
         <div className="space-y-2">

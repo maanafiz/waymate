@@ -218,22 +218,7 @@
   }
 }
 
-/* Mate's W icon: a short twinkle, then a rest, on a 3s loop. */
-@keyframes twinkle {
-  0%,
-  82%,
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
-  88% {
-    transform: scale(1.18) rotate(-12deg);
-  }
-  94% {
-    transform: scale(0.95) rotate(6deg);
-  }
-}
-
-/* Mate's W in the chat title, one 7s loop in turn: the line draws itself (w-draw), then it hops and sways (w-hop-sway). */
+/* Mate's W: the line draws itself (w-draw). On the map button it then hops and sways (w-hop-sway), in turn on one loop. */
 @keyframes w-draw {
   0% {
     stroke-dashoffset: 100;
