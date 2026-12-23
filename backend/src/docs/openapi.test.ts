@@ -96,3 +96,16 @@ describe('GET /api/docs', () => {
     assert.match(html, /\/api\/docs\/openapi\.json/)
   })
 })
+
+describe('the app as deployed', () => {
+  // Built as app.ts builds it, with no allowDeleteAll. Only the demo user lookup may reach the database.
+  const pool = { query: async () => ({ rows: [{ id: 'u1' }] }) } as unknown as Pool
+  const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool, logger: createLogger({ level: 'silent' }), routeProvider: {} as RouteProvider, placeProvider: { source: 'fake' } as PlaceProvider, llmProvider: null })
+
+  it('has "delete all my data" switched off', async () => {
+    const server = app.listen(0)
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/me/data`, { method: 'DELETE' })
+    server.close()
+    assert.equal(res.status, 403)
+  })
+})

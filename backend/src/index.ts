@@ -14,6 +14,7 @@ try {
 }
 
 const deps = createDeps(config)
-createApp(deps).listen(config.PORT, () => {
+// Local development only: the Vercel entry (app.ts) leaves "delete all my data" off.
+createApp({ ...deps, allowDeleteAll: true }).listen(config.PORT, () => {
   deps.logger.info(`API listening on http://localhost:${config.PORT}`)
 })

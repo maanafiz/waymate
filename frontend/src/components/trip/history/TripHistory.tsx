@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { AlertTriangle, History, Route } from "lucide-react"
 import { toast } from "sonner"
+import { ApiError } from "@/api/client"
 import type { Trip } from "@/domain/trip"
 import type { TripService } from "@/services/trip-service"
 import { Button } from "@/components/ui/button"
@@ -65,8 +66,9 @@ export function TripHistory({
   async function deleteMyData() {
     try {
       await service.deleteMyData()
-    } catch {
-      toast.error("Couldn't delete your data. Try again.")
+    } catch (e) {
+      const off = e instanceof ApiError && e.code === "DELETE_ALL_DISABLED"
+      toast.error(off ? e.message : "Couldn't delete your data. Try again.")
       return
     }
     onDataDeleted()
