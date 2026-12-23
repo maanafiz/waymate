@@ -81,14 +81,24 @@ flowchart LR
   style MOD fill:#FFF8E1,stroke:#FB8C00
 ```
 
-- **Frontend:** one React page over a full-screen Google map. Plan with Mate or the Add Trip form, then drive turn by turn on live GPS. Readings less accurate than 50 m are ignored; 3 readings in a row over 50 m off the route trigger a reroute, at most once every 30 s.
-- **Demo aids (simulated, labelled on screen):** the "Then" button switches to simulated GPS, and the Simulation menu forces each alert (off route, rerouting, reroute failed, GPS weak, GPS lost).
-- **Backend:** `createApp(deps)` is the composition root that wires six modules: trips, places, routing, the agent (Mate), privacy and health. `deps.ts` builds the actual dependencies; tests pass in fakes.
-- **Shared core:** a request id and one log line per request, a stubbed demo login, per-user rate limits, one error shape, and API docs generated from the routes' validation schemas.
-- **Import rules:** dependency-cruiser checks 9 rules. Features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
-- **Data:** `trips` (started trips and Mate's drafts, which the list hides), `trip_stops` (stops and legs), `chat_messages`, and `agent_runs` (counts per turn that reached the model, no text). No sessions or preferences tables. Full schema: [`backend/README.md`](backend/README.md#tables).
-- **Outside services:** Google for places, addresses and routes; Gemini or OpenAI runs Mate. Server keys never reach the browser, which has its own key.
-- **Hosting:** Vercel serves the API from `src/app.ts`, and each production build migrates the database into its own `waymate` schema.
+| Building block | Responsibility | Technology | Talks to |
+| --- | --- | --- | --- |
+| Web app | The driver's interface: plan by chat or form, review past trips, drive with live GPS | React, Vite, Google Maps JavaScript API | Express API (REST and SSE); Google, for the map and address lookups |
+| Shared core | Cross-cutting request handling: stubbed demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
+| Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
+| Trips | Owns trip state: create, list, edit, start, reroute, delete and undo | TypeScript, Kysely | Postgres, route adapter |
+| Places and routing | Place search and route previews over HTTP | TypeScript | Place and route adapters |
+| Privacy | Deletes one chat, or all of a user's data | TypeScript, Kysely | Postgres |
+| Provider adapters | Put Google and the LLM vendors behind Place, Route and LLM interfaces, with timeouts and retries | Google REST APIs, `@google/genai`, `openai` SDK | Google Maps Platform, Gemini or OpenAI |
+| PostgreSQL | Users, trips and stops, chat history, and a per-turn run log ([schema](backend/README.md#tables)) | PostgreSQL 17 locally, Supabase in production | |
+
+Architectural rules that hold across the system:
+
+- **One composition root.** `createApp(deps)` wires every module; `deps.ts` builds the real dependencies, and tests pass in fakes.
+- **Isolated features.** Modules never import each other, which 9 dependency-cruiser rules enforce. The agent reaches trips only through a shared port.
+- **Secrets stay server-side.** Only the server holds the Google and AI keys; the browser has its own restricted map key.
+- **Honest demo aids.** Simulated GPS and forced alerts exist for demos and are labelled on screen.
+- **Hosting.** Vercel hosts the live site and serves the API from `src/app.ts`. Each production build migrates the database into its own `waymate` schema.
 
 ## 4. Agent architecture
 
