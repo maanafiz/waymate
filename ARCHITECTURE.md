@@ -212,11 +212,11 @@ Every turn has a time limit and a spending limit. Hitting one ends the turn with
 
 We test what code does with the model's choices, then score the real model's choices. In tests, fake model and Google services make every run repeatable and free.
 
-- **374 automated tests, all passing.** 255 are backend and 119 frontend; 106 cover the agent and 25 the eval cases.
+- **380 automated tests, all passing.** 261 are backend and 119 frontend; 106 cover the agent and 31 the eval cases.
 - **Scripted conversations.** The fake model plays back fixed replies. Tests check which card shows, what is saved, which ids are refused and which limit stops the turn. One test walks a whole conversation, from places to the trip card.
 - **A versioned prompt.** Tests check its shape: exactly four tools, their fields, and only the CONTEXT keys the app sends. Every turn and every eval report records the prompt version, now agent-6.
 - **A run log for live behaviour.** Each `agent_runs` row records how the turn ended: answered, asked, proposed, timeout, limit and others. Each search adds its match, result count and note code, but never names or places. So we can compare prompt versions on cost, speed and failure rate.
-- **An eval of the live model.** 11 one-message cases, from an unclear place to a planted instruction, check what Mate did. That means the card, the saved trip and the tool calls, never the wording. In `npm test`, a right and a wrong fake answer per case show each case's checks can both pass and fail.
+- **An eval of the live model.** 14 one-message cases, from an unclear place to a planted instruction, check what Mate did. That means the card, the saved trip and the tool calls, never the wording. In `npm test`, a right and a wrong fake answer per case show each case's checks can both pass and fail.
 - **One command to run it.** `npm run eval` runs each case 5 times on two real models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
 - **Architecture checks.** dependency-cruiser (an import-rule checker) enforces 9 rules and finds no violations today. For example, features never import each other.
 
@@ -224,7 +224,7 @@ We test what code does with the model's choices, then score the real model's cho
 
 The code is well tested and the model has a first eval. Next we widen the eval and close the gaps drivers will notice.
 
-- **A wider eval.** Today's 11 cases are one message each. Multi-turn conversations would show more of the model's judgement.
+- **A wider eval.** Today's 14 cases are one message each. Multi-turn conversations would show more of the model's judgement.
 - **Opening hours and fuel types.** "Is it open?" is a driver's first question, and today Mate says it doesn't know.
 - **Draft expiry and chat retention.** Saved chats hold personal data. People can now delete them, but nothing expires by itself, unstarted drafts included.
 - **Editing a started trip.** Plans change on the road, but today Mate works only on the draft, before Start.

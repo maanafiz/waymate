@@ -1,4 +1,4 @@
-// The live evaluation: the 11 cases against real models, several runs each, written to docs/evaluation/.
+// The live evaluation: the 14 cases against real models, several runs each, written to docs/evaluation/.
 // Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY and OPENAI_API_KEY in backend/.env (never printed or saved).
 //
 //   npm run eval                 all cases, 5 runs each, on gemini-3.5-flash-lite and gpt-6-luna
