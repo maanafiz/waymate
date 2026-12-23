@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { SatelliteDish } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import type { Route } from "@/domain/route"
 import type { TripStatus } from "@/domain/trip"
 import type { CurrentLocation } from "@/hooks/use-current-location"
+import type { LatLng } from "@/lib/geo"
 import { DrivingMapControls } from "./DrivingMapControls"
 import { NavBanner, type NavStatus } from "./NavBanner"
 import { ArrivedCard } from "./ArrivedCard"
 import { NavBar } from "./NavBar"
 import { SimulateAlerts } from "./SimulateAlerts"
-import { arrivedLegsBefore, flattenSteps, remainingWithStops } from "./tripProgress"
+import { arrivedLegsBefore, flattenSteps, positionAtStep, remainingWithStops } from "./tripProgress"
 
 export interface DrivingScreenProps {
   route: Route
   /** The user's location, used by the map buttons and follow mode. */
   location: CurrentLocation
+  /** True while `location` is a simulated position, not the device's GPS. */
+  simulated: boolean
+  /** Mock: put the user at this position instead of the device's GPS. */
+  onSimulate: (position: LatLng) => void
   /** The drive is over: once, "completed" on arrival or "cancelled" when ended early. */
   onFinish: (status: TripStatus) => void
   /** The driver reached stop number `legIndex` (0-based; the last one is the destination). */
@@ -29,10 +36,10 @@ export interface DrivingScreenProps {
 
 /**
  * The driving screen: next-turn banner on top, trip bar at the bottom, over the
- * map. Mock UI: a "Next step" button stands in for real movement until the
- * simulator lands.
+ * map. Mock: tapping "Then" stands in for real movement; it shows the next step
+ * and moves the user to where that step starts.
  */
-export function DrivingScreen({ route, location, onFinish, onArrived, onReroute, onClose }: DrivingScreenProps) {
+export function DrivingScreen({ route, location, simulated, onSimulate, onFinish, onArrived, onReroute, onClose }: DrivingScreenProps) {
   const steps = useMemo(() => flattenSteps(route), [route])
   // The position is tied to its route: a new route (after a reroute) starts at its first step.
   const [progress, setProgress] = useState({ route, index: 0 })
@@ -115,19 +122,29 @@ export function DrivingScreen({ route, location, onFinish, onArrived, onReroute,
           status={status}
         />
         {nextStep && (
-          // Mock: tapping "Then" advances, until real movement drives the steps.
+          // Mock: tapping "Then" drives to the end of this step.
           <button
             type="button"
             onClick={() => {
               if (step.maneuver === "arrive") onArrived(arrivedLegsBefore(steps, index))
               setIndex(index + 1)
+              const position = positionAtStep(route, nextStep)
+              if (position) onSimulate(position)
               setStatus("ok")
             }}
-            className="rounded-full bg-card px-3 py-1.5 type-meta font-medium shadow-lg ring-1 ring-border"
+            className="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-left type-meta font-medium shadow-lg ring-1 ring-border"
           >
-            Then {nextStep.instruction.charAt(0).toLowerCase()}
-            {nextStep.instruction.slice(1)}
+            <span>
+              Then {nextStep.instruction.charAt(0).toLowerCase()}
+              {nextStep.instruction.slice(1)}
+            </span>
+            <Badge>Demo</Badge>
           </button>
+        )}
+        {simulated && (
+          <Badge className="shadow-lg">
+            <SatelliteDish className="size-4" aria-hidden /> Simulated GPS
+          </Badge>
         )}
         <SimulateAlerts status={status} onChange={setStatus} />
       </div>

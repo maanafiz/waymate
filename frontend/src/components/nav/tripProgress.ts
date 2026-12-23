@@ -1,9 +1,15 @@
 import type { Route, RouteStep } from "@/domain/route"
 import type { RouteLeg } from "@/domain/trip"
+import type { LatLng } from "@/lib/geo"
 
 /** The steps to drive, in order: each leg's own turn-by-turn steps, ending with its arrive step. */
 export function flattenSteps(route: Route): RouteStep[] {
   return route.legs.flatMap((leg) => leg.steps)
+}
+
+/** Where a step starts on the route line, or null when the route has no such point. */
+export function positionAtStep(route: Route, step: RouteStep): LatLng | null {
+  return route.path[step.pathIndex] ?? null
 }
 
 export interface Remaining {
