@@ -42,9 +42,8 @@ flowchart LR
       PR["Places and routing"]
     end
     subgraph ADP["Provider adapters"]
-      PlaceA["Place"]
-      RouteA["Route"]
-      LlmA["LLM"]
+      direction TB
+      PlaceA["Place"] ~~~ RouteA["Route"] ~~~ LlmA["LLM"]
     end
   end
 
