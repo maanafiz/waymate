@@ -3,11 +3,12 @@
 //
 //   npm run eval                 all cases, 5 runs each, on both Flash-Lite models
 //   npm run eval -- --fake       no model calls and nothing written: checks the wiring
+//   EVAL_PAUSE_MS  the wait between runs, 5000 by default, so a rate limit is less likely to count against the model
 //   EVAL_MODELS, EVAL_RUNS, EVAL_CASES (e.g. "1,2")  narrow a run; a narrowed run is not written over the full report
 import 'dotenv/config'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { pino } from 'pino'
 import { loadConfig } from '../core/config.js'
-import { createLogger } from '../core/logger.js'
 import { createProviders } from '../deps.js'
 import { scriptedLlm } from '../modules/agent/agent.fake.js'
 import { PROMPT_VERSION } from '../modules/agent/agent.prompts.js'
@@ -34,6 +35,19 @@ const only = list(process.env.EVAL_CASES)?.map(Number)
 const cases = only ? CASES.filter((c) => only.includes(c.id)) : CASES
 if (!cases.length) throw new Error('EVAL_CASES matches no case')
 
+const pause = Number(process.env.EVAL_PAUSE_MS ?? 5000)
+if (!Number.isFinite(pause) || pause < 0) throw new Error('EVAL_PAUSE_MS must be 0 or more')
+
+// The model adapter warns with the HTTP status and error name only, never the provider's message.
+let warnings: { status?: number; error?: string; timedOut?: boolean; finishReason?: string }[] = []
+const log = pino({ level: 'warn' }, { write: (line: string) => void warnings.push(JSON.parse(line)) })
+const detailOf = () => {
+  const last = warnings.at(-1)
+  if (!last) return undefined
+  if (last.finishReason) return `no text, finish reason ${last.finishReason}`
+  return last.timedOut ? 'timed out' : `status ${last.status ?? 'none (network)'} ${last.error ?? ''}`.trim()
+}
+
 function modelFor(model: string): (c: EvalCase) => LlmProvider {
   if (fake) return (c) => scriptedLlm(...c.good).llm
   const config = loadConfig({
@@ -43,7 +57,7 @@ function modelFor(model: string): (c: EvalCase) => LlmProvider {
     AI_PROVIDER: 'gemini',
     GEMINI_MODEL: model,
   })
-  const { llmProvider } = createProviders(config, createLogger({ level: 'silent' }))
+  const { llmProvider } = createProviders(config, log)
   if (!llmProvider) throw new Error('GEMINI_API_KEY is not set (backend/.env, or point DOTENV_CONFIG_PATH at it)')
   return () => llmProvider
 }
@@ -55,11 +69,12 @@ for (const model of models) {
   console.log(`\n${model}`)
   for (const c of cases) {
     for (let run = 1; run <= runs; run++) {
+      warnings = []
       const result = await runCase(c, llmFor(c))
+      if (result.error) result.errorDetail = detailOf()
       results.push(result)
-      console.log(`  case ${c.id} run ${run}: ${result.passed ? 'pass' : `FAIL (${result.failed.join(', ')})`} ${result.ms} ms`)
-      // A short gap, so a rate limit is not counted against the model.
-      if (!fake) await new Promise((resolve) => setTimeout(resolve, 1500))
+      console.log(`  case ${c.id} run ${run}: ${result.passed ? 'pass' : `FAIL (${result.failed.join(', ')})`}${result.errorDetail ? ` [${result.errorDetail}]` : ''} ${result.ms} ms`)
+      if (!fake) await new Promise((resolve) => setTimeout(resolve, pause))
     }
   }
   all.push({ model, results })

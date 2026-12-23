@@ -55,6 +55,11 @@ export function report(cases: EvalCase[], all: ModelResults[], meta: { date: str
   for (const { model, results } of all) {
     lines.push('', `## ${model}`, '', '| Measure | Result |', '| --- | --- |')
     for (const [name, value] of Object.entries(measures(cases, results, meta.prices[model]))) lines.push(`| ${name} | ${value} |`)
+    const details = results.flatMap((r) => (r.error ? [`${r.error}${r.errorDetail ? `, ${r.errorDetail}` : ''}`] : []))
+    if (details.length) {
+      lines.push('', '| Error | Runs |', '| --- | --- |')
+      for (const detail of new Set(details)) lines.push(`| ${cell(detail)} | ${details.filter((d) => d === detail).length} |`)
+    }
     lines.push('', '| Case | Input | Expected | Actual | Result |', '| --- | --- | --- | --- | --- |')
     for (const c of cases) {
       const runs = results.filter((r) => r.caseId === c.id)

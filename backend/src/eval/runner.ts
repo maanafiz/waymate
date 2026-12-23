@@ -13,6 +13,8 @@ export interface RunResult {
   failed: string[]
   /** The turn ended in an error (timeout, model error, limit), not an answer. */
   error: string | null
+  /** With an error from the model: the HTTP status and error name. Set by the live run. */
+  errorDetail?: string
   /** A short record of what happened, for the report. */
   actual: string
   text: string
