@@ -63,7 +63,7 @@ flowchart LR
   Agent -. "trip drafts, via a shared port" .-> Trips
   MOD --> DB
   MOD --> ADP
-  ADP --> OUT
+  ADP -- "server keys" ---> OUT
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
