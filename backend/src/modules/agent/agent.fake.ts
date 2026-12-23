@@ -46,6 +46,9 @@ export function memoryRunLog() {
 
 export const call = (name: string, args: unknown = {}, id = `${name}-${Math.random()}`) => ({ id, name, args })
 
+/** A model reply that ends the turn with words, and any questions on a card. */
+export const answer = (text: string, questions?: unknown[]) => ({ toolCalls: [call('reply', { text, ...(questions && { questions }) })] })
+
 type Step = Partial<LlmReply> | ((req: Parameters<LlmProvider['reply']>[0]) => Partial<LlmReply>)
 
 /** A model that gives these replies in order. `requests` is what it was asked each time. */
@@ -53,11 +56,10 @@ export function scriptedLlm(...steps: Step[]) {
   const requests: Parameters<LlmProvider['reply']>[0][] = []
   const llm: LlmProvider = {
     model: 'fake',
-    reply: async (req, opts) => {
+    reply: async (req) => {
       requests.push(structuredClone(req))
       const step = steps[requests.length - 1] ?? assert.fail('the model was called once too often')
       const reply = { text: '', toolCalls: [], inputTokens: 1, outputTokens: 1, ...(typeof step === 'function' ? step(req) : step) }
-      if (reply.text) opts?.onText?.(reply.text)
       return reply
     },
   }

@@ -1,4 +1,4 @@
-// The model and its tools, round after round, until the model answers or a tool ends the turn.
+// The model and its tools, round after round, until a tool ends the turn.
 import { UpstreamError } from '../../core/errors.js'
 import type { LlmMessage, LlmProvider, ToolResult } from '../../providers/llmProvider.js'
 import { MAX_REPLY, type ChatReply } from './agent.schemas.js'
@@ -25,9 +25,10 @@ interface LoopStats {
 export const newLoopStats = (): LoopStats => ({ rounds: 0, inputTokens: 0, outputTokens: 0, toolCalls: [] })
 
 /**
- * Runs the model and its tools until it answers or a tool ends the turn.
- * Returns everything Mate said across model calls and the card of the tool that ended the turn, if any.
- * The client never gets more text than the saved reply holds.
+ * Runs the model and its tools until a tool ends the turn: reply (words and any questions) or show_trip (a card).
+ * The model must call a tool every round. Text alone is asked for again once, then the turn fails, so the person
+ * never sees words that promise a card the model did not make.
+ * Returns what Mate said and the card of the tool that ended the turn, if any.
  */
 export async function runToolLoop(
   {
@@ -36,7 +37,6 @@ export async function runToolLoop(
     tools,
     messages,
     ctx,
-    onText,
   }: {
     llm: LlmProvider
     instructions: string
@@ -44,36 +44,37 @@ export async function runToolLoop(
     /** The conversation so far, ending with the person's message. Tool rounds are added to it. */
     messages: LlmMessage[]
     ctx: RunContext
-    onText?: (text: string) => void
   },
   stats: LoopStats,
 ): Promise<{ text: string; card?: Part }> {
-  let text = ''
-  let room = MAX_REPLY
   const invalid = new Map<string, number>()
+  let askedAgain = false
   while (stats.rounds < MAX_ROUNDS) {
     ctx.signal.throwIfAborted()
     stats.rounds++
-    let started = false
-    const forward = (piece: string) => {
-      if (!piece) return
-      if (!started && text) piece = `\n\n${piece}`
-      started = true
-      const part = piece.slice(0, room)
-      room -= part.length
-      if (part) onText?.(part)
-    }
-    const reply = await llm.reply({ instructions, messages, tools: tools.definitions }, { signal: ctx.signal, onText: forward })
+    const reply = await llm.reply({ instructions, messages, tools: tools.definitions, requireTool: true }, { signal: ctx.signal })
     stats.inputTokens += reply.inputTokens
     stats.outputTokens += reply.outputTokens
-    if (reply.text) text = (text ? `${text}\n\n${reply.text}` : reply.text).slice(0, MAX_REPLY)
-    if (!reply.toolCalls.length) return { text }
+    if (!reply.toolCalls.length) {
+      // Text alone, though a tool call was required: logged, then the same call once more, then give up.
+      stats.toolCalls.push({ name: 'text_only', ok: false, ms: 0 })
+      if (askedAgain) throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
+      askedAgain = true
+      continue
+    }
 
     messages.push({ role: 'assistant', content: reply.text, toolCalls: reply.toolCalls, providerState: reply.providerState })
     const results: ToolResult[] = []
     // Counted once per model call, so calls made side by side are one attempt.
     const wrong = new Set<string>()
-    for (const call of reply.toolCalls) {
+    // A call that ends the turn runs after the others, so a change made in the same round is never lost.
+    const calls = [...reply.toolCalls.filter((c) => !tools.endsTurn(c.name)), ...reply.toolCalls.filter((c) => tools.endsTurn(c.name))]
+    for (const call of calls) {
+      // An earlier call of this round failed: the model sees why before it ends the turn.
+      if (tools.endsTurn(call.name) && results.some((r) => r.isError)) {
+        results.push({ callId: call.id, name: call.name, isError: true, output: { error: 'not run: fix the failed call first' } })
+        continue
+      }
       // A name we do not know is the model's own words, so it is not logged.
       const entry: AgentRun['toolCalls'][number] = { name: tools.has(call.name) ? call.name : 'unknown', ok: false, ms: 0 }
       stats.toolCalls.push(entry)
@@ -86,13 +87,16 @@ export async function runToolLoop(
           ctx.signal.throwIfAborted()
           outcome = await tools.run(call, ctx)
         }
-        entry.ok = 'output' in outcome || 'end' in outcome
+        entry.ok = 'output' in outcome || 'end' in outcome || 'reply' in outcome
         if ('output' in outcome && outcome.log) Object.assign(entry, outcome.log)
       } finally {
         entry.ms = Math.round(performance.now() - calledAt)
       }
       ctx.signal.throwIfAborted()
-      if ('end' in outcome) return { text, card: outcome.end }
+      // The person sees reply's text, or with show_trip what the model wrote in that same round: words from
+      // earlier rounds ("Let me look…") are not shown.
+      if ('end' in outcome) return { text: reply.text.trim().slice(0, MAX_REPLY), card: outcome.end }
+      if ('reply' in outcome) return { text: outcome.reply.text, ...(outcome.reply.card && { card: outcome.reply.card }) }
       const key = tools.has(call.name) ? call.name : ''
       if ('invalid' in outcome) wrong.add(key)
       else invalid.delete(key)

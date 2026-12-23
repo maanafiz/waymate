@@ -9,13 +9,9 @@ const DONE = new Map([
   ["Checking the trip…", "Checked the trip"],
 ])
 
-/**
- * What Mate is doing: finished steps ticked, the current one spinning.
- * Once the reply is being written there is nothing to list.
- */
-export function ToolProgress({ steps, streaming }: { steps: string[]; streaming: boolean }) {
-  const shown = steps.length > 0 ? steps : streaming ? [] : ["Thinking…"]
-  if (shown.length === 0) return null
+/** What Mate is doing: finished steps ticked, the current one spinning. */
+export function ToolProgress({ steps }: { steps: string[] }) {
+  const shown = steps.length > 0 ? steps : ["Thinking…"]
   return (
     <ul className="w-fit space-y-1 rounded-2xl rounded-tl-sm bg-primary/10 px-3 py-2">
       {shown.map((step, i) => {

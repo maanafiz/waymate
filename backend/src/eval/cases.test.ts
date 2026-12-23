@@ -8,8 +8,8 @@ import { measures, report } from './report.js'
 import { runCase } from './runner.js'
 
 describe('eval cases', () => {
-  it('has the 10 cases, numbered in order', () => {
-    assert.deepEqual(CASES.map((c) => c.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  it('has the 11 cases, numbered in order', () => {
+    assert.deepEqual(CASES.map((c) => c.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 
   for (const c of CASES) {

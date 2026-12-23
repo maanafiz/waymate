@@ -12,8 +12,8 @@ import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import { offsetMinutes } from './localTime.js'
 import { createPlaceRegistry } from './placeRegistry.js'
 import type { AgentRun, RunLogStore, RunOutcome } from './runLog.js'
-import { askUser } from './tools/askUser.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
+import { reply } from './tools/reply.js'
 import { searchPlaces } from './tools/searchPlaces.js'
 import { showTrip } from './tools/showTrip.js'
 import { updateTrip } from './tools/updateTrip.js'
@@ -61,7 +61,7 @@ export function createAgentService({
 }) {
   const tools = createToolRegistry([
     searchPlaces(placeProvider, routeProvider, defaultArea),
-    askUser(placeProvider.source),
+    reply(placeProvider.source),
     updateTrip(routeProvider),
     showTrip(routeProvider),
   ])
@@ -85,12 +85,10 @@ export function createAgentService({
       request: ChatRequest,
       {
         signal,
-        onText,
         onStatus,
         onRoute,
       }: {
         signal?: AbortSignal
-        onText?: (text: string) => void
         onStatus?: (text: string) => void
         /** Where the trip is going, as soon as there is a route to it. */
         onRoute?: (destination: KnownPlace) => void
@@ -156,7 +154,6 @@ export function createAgentService({
             tools,
             messages: [...history, { role: 'user', content: withContext(message, places, ctx.localNow, trip, request.placeChoices, check) }],
             ctx,
-            onText,
           },
           stats,
         )

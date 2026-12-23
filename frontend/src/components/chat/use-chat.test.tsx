@@ -70,40 +70,6 @@ describe("useChat", () => {
     expect(result.current.messages.at(-1)?.role).toBe("mate")
   })
 
-  it("grows one bubble as text arrives, then shows the final reply", async () => {
-    let onText!: (t: string) => void
-    let resolve!: (r: typeof reply) => void
-    const send = vi.fn().mockImplementation((input: { onText: (t: string) => void }) => {
-      onText = input.onText
-      return new Promise<typeof reply>((r) => (resolve = r))
-    })
-    const { result } = renderHook(() => useChat(agentWith(send)))
-
-    act(() => void result.current.send("hello"))
-    act(() => onText("hi "))
-    act(() => onText("th"))
-    expect(result.current.streaming).toBe(true)
-    expect(result.current.messages).toHaveLength(2)
-    expect(result.current.messages.at(-1)?.parts[0]).toEqual({ type: "text", text: "hi th" })
-
-    await act(async () => resolve(reply))
-    expect(result.current.messages).toHaveLength(2)
-    expect(result.current.messages.at(-1)?.parts[0]).toEqual({ type: "text", text: "hi there" })
-    expect(result.current.streaming).toBe(false)
-  })
-
-  it("removes half a reply when the stream fails", async () => {
-    const send = vi.fn().mockImplementation(async ({ onText }: { onText: (t: string) => void }) => {
-      onText("half")
-      throw new Error("cut")
-    })
-    const { result } = renderHook(() => useChat(agentWith(send)))
-
-    await act(() => result.current.send("hello"))
-    expect(result.current.messages.map((m) => m.role)).toEqual(["user"])
-    expect(result.current.error).toBeTruthy()
-  })
-
   it("does not send a second message while one is pending", async () => {
     let resolve!: (r: typeof reply) => void
     const send = vi.fn().mockImplementation(() => new Promise<typeof reply>((r) => (resolve = r)))
@@ -141,7 +107,7 @@ describe("useChat", () => {
     expect(last?.parts[0].type).toBe("text")
   })
 
-  it("shows what Mate is doing until text arrives", async () => {
+  it("shows what Mate is doing until the reply arrives", async () => {
     let input!: Parameters<ChatAgent["send"]>[0]
     let resolve!: (r: typeof reply) => void
     const send = vi.fn().mockImplementation((i: Parameters<ChatAgent["send"]>[0]) => {
@@ -155,10 +121,8 @@ describe("useChat", () => {
     act(() => input.onStatus?.("Searching for places…"))
     act(() => input.onStatus?.("Working out the trip…"))
     expect(result.current.steps).toEqual(["Searching for places…", "Working out the trip…"])
-    act(() => input.onText?.("Found"))
-    expect(result.current.steps).toEqual([])
     act(() => input.onStatus?.("x".repeat(500)))
-    expect(result.current.steps[0]).toHaveLength(100)
+    expect(result.current.steps.at(-1)).toHaveLength(100)
     await act(async () => resolve(reply))
     expect(result.current.steps).toEqual([])
   })

@@ -1,4 +1,4 @@
-import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, PlaceQuestion, PlaceSlot, TimesStop } from "@/domain/chat"
+import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, PlaceQuestion, PlaceSlot, TimesStop, TypedAnswer } from "@/domain/chat"
 import type { RoutePoint } from "@/domain/route"
 import { MAX_STOP_MINUTES, type StopPoint, type TripRequest } from "@/domain/trip"
 
@@ -62,18 +62,22 @@ export function parseChatPlaces(v: unknown): ChatPlace[] {
 }
 
 const SLOTS: readonly PlaceSlot[] = ["start", "destination", "stop"]
+const TYPED: readonly TypedAnswer[] = [...SLOTS, "time"]
 
 function parseQuestion(v: unknown): PlaceQuestion | null {
   if (!isRecord(v)) return null
   const { id, slot, stopIndex, question } = v
-  const places = Array.isArray(v.places) ? v.places.flatMap((p) => parseChoice(p) ?? []).slice(0, MAX_CHOICES) : []
-  if (typeof id !== "string" || !id || typeof question !== "string" || !question.trim() || places.length === 0) return null
+  // A typed question has no places; any other needs at least one.
+  const about = TYPED.includes(v.about as TypedAnswer) ? (v.about as TypedAnswer) : undefined
+  const places = about ? [] : Array.isArray(v.places) ? v.places.flatMap((p) => parseChoice(p) ?? []).slice(0, MAX_CHOICES) : []
+  if (typeof id !== "string" || !id || typeof question !== "string" || !question.trim() || (!about && places.length === 0)) return null
   if (slot !== undefined && !SLOTS.includes(slot as PlaceSlot)) return null
   const index = slot === "stop" && Number.isInteger(stopIndex) && (stopIndex as number) >= 0 && (stopIndex as number) <= MAX_STOP_INDEX ? (stopIndex as number) : undefined
   return {
     id: id.slice(0, MAX_QUESTION_ID),
     ...(slot !== undefined && { slot: slot as PlaceSlot }),
     ...(index !== undefined && { stopIndex: index }),
+    ...(about && { about }),
     question: question.slice(0, MAX_TEXT),
     places,
   }

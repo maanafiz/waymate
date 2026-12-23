@@ -38,7 +38,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     draft,
     setDraft,
     pending,
-    streaming,
     steps,
     error,
     send,
@@ -65,11 +64,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
       toast.error("Couldn't start over. Try again.");
     }
   }
-
-  const last = messages.at(-1);
-  // Once part of the answer is showing, later steps belong to that same turn.
-  const replying = last?.role === "mate";
-  const progress = <ToolProgress steps={steps} streaming={streaming} />;
 
   return (
     <Panel
@@ -152,10 +146,13 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                 </div>
               ),
             )}
-            {pending && replying && m === last && progress}
           </ChatTurn>
         ))}
-        {pending && !replying && <ChatTurn role="mate">{progress}</ChatTurn>}
+        {pending && (
+          <ChatTurn role="mate">
+            <ToolProgress steps={steps} />
+          </ChatTurn>
+        )}
         {error && (
           <ChatTurn role="mate">
             <p role="alert" className="type-body text-destructive">

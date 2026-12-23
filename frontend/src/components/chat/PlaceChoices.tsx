@@ -15,7 +15,7 @@ const isPicked = (pick: PlaceChoice | string | undefined, place: PlaceChoice) =>
 
 /**
  * Places Mate offers to choose from: one question at a time, in the order Mate sent them.
- * Tapping a place moves on; the last tap sends every pick with the next message.
+ * Tapping a place, or typing an answer, moves on; the last one sends every answer with the next message.
  */
 export function PlaceChoices({
   part,
@@ -34,6 +34,8 @@ export function PlaceChoices({
   const step = Math.min(picks.length, questions.length - 1)
   const q = questions[step]
   const several = questions.length > 1
+  // A question to type keeps its box open.
+  const typing = q.about ? (typed ?? "") : typed
 
   function pick(place: PlaceChoice | string) {
     const next = [...picks.slice(0, step), place]
@@ -58,7 +60,7 @@ export function PlaceChoices({
     <div className="flex flex-col gap-2">
       {several && (
         <p className="px-1 type-meta text-muted-foreground">
-          {q.slot ? `${slotLabel(q, questions)} · ` : ""}
+          {q.slot || q.about ? `${slotLabel(q, questions)} · ` : ""}
           {step + 1} of {questions.length}
         </p>
       )}
@@ -89,22 +91,22 @@ export function PlaceChoices({
               Back
             </Button>
           )}
-          {typed === null ? (
+          {typing === null ? (
             <Button type="button" variant="ghost" disabled={disabled} onClick={() => setTyped("")}>
               Something else
             </Button>
           ) : (
             <form onSubmit={done} className="flex min-w-0 flex-1 items-center gap-2">
               <input
-                autoFocus
-                value={typed}
+                autoFocus={!q.about || step > 0}
+                value={typing}
                 onChange={(e) => setTyped(e.target.value)}
                 maxLength={MAX_TYPED}
-                placeholder="Type the place…"
-                aria-label="Something else"
+                placeholder={q.about === "time" ? "Type the time…" : "Type the place…"}
+                aria-label={q.about ? q.question : "Something else"}
                 className="h-8 min-w-0 flex-1 rounded-lg bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              <Button type="submit" disabled={disabled || !typed.trim()}>
+              <Button type="submit" disabled={disabled || !typing.trim()}>
                 Done
               </Button>
             </form>

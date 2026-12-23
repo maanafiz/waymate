@@ -28,9 +28,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
-  // True once the reply has started to appear.
-  const [streaming, setStreaming] = useState(false)
-  // What Mate says it has been doing, oldest first, until the next text arrives.
+  // What Mate says it has been doing, oldest first, until the reply arrives.
   const [steps, setSteps] = useState<string[]>([])
   // Set when a turn fails; also what retry() sends again.
   const [error, setError] = useState<ChatFailure | null>(null)
@@ -66,13 +64,6 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     const ctl = new AbortController()
     controller.current = ctl
     const replyId = `m${nextId.current++}`
-    let soFar = ""
-    // The reply's bubble: added with the first text, then updated in place.
-    const show = (parts: ChatMessage["parts"]) =>
-      setMessages((m) => {
-        const message: ChatMessage = { id: replyId, role: "mate", parts }
-        return m.some((x) => x.id === replyId) ? m.map((x) => (x.id === replyId ? message : x)) : [...m, message]
-      })
     try {
       const reply = await agent.send({
         conversationId: conversationId.current,
@@ -87,22 +78,13 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
           // The same step twice in a row (a retry, two searches at once) is one line.
           if (step) setSteps((s) => (s.at(-1) === step ? s : [...s, step]))
         },
-        onText: (piece) => {
-          setSteps([])
-          soFar += piece
-          if (!soFar.trim()) return
-          setStreaming(true)
-          show(parseMessageParts([{ type: "text", text: soFar }]))
-        },
       })
       // The chat may have been cleared while the answer was on its way.
       if (ctl.signal.aborted) return
-      show(parseMessageParts(reply.parts))
+      setMessages((m) => [...m, { id: replyId, role: "mate", parts: parseMessageParts(reply.parts) }])
       const found = parseChatPlaces(reply.places)
       if (found.length > 0) places.current = found
     } catch (e) {
-      // Half an answer is not kept: the server did not save it either.
-      setMessages((m) => m.filter((x) => x.id !== replyId))
       // A user-initiated stop is not an error.
       if (!ctl.signal.aborted) {
         setError({
@@ -115,7 +97,6 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     } finally {
       controller.current = null
       setPending(false)
-      setStreaming(false)
       setSteps([])
     }
   }
@@ -153,7 +134,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     void send(draft)
   }
 
-  return { agent, messages, draft, setDraft, pending, streaming, steps, error, send, retry, cancel, submit, clear, reset }
+  return { agent, messages, draft, setDraft, pending, steps, error, send, retry, cancel, submit, clear, reset }
 }
 
 export type Chat = ReturnType<typeof useChat>

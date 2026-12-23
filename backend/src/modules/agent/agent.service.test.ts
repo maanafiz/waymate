@@ -5,7 +5,7 @@ import { createLogger } from '../../core/logger.js'
 import type { LlmMessage, LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import type { RouteProvider } from '../../providers/routeProvider.js'
-import { memoryDrafts } from './agent.fake.js'
+import { call, memoryDrafts } from './agent.fake.js'
 import { createAgentService as createService, HISTORY_LIMIT } from './agent.service.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 
@@ -25,8 +25,8 @@ function fakeLlm(text = 'ok') {
   const llm: LlmProvider = {
     model: 'fake',
     reply: async ({ messages }) => {
-      seen.push(messages)
-      return { text, toolCalls: [], inputTokens: 1, outputTokens: 1 }
+      seen.push([...messages])
+      return { text: '', toolCalls: [call('reply', { text })], inputTokens: 1, outputTokens: 1 }
     },
   }
   return { llm, seen }
@@ -65,23 +65,6 @@ describe('chat', () => {
 
     await agent.chat('u2', { conversationId, message: 'hello' })
     assert.equal(seen.at(-1)?.length, 1)
-  })
-
-  it('passes the pieces on, never more than it saves', async () => {
-    const { store, saved } = memoryStore()
-    const long = 'x'.repeat(3000)
-    const llm: LlmProvider = {
-      model: 'fake',
-      reply: async (_req, opts) => {
-        opts?.onText?.(long)
-        opts?.onText?.(long)
-        return { text: long + long, toolCalls: [], inputTokens: 1, outputTokens: 1 }
-      },
-    }
-    let got = ''
-    await createAgentService({ llm, store, log }).chat('u1', { conversationId, message: 'hi' }, { onText: (t) => (got += t) })
-    assert.equal(got.length, 4000)
-    assert.equal(saved.get(`u1/${conversationId}`)?.[1].content, got)
   })
 
   it('saves nothing when the model fails', async () => {

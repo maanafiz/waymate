@@ -17,12 +17,17 @@ export interface PlaceChoice extends ChatPlace {
 /** Which part of the trip a place question is about. */
 export type PlaceSlot = "start" | "destination" | "stop"
 
+/** What a typed question asks for: a place for that slot, or a time. */
+export type TypedAnswer = PlaceSlot | "time"
+
 /** One question on the place choices card. An older reply has no slot: its pick goes back as plain words. */
 export interface PlaceQuestion {
   id: string
   slot?: PlaceSlot
   /** Which stop, counted from 0, when the slot is a stop. */
   stopIndex?: number
+  /** Set when the person types the answer; the question then has no places. A time question has no slot. */
+  about?: TypedAnswer
   question: string
   places: PlaceChoice[]
 }

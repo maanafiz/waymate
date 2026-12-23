@@ -17,7 +17,7 @@ export const httpChatAgent: ChatAgent = {
       text: "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
     },
   ],
-  async send({ conversationId, message, location, places, tripTimes, placeChoices, signal, onText, onStatus }) {
+  async send({ conversationId, message, location, places, tripTimes, placeChoices, signal, onStatus }) {
     let reply: AgentReply | undefined
     await postEvents(
       "/api/chat",
@@ -31,9 +31,9 @@ export const httpChatAgent: ChatAgent = {
         ...(placeChoices && placeChoices.length > 0 && { placeChoices }),
       },
       (event, data) => {
-        if (event === "delta" || event === "status") {
+        if (event === "status") {
           const { text } = data as { text?: unknown }
-          if (typeof text === "string") (event === "delta" ? onText : onStatus)?.(text)
+          if (typeof text === "string") onStatus?.(text)
         } else if (event === "done") {
           reply = data as AgentReply
         } else if (event === "error") {

@@ -71,12 +71,6 @@ describe('Gemini provider', () => {
     await assert.rejects(provider(silent().fetch, 30).reply(request), fails(504))
   })
 
-  it('hands over each piece as it arrives', async () => {
-    const pieces: string[] = []
-    await provider(async () => answer(['Which ', 'mall?'])).reply(request, { onText: (t) => pieces.push(t) })
-    assert.deepEqual(pieces, ['Which ', 'mall?'])
-  })
-
   it('does not treat a cut-off stream as an answer', async () => {
     await assert.rejects(provider(async () => answer(['Which '], false)).reply(request), fails(503))
   })
@@ -96,7 +90,7 @@ llmContract('Gemini', {
 
 describe('Gemini tool calls', () => {
   const ask = { instructions: 'be brief', messages: [{ role: 'user' as const, content: 'hi' }], tools }
-  type Sent = { contents: unknown[]; tools?: unknown }
+  type Sent = { contents: unknown[]; tools?: unknown; toolConfig?: unknown }
 
   it('declares the tools with their JSON schema', async () => {
     let sent: Sent = { contents: [] }
@@ -106,6 +100,16 @@ describe('Gemini tool calls', () => {
     }).reply(ask)
     const [{ name, description, parameters }] = tools
     assert.deepEqual(sent.tools, [{ functionDeclarations: [{ name, description, parametersJsonSchema: parameters }] }])
+    assert.equal(sent.toolConfig, undefined)
+  })
+
+  it('makes the model call a tool when asked to', async () => {
+    let sent: Sent = { contents: [] }
+    await provider(async (_url, init) => {
+      sent = JSON.parse(String(init?.body))
+      return answer(['ok'])
+    }).reply({ ...ask, requireTool: true })
+    assert.deepEqual(sent.toolConfig, { functionCallingConfig: { mode: 'ANY' } })
   })
 
   it('collects calls split across chunks, keeping the model parts in order', async () => {
@@ -114,14 +118,13 @@ describe('Gemini tool calls', () => {
       { functionCall: { id: 'a', name: 'search_places', args: { text: 'mall' } }, thoughtSignature: STATE },
       { functionCall: { id: 'b', name: 'search_places', args: { text: 'coffee' } } },
     ]
-    const pieces: string[] = []
-    const reply = await provider(async () => stream([sse(parts.map((p) => chunk(p))), sse([done])])).reply(ask, { onText: (t) => pieces.push(t) })
+    const reply = await provider(async () => stream([sse(parts.map((p) => chunk(p))), sse([done])])).reply(ask)
     assert.deepEqual(
       reply.toolCalls.map((c) => c.id),
       ['a', 'b'],
     )
     assert.deepEqual(reply.providerState, parts)
-    assert.deepEqual(pieces, [], 'thoughts are not part of the answer')
+    assert.equal(reply.text, '', 'thoughts are not part of the answer')
   })
 
   it('makes up a missing call id and does not send it back', async () => {

@@ -10,7 +10,7 @@ export const MAX_REPLY = 4000
 export const MAX_CHOICES = 5
 /** The most places the client sends back with a message. */
 export const MAX_KNOWN_PLACES = 10
-/** The most place questions on one card. */
+/** The most questions on one card. */
 export const MAX_QUESTIONS = 9
 /** The most stops a trip has. */
 const MAX_STOP_INDEX = 7
@@ -20,6 +20,9 @@ export const placeSlot = z.enum(['start', 'destination', 'stop'])
 export type PlaceSlot = z.infer<typeof placeSlot>
 /** A stop's position among the stops, from 0. */
 export const stopIndex = z.number().int().min(0).max(MAX_STOP_INDEX)
+/** What a question on the card is about: a part of the trip, or when it runs. */
+export const questionSlot = z.enum(['start', 'destination', 'stop', 'time'])
+export type QuestionSlot = z.infer<typeof questionSlot>
 
 /** A place the person picked on the place choices card, sent with the next message. */
 const placeChoice = z.object({ slot: placeSlot, stopIndex: stopIndex.optional(), placeId: z.string().min(1).max(500) })
@@ -64,16 +67,24 @@ export const chatRequest = z.object({
 })
 
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(MAX_REPLY) })
-/** One question on the place choices card: which place the person means for one part of the trip. */
-const placeQuestion = z.object({
-  /** "start", "destination" or "stop-<index>": unique on the card. */
-  id: z.string().min(1).max(20),
-  slot: placeSlot,
-  stopIndex: stopIndex.optional(),
-  question: z.string().min(1).max(MAX_REPLY),
-  places: z.array(placeResult).min(1).max(MAX_CHOICES),
-})
-/** Places to choose from, one question per part of the trip, in slot order. */
+/**
+ * One question on the card. With places, the person taps one. Without (`about` set), they type the answer:
+ * a place for a part of the trip, or a time.
+ */
+const placeQuestion = z
+  .object({
+    /** "start", "destination", "stop-<index>" or "time": unique on the card. */
+    id: z.string().min(1).max(20),
+    /** Unset only on a question about the time. */
+    slot: placeSlot.optional(),
+    stopIndex: stopIndex.optional(),
+    /** Set on a question the person answers by typing. */
+    about: questionSlot.optional(),
+    question: z.string().min(1).max(MAX_REPLY),
+    places: z.array(placeResult).max(MAX_CHOICES),
+  })
+  .refine((q) => (q.about ? q.places.length === 0 : q.places.length > 0 && q.slot !== undefined), 'A question has places to tap, or is typed')
+/** Questions for the person, one per part of the trip, in slot order: places to tap, or answers to type. */
 const placeChoicesPart = z.object({
   type: z.literal('place-choices'),
   questions: z.array(placeQuestion).min(1).max(MAX_QUESTIONS),
