@@ -64,9 +64,7 @@ flowchart LR
   Agent -. "trip drafts, via a shared port" .-> Trips
   MOD --> DB
   MOD --> ADP
-  PlaceA -- "server key" --> Google
-  RouteA -- "server key" --> Google
-  LlmA --> LLM
+  ADP -- "server keys" --> OUT
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -77,11 +75,11 @@ flowchart LR
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
-  class Core,PlaceA,RouteA,LlmA be
+  class Core be
   class Agent,Trips,PR mod
   class DB data
-  class Google google
-  class LLM openai
+  class Google,PlaceA,RouteA google
+  class LLM,LlmA openai
   style MOD fill:#FFF8E1,stroke:#FB8C00
   style ADP fill:#F5F7F8,stroke:#546E7A
 ```
