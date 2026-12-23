@@ -34,14 +34,14 @@ flowchart LR
     Web["React+Vite Web App"]
   end
 
-  subgraph BE["Backend: Express API, built in createApp(deps)"]
+  subgraph BE["Backend"]
     Core["Shared core<br/>auth (demo user), rate limits,<br/>errors, logs, API docs"]
     subgraph MOD["Feature modules"]
-      Agent["Mate agent<br/>chat over SSE"]
-      Trips["Trips<br/>add, list, edit,<br/>start, reroute"]
-      PR["Places and routing<br/>search, route preview"]
-      Privacy["Privacy<br/>delete a chat or all my data"]
+      Agent["Mate agent (chat over SSE)"]
+      Trips["Trips"]
+      PR["Places and routing"]
     end
+    MyData["Delete my data<br/>one transaction"]
     Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
   end
 
@@ -58,6 +58,8 @@ flowchart LR
   Web -- "REST and SSE" --> Core
   Web -- "map, addresses (browser key)" --> Google
   Core --> MOD
+  Core --> MyData
+  MyData -- "each module's own delete" --> MOD
   Agent -. "trip drafts, via a shared port" .-> Trips
   MOD --> DB
   MOD --> Adapters
@@ -73,8 +75,8 @@ flowchart LR
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
-  class Core,Adapters be
-  class Agent,Trips,PR,Privacy mod
+  class Core,MyData,Adapters be
+  class Agent,Trips,PR mod
   class DB data
   class Google google
   class LLM openai
@@ -86,13 +88,13 @@ flowchart LR
 | **Frontend** | | | |
 | React+Vite Web App | The driver's interface: plan by chat or form, review past trips, drive with live GPS | React, Vite, Google Maps JavaScript API | Express API (REST and SSE); Google, for the map and address lookups |
 | **Backend** (Express API) | | | |
-| Shared core | Cross-cutting request handling: stubbed demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
+| Shared core | Demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
+| Delete my data | Runs each module's own delete in one transaction, so either everything goes or nothing does | TypeScript, Kysely transaction | Trips, Mate agent |
 | *Feature modules* | | | |
-| Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
-| Trips | Owns trip state: create, list, edit, start, reroute, delete and undo | TypeScript, Kysely | Postgres, route adapter |
+| Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop. Owns its chat data, so it also handles Start over | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
+| Trips | Owns trip state: create, list, edit, start, reroute, delete and undo, and deletes a person's trips for good | TypeScript, Kysely | Postgres, route adapter |
 | Places and routing | Place search and route previews over HTTP | TypeScript | Place and route adapters |
-| Privacy | Deletes one chat, or all of a user's data | TypeScript, Kysely | Postgres |
-| Provider adapters | Put Google and the LLM vendors behind Place, Route and LLM interfaces, with timeouts and retries | Google REST APIs, `@google/genai`, `openai` SDK | Google Maps Platform, Gemini or OpenAI |
+| Provider adapters | Put Google and the LLM vendors behind Place, Route and LLM interfaces, with timeouts and retries | Google REST APIs via `fetch` (no Google SDK), Gemini SDK (`@google/genai`), OpenAI SDK (`openai`) | Google Maps Platform, Gemini or OpenAI |
 | **Data** | | | |
 | PostgreSQL | Users, trips and stops, chat history, and a per-turn run log ([schema](backend/README.md#tables)) | PostgreSQL 17 locally, Supabase in production | |
 | **Outside services** | | | |
@@ -103,6 +105,7 @@ Architectural rules that hold across the system:
 
 - **One composition root.** `createApp(deps)` wires every module; `deps.ts` builds the real dependencies, and tests pass in fakes.
 - **Isolated features.** Modules never import each other, which 9 dependency-cruiser rules enforce. The agent reaches trips only through a shared port.
+- **Each module deletes its own data.** Trips deletes trips, and the agent deletes its chat messages, run records and drafts. Delete my data passes one transaction into both, as a single unit of work.
 - **Secrets stay server-side.** Only the server holds the Google and AI keys; the browser has its own restricted map key.
 - **Honest demo aids.** Simulated GPS and forced alerts exist for demos and are labelled on screen.
 - **Hosting.** Vercel hosts the live site and serves the API from `src/app.ts`. Each production build migrates the database into its own `waymate` schema.
@@ -258,7 +261,7 @@ Each turn has hard limits: 6 model rounds, 8 Google searches or routes, and 25 s
 
 Logging is private by default. The run log never stores what was said or where. Model errors are logged by status code and error name only, because their text can echo what the person typed. For other unexpected errors, the server logs only the type, code and stack frames.
 
-People have two ways to delete things. Start over deletes one chat's messages, draft and run rows, but trips that were started stay in History. Delete my data removes every trip, draft, message and run row in one transaction, so either all of it goes or none of it does. Until actual login is in place, Delete my data stays off on the public demo, because anyone there could wipe the shared demo user.
+People have two ways to delete things, and each module deletes only its own data. Start over, which the agent handles, deletes one chat's messages, draft and run rows, but trips that were started stay in History. Delete my data runs the trips module's delete and the agent's delete in one transaction, so either all of it goes or none of it does. Until actual login is in place, Delete my data stays off on the public demo, because anyone there could wipe the shared demo user.
 
 ## 8. Reliability and cost
 
@@ -299,7 +302,7 @@ The costs are estimates from list prices I looked up on 2026-12-22. The gemini-3
 
 I test what the code does with the model's choices, and then I score the choices the actual model makes. In tests, fake model and Google services make every run repeatable and free.
 
-There are 398 automated tests, and all of them pass: 261 backend and 137 frontend. Of the backend tests, 106 cover the agent and 31 cover the eval.
+There are 401 automated tests, and all of them pass: 264 backend and 137 frontend. Of the backend tests, 108 cover the agent and 32 cover the eval.
 
 The tests fall into the three layers the brief asks for:
 
