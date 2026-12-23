@@ -12,6 +12,7 @@
  *   type-title    18/24 semibold screen titles: empty and error states, "You've arrived", time left
  *   type-heading  16/22 semibold panel titles, trip card title, trip list rows, stat values
  *   type-input    16/22          text you type (16px stops iPhone zooming into the field)
+ *   type-row-input 16/22 on phones, 14/20 from md: place names in the Add Trip timeline
  *   type-body     14/20          default text: chat, stops in the timeline, labels, buttons
  *   type-meta     12/16          km and minutes, times, dates, badges, chips, hints, errors
  * Weights: 400 for text, 500 for chips and buttons, 600 for headings, labels and key times.
@@ -37,6 +38,15 @@
 @utility type-input {
   font-size: 1rem;
   line-height: 1.375rem;
+}
+/* A place name in a timeline row: 16px on phones, so iPhones don't zoom in on focus. */
+@utility type-row-input {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  @variant md {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
 }
 @utility type-body {
   font-size: 0.875rem;
