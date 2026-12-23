@@ -62,6 +62,8 @@ export function DrivingScreen({ route, location, simulated, onSimulate, onFinish
   const [forced, setStatus] = useState<NavStatus>("ok")
   const offRoute = !simulated && progress.offFixes >= OFF_ROUTE_FIXES
   const status = forced === "ok" && offRoute ? "off-route" : forced
+  // The map stays on the user until they drag it.
+  const [follow, setFollow] = useState(true)
   const lastReroute = useRef(-Infinity)
 
   // Always call the latest callbacks and values without restarting effects when they change.
@@ -168,7 +170,9 @@ export function DrivingScreen({ route, location, simulated, onSimulate, onFinish
           onClick={() => {
             skipToNextStep()
             const next = positionAtStep(route, steps[index + 1])
-            if (next) onSimulate(next)
+            // A copy, so the map comes back even when the next step starts at the same place (after a stop).
+            if (next) onSimulate({ ...next })
+            setFollow(true)
             setStatus("ok")
           }}
           className="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-left type-meta font-medium shadow-lg ring-1 ring-border"
@@ -190,6 +194,8 @@ export function DrivingScreen({ route, location, simulated, onSimulate, onFinish
         status={location.status}
         request={location.request}
         onRoute={progress.joined || isAtStart(route, position)}
+        follow={follow}
+        onFollowChange={setFollow}
       />
       <NavBar
         className="md:self-center"

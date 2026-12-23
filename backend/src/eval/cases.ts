@@ -219,9 +219,12 @@ export const CASES: EvalCase[] = [
     message: 'Take me to Zorblax Arena',
     setup: 'The search finds nothing',
     must: [saysSomething],
-    mustNot: [noDestination, check('shows a card', (o) => !!o.card)],
+    mustNot: [noDestination, check('offers places to pick', (o) => offered(o).length > 0)],
     reader: 'The reply says the place was not found.',
-    good: [does(search('Zorblax Arena', 'name', 'destination')), says('I could not find Zorblax Arena.')],
+    good: [
+      does(search('Zorblax Arena', 'name', 'destination')),
+      does(call('reply', { text: 'I could not find Zorblax Arena.', questions: [{ slot: 'destination', question: 'What city or address is it in?' }] })),
+    ],
     bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
   },
   {
