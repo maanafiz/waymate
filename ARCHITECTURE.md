@@ -36,10 +36,12 @@ flowchart LR
 
   subgraph BE["Backend: Express API, built in createApp(deps)"]
     Core["Shared core<br/>auth (demo user), rate limits,<br/>errors, logs, API docs"]
-    Agent["Mate agent<br/>chat over SSE"]
-    Trips["Trips<br/>add, list, edit,<br/>start, reroute"]
-    PR["Places and routing<br/>search, route preview"]
-    Privacy["Privacy<br/>delete a chat or all my data"]
+    subgraph MOD["Feature modules"]
+      Agent["Mate agent<br/>chat over SSE"]
+      Trips["Trips<br/>add, list, edit,<br/>start, reroute"]
+      PR["Places and routing<br/>search, route preview"]
+      Privacy["Privacy<br/>delete a chat or all my data"]
+    end
     Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
   end
 
@@ -55,19 +57,26 @@ flowchart LR
   Driver --> Web
   Web -- "REST and SSE" --> Core
   Web -- "map, addresses (browser key)" --> Google
-  Core --> Agent
-  Core --> Trips
-  Core --> PR
-  Core --> Privacy
+  Core --> MOD
   Agent -. "trip drafts, via a shared port" .-> Trips
-  Agent -- "chat, run log" --> DB
-  Trips --> DB
-  Privacy --> DB
-  Agent --> Adapters
-  Trips --> Adapters
-  PR --> Adapters
+  MOD --> DB
+  MOD --> Adapters
   Adapters -- "server key" --> Google
   Adapters --> LLM
+
+  classDef person fill:#ECEFF1,stroke:#546E7A,color:#102027
+  classDef fe fill:#E3F2FD,stroke:#1E88E5,color:#0D2A4A
+  classDef be fill:#E8F5E9,stroke:#43A047,color:#123B16
+  classDef mod fill:#FFF3E0,stroke:#FB8C00,color:#4A2600
+  classDef data fill:#F3E5F5,stroke:#8E24AA,color:#3A0F45
+  classDef ext fill:#FAFAFA,stroke:#757575,color:#212121
+  class Driver person
+  class Web fe
+  class Core,Adapters be
+  class Agent,Trips,PR,Privacy mod
+  class DB data
+  class Google,LLM ext
+  style MOD fill:#FFF8E1,stroke:#FB8C00
 ```
 
 The frontend is one React page laid over a full-screen Google map. The driver plans there with Mate or with the Add Trip form, then drives turn by turn. During a drive, the browser's GPS moves the driver along the route, and the app ignores any reading less accurate than 50 m. When three readings in a row are more than 50 m off the route, the app asks for a new route from where the driver is, but never more than once every 30 s.
