@@ -7,7 +7,7 @@ import { useChat } from "./use-chat"
 const reply = { parts: [{ type: "text" as const, text: "hi there" }] }
 
 function agentWith(send: ChatAgent["send"]): ChatAgent {
-  return { greeting: "Hello", suggestions: [], send }
+  return { greeting: "Hello", suggestions: [], send, forget: vi.fn().mockResolvedValue(undefined) }
 }
 
 describe("useChat", () => {
@@ -20,6 +20,27 @@ describe("useChat", () => {
     expect(result.current.messages.map((m) => m.role)).toEqual(["mate", "user", "mate"])
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: "take me home" }))
     expect(result.current.pending).toBe(false)
+  })
+
+  it("clear() deletes this conversation and starts a new one", async () => {
+    const send = vi.fn().mockResolvedValue(reply)
+    const agent = agentWith(send)
+    const { result } = renderHook(() => useChat(agent))
+    await act(() => result.current.send("one"))
+    await act(() => result.current.clear())
+    expect(result.current.messages).toHaveLength(1)
+    await act(() => result.current.send("two"))
+    const [first, second] = send.mock.calls.map(([input]) => input.conversationId)
+    expect(agent.forget).toHaveBeenCalledWith(first)
+    expect(second).not.toBe(first)
+  })
+
+  it("keeps the chat when the server could not delete it", async () => {
+    const agent = { ...agentWith(vi.fn().mockResolvedValue(reply)), forget: vi.fn().mockRejectedValue(new Error("down")) }
+    const { result } = renderHook(() => useChat(agent))
+    await act(() => result.current.send("one"))
+    await act(() => expect(result.current.clear()).rejects.toThrow("down"))
+    expect(result.current.messages).toHaveLength(3)
   })
 
   it("uses one conversation id for the whole conversation", async () => {

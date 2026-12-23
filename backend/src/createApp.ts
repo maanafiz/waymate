@@ -16,6 +16,8 @@ import { createRunLogStore } from './modules/agent/runLog.js'
 import { defaultAreaAt } from './modules/agent/searchArea.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
+import { createPrivacyRepository } from './modules/privacy/privacy.repository.js'
+import { createPrivacyRouter } from './modules/privacy/privacy.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
 import { createTripDraftStore, createTripsRepository } from './modules/trips/trips.repository.js'
 import { createTripsRouter } from './modules/trips/trips.routes.js'
@@ -56,6 +58,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   app.use('/api/trips', createTripsRouter({ trips, createLimit: limits.createTrip }))
 
   app.use('/api/chat', createChatRouter({ agent, chatLimit: limits.chat }))
+  app.use('/api', createPrivacyRouter({ privacy: createPrivacyRepository(db) }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

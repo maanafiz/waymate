@@ -4,6 +4,8 @@ import { toast } from "sonner"
 import type { Trip } from "@/domain/trip"
 import type { TripService } from "@/services/trip-service"
 import { Button } from "@/components/ui/button"
+import { DeleteButton } from "@/components/ui/delete-button"
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Panel } from "@/components/shared/Panel"
@@ -18,6 +20,7 @@ export function TripHistory({
   service,
   onSelect,
   onRepeat,
+  onDataDeleted,
   onClose,
 }: {
   service: TripService
@@ -25,6 +28,8 @@ export function TripHistory({
   onSelect?: (trip: Trip | null) => void
   /** Plan the same trip again and start it. */
   onRepeat: (trip: Trip) => Promise<void>
+  /** Called after "Delete my data", so the app can drop what it still holds of it. */
+  onDataDeleted: () => void
   onClose: () => void
 }) {
   const history = useTripHistory(service)
@@ -55,6 +60,18 @@ export function TripHistory({
       duration: 5000,
       action: { label: "Undo", onClick: () => restore(trip) },
     })
+  }
+
+  async function deleteMyData() {
+    try {
+      await service.deleteMyData()
+    } catch {
+      toast.error("Couldn't delete your data. Try again.")
+      return
+    }
+    onDataDeleted()
+    void history.retry()
+    toast("Your trips and chats were deleted")
   }
 
   const listShown = !selected && history.status === "ready" && history.trips.length > 0
@@ -105,6 +122,16 @@ export function TripHistory({
             onOpen={select}
             onDelete={remove}
             onLoadMore={history.loadMore}
+          />
+        )}
+        {/* Shown with no trips too: there can still be chats to delete. */}
+        {!selected && history.status === "ready" && (
+          <ConfirmDialog
+            trigger={<DeleteButton size="lg" label="Delete my data" className="w-full rounded-xl" />}
+            title="Delete all your data?"
+            description="This permanently deletes all your trips and chats. It cannot be undone."
+            confirmLabel="Delete everything"
+            onConfirm={() => void deleteMyData()}
           />
         )}
       </div>

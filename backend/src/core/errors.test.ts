@@ -27,7 +27,9 @@ const lines: Record<string, unknown>[] = []
 const sink = new Writable({ write(chunk, _enc, done) { lines.push(JSON.parse(String(chunk))); done() } })
 const app = express()
 app.use(createRequestLogger(pino({ level: 'info' }, sink)))
-app.get('/boom', () => { throw new Error('secret internals') })
+app.get('/boom', () => {
+  throw Object.assign(new Error('secret internals'), { code: '23505', detail: 'Failing row contains (12 Secret Street)' })
+})
 app.get('/late', (_req, res, next) => { res.write('partial'); next(new Error('after headers')) })
 app.get('/upstream', () => { throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true, 'The route service is not available right now') })
 app.use(errorHandler)
@@ -49,13 +51,15 @@ describe('errorHandler', () => {
     })
   })
 
-  it('hides an unknown error from the client but logs it with its stack and request id', async () => {
+  it('hides an unknown error from the client, and logs where it happened without its message or data', async () => {
     lines.length = 0
     const res = await fetch(`${base}/boom`)
     assert.equal(res.status, 500)
     assert.deepEqual(await res.json(), { error: { code: 'INTERNAL', message: 'Something went wrong' } })
-    const logged = lines.find((l) => l.msg === 'Unhandled error') as { err: { stack: string }; reqId: string }
-    assert.match(logged.err.stack, /secret internals/)
+    const logged = lines.find((l) => l.msg === 'Unhandled error') as { error: string; code: string; frames: string; reqId: string }
+    assert.deepEqual([logged.error, logged.code], ['Error', '23505'])
+    assert.match(logged.frames, /errors\.test/)
+    assert.doesNotMatch(JSON.stringify(lines), /secret internals|Secret Street/)
     assert.equal(logged.reqId, res.headers.get('x-request-id'))
   })
 

@@ -148,6 +148,12 @@ function App() {
             close()
           }}
           onRepeat={session.repeatTrip}
+          onDataDeleted={() => {
+            chat.reset()
+            tripDraft.reset()
+            session.clearHistoryRoute()
+            session.setRoute(null)
+          }}
         />}
     </main>
   )

@@ -24,6 +24,8 @@ export interface ChatAgent {
     /** What Mate is doing, e.g. "Searching for places…". */
     onStatus?: (text: string) => void
   }): Promise<AgentReply>
+  /** Deletes a conversation on the server for good: what was said and its planned trip. */
+  forget(conversationId: string): Promise<void>
   greeting: string
   suggestions: string[]
 }

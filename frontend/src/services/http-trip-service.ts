@@ -173,6 +173,10 @@ export const httpTripService: TripService = {
     await requestJson("DELETE", `/api/trips/${id}`, undefined, SAFE)
   },
 
+  async deleteMyData() {
+    await requestJson("DELETE", "/api/me/data", undefined, SAFE)
+  },
+
   async restoreTrip(id) {
     await requestJson("POST", `/api/trips/${id}/restore`, undefined, ONCE)
   },
