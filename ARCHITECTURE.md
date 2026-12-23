@@ -35,7 +35,7 @@ flowchart LR
   end
 
   subgraph BE["Backend"]
-    Core["Shared core<br/>auth (demo user), rate limits,<br/>errors, logs, API docs"]
+    Core["Shared core"]
     subgraph MOD["Feature modules"]
       Agent["Mate agent (chat over SSE)"]
       Trips["Trips"]
