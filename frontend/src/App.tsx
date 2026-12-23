@@ -18,7 +18,7 @@ import { useCurrentLocation, type CurrentLocation } from "@/hooks/use-current-lo
 import type { LatLng } from "@/lib/geo"
 import { useTripSession } from "@/hooks/use-trip-session"
 import { useViewport } from "@/hooks/use-viewport"
-import { DrivingScreen } from "@/components/nav"
+import { DrivingScreen, isAtStart } from "@/components/nav"
 import { AddTripPanel, TripHistory, useTripDraft } from "@/components/trip"
 
 type View = "chat" | "add" | "history" | null
@@ -132,7 +132,7 @@ function App() {
           )
         }
       >
-        {route && <RouteLayer route={route} padding={driving ? drivingPadding : routePadding} />}
+        {route && <RouteLayer route={route} padding={driving ? drivingPadding : routePadding} fit={!driving || !isAtStart(driving.route, location.position)} />}
         {location.position && (
           <UserLocationMarker
             position={location.position}
