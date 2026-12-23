@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Panel } from "@/components/shared/Panel";
-import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles";
+import { TwinklingW } from "@/components/shared/TwinklingW";
 import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
@@ -64,7 +64,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
   return (
     <Panel
       title="Mate"
-      icon={<TwinklingSparkles className="size-4" />}
+      icon={<TwinklingW />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
