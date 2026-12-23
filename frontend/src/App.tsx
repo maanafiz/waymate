@@ -9,7 +9,7 @@ import { useChat, type ChatFailure } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
 import { OfflineNotice } from "@/components/shared/OfflineNotice"
-import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles"
+import { TwinklingW } from "@/components/shared/TwinklingW"
 import { Toaster } from "@/components/ui/sonner"
 import { ZoomButtons } from "@/components/map/controls/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
@@ -23,8 +23,11 @@ import { AddTripPanel, TripHistory, useTripDraft } from "@/components/trip"
 type View = "chat" | "add" | "history" | null
 
 function App() {
-  // One panel at a time, as in the design.
-  const [view, setView] = useState<View>(null)
+  const { desktop, height } = useViewport()
+  // One panel at a time, as in the design. On desktop Mate is open when the page loads;
+  // on a phone it would cover most of the map.
+  const [view, setView] = useState<View>(desktop ? "chat" : null)
+  const chatBesideMap = desktop && view === "chat"
   const close = () => setView(null)
   const location = useCurrentLocation()
   // Set when the location banner sends the user to type a starting address.
@@ -58,7 +61,6 @@ function App() {
   }
 
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
-  const { desktop, height } = useViewport()
   const routePadding = desktop
     ? { top: 80, right: 420, bottom: 80, left: 80 }
     : { top: 80, right: 40, bottom: Math.round(height * 0.55), left: 40 }
@@ -86,19 +88,22 @@ function App() {
             <ZoomButtons />
             <LocationControls
               {...location}
-              hidden={view !== null}
+              hidden={view !== null && !chatBesideMap}
+              besidePanel={chatBesideMap}
               onEnterAddress={() => {
                 setFocusFrom(true)
                 tripDraft.setTypedFrom(true)
                 setView("add")
               }}
             >
-              <Button
-                className="h-11 rounded-full px-4 shadow-lg"
-                onClick={() => setView("chat")}
-              >
-                <TwinklingSparkles /> Ask Mate
-              </Button>
+              {view !== "chat" && (
+                <Button
+                  className="h-11 rounded-full px-4 shadow-lg"
+                  onClick={() => setView("chat")}
+                >
+                  <TwinklingW /> Mate
+                </Button>
+              )}
             </LocationControls>
             {route && (
               <Button
@@ -148,6 +153,12 @@ function App() {
             close()
           }}
           onRepeat={session.repeatTrip}
+          onDataDeleted={() => {
+            chat.reset()
+            tripDraft.reset()
+            session.clearHistoryRoute()
+            session.setRoute(null)
+          }}
         />}
     </main>
   )

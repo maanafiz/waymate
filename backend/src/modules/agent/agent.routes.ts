@@ -1,6 +1,7 @@
 import { Router, type RequestHandler, type Response } from 'express'
 import { AppError } from '../../core/errors.js'
 import { requestSignal } from '../../core/http/requestSignal.js'
+import { safeError } from '../../core/logger.js'
 import { chatReply, chatRequest, type ChatError, type KnownPlace } from './agent.schemas.js'
 import type { AgentService } from './agent.service.js'
 
@@ -38,7 +39,7 @@ export function createChatRouter({ agent, chatLimit }: { agent: AgentService; ch
     } catch (err) {
       if (!res.headersSent) throw err
       const known = err instanceof AppError
-      if (!known) req.log.error({ err }, 'Unhandled error while streaming')
+      if (!known) req.log.error(safeError(err), 'Unhandled error while streaming')
       const error: ChatError = {
         code: known ? err.code : 'INTERNAL',
         message: known ? err.message : 'Something went wrong',

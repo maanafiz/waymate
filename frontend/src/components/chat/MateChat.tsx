@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/ui/delete-button";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Panel } from "@/components/shared/Panel";
-import { TwinklingSparkles } from "@/components/shared/TwinklingSparkles";
+import { TwinklingW } from "@/components/shared/TwinklingW";
 import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
@@ -40,6 +43,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     retry,
     cancel,
     submit: onSubmit,
+    clear,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -47,14 +51,35 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messages, pending, error]);
 
+  const talked = messages.some((m) => m.role === "user");
+
+  async function clearChat() {
+    try {
+      await clear();
+    } catch {
+      toast.error("Couldn't clear the chat. Try again.");
+    }
+  }
+
   return (
     <Panel
       title="Mate"
-      icon={<TwinklingSparkles className="size-4" />}
+      icon={<TwinklingW />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
-          {!messages.some((m) => m.role === "user") && (
+          {talked && (
+            <div className="flex justify-end">
+              <ConfirmDialog
+                trigger={<DeleteButton size="lg" label="Clear chat" className="rounded-xl" />}
+                title="Clear this chat?"
+                description="This permanently deletes the messages and any trip still being planned in this chat. Trips you started stay in History."
+                confirmLabel="Clear chat"
+                onConfirm={() => void clearChat()}
+              />
+            </div>
+          )}
+          {!talked && (
             <div className="flex flex-wrap gap-1.5">
               {agent.suggestions.map((s) => (
                 <button

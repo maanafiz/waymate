@@ -67,7 +67,7 @@ npm run db:types:check     # fails if the committed types no longer match the da
 
 Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
 
-`trips.repository.db.test.ts` checks the `live_trips` view against a real Postgres. It runs only with
+The `*.db.test.ts` files check the `live_trips` view and the permanent deletes against a real Postgres. They run only with
 `TEST_DATABASE_URL` set to an empty, migrated database; `npm test` skips it otherwise.
 
 ## Auth assumption
@@ -133,6 +133,15 @@ Check the real models with `npm run smoke:llm`: for each vendor whose key is set
 Each turn that reaches the model adds a row to `agent_runs`: model, prompt version, model calls, tool names with their success and time, tokens, latency and outcome. It holds no message text and no places, and a failed write does not fail the chat.
 
 The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
+
+## Evaluation
+
+10 single-message cases check what the agent does: the card, the saved trip and the tool calls, not the wording (`src/eval/`).
+
+- `npm test` runs them against a fake model: a right answer passes and a wrong one fails.
+- `npm run eval` runs them against real Gemini, 5 times each on both Flash-Lite models, with Google faked. It needs `GEMINI_API_KEY`, costs money and writes `docs/evaluation/results.md` and `results.json`.
+- `npm run eval -- --fake` checks the wiring without calling a model.
+- `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` narrow a run; it is then written to `partial.md`.
 
 ## Logging
 

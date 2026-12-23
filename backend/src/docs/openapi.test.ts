@@ -23,6 +23,8 @@ const OPERATIONS = [
   'post /api/trips/{id}/stops/{stopId}/arrive',
   'delete /api/trips/{id}',
   'post /api/trips/{id}/restore',
+  'delete /api/chat/{conversationId}',
+  'delete /api/me/data',
 ]
 
 describe('OpenAPI document', () => {

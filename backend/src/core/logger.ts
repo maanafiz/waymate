@@ -34,6 +34,15 @@ export function createLogger({ level = 'info', pretty = false }: LoggerOptions =
   })
 }
 
+/**
+ * An unexpected error as it may be logged: its type, code and stack frames. Never the message or other fields,
+ * which can repeat what the person sent (a database error carries the whole row).
+ */
+export function safeError(err: unknown) {
+  const { name, code, stack } = (err ?? {}) as { name?: string; code?: string; stack?: string }
+  return { error: name, code, frames: stack?.split('\n').filter((line) => /^\s+at /.test(line)).join('\n') }
+}
+
 /** An incoming X-Request-Id is trusted only if it is short and plain; otherwise we make our own. */
 const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/
 

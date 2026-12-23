@@ -1,4 +1,4 @@
-import { ApiError, postEvents } from "@/api/client"
+import { ApiError, postEvents, requestJson } from "@/api/client"
 import type { AgentReply } from "@/domain/chat"
 import { localIso } from "@/lib/format"
 import type { ChatAgent } from "./chat-agent"
@@ -40,5 +40,9 @@ export const httpChatAgent: ChatAgent = {
     )
     if (!reply) throw new ApiError(0, "The answer was cut off", "NETWORK")
     return reply
+  },
+  async forget(conversationId) {
+    // Safe to repeat: deleting what is already gone is not an error.
+    await requestJson("DELETE", `/api/chat/${conversationId}`, undefined, { retry: true, timeoutMs: 15_000 })
   },
 }
