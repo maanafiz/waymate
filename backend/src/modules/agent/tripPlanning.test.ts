@@ -431,6 +431,14 @@ describe('search_places', () => {
     assert.equal(matchOf('anything', []), 'none')
   })
 
+  it('tells the model when a place is closed for now, and says nothing for open places', async () => {
+    const capeSpear = { ...place('g8', 'Cape Spear Lighthouse', 47.5236, -52.6194), temporarilyClosed: true as const }
+    const { output } = await search({ query: 'Cape Spear', placeIs: 'name', slot: 'destination' }, {}, undefined, [capeSpear, fuel[0]])
+    const shown = output.places as { name: string; temporarilyClosed?: boolean }[]
+    assert.deepEqual(shown.map((p) => [p.name, p.temporarilyClosed]), [['Cape Spear Lighthouse', true], ['Irving', undefined]])
+    assert.equal('temporarilyClosed' in shown[1], false)
+  })
+
   it('keeps only confirmed wheelchair parking when asked, and says how many it left out', async () => {
     const { output } = await search({ placeIs: 'type', slot: 'start', wheelchairParking: true })
     assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Esso'])
