@@ -37,10 +37,9 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 
 - **Deterministic logic lives in code, not in the prompt.** My standing rule: no decision logic in the system prompt or tool descriptions. Anything with one correct answer is implemented in the TypeScript tools and unit-tested. That covers the default start (current location), "leave now", date and time maths, arrive-by checks, which area to search, distance and closed-place filtering, retries, and which card to show. The model only picks the next tool call, and the server checks its arguments with zod schemas before running it.
 - **The trip draft lives in the existing `trips` table.** I rejected a separate `trip_drafts` table. The trip Mate is planning is a `trips` row with `status = 'draft'`, with the plan in a `draft` jsonb column, one per conversation. Started trips are read through the `live_trips` view, and `POST /api/trips/:id/start` promotes the draft. Trip state has one table and one repository.
-- **The AI asks its own questions.** Mate asks through one `reply` tool instead of fixed question templates, which I found too restrictive. Every AI turn must end in a tool call.
+- **The AI writes its own questions, and code checks them.** What to ask and how to word it has no single right answer, so I left it to the model instead of using fixed question templates, which I found too restrictive. The model asks through one `reply` tool, and the server checks every question before it's shown: offered places must come from an actual search result, and one card holds at most 9 questions. Every model answer must be a tool call, so no loose text reaches the person unchecked.
 - **No hidden patches.** I turned down a "safety net" that would have filled in the AI's missing answers in code, because it hid the problem instead of fixing it.
 - **One branch per task.** Every task runs on its own branch and git worktree, merges into `develop` when done, and goes live only when I say so.
-- **My own test requests.** Three of the 14 eval cases (12 to 14) come from requests I wrote.
 
 **How it was implemented.** Claude wrote the code, the automated tests and these documents, one task at a time in separate worktrees. I reviewed the results and decided what was merged and when it went live.
 
