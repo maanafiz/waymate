@@ -139,7 +139,7 @@ The model gets the last 10 messages, 10 seconds to start answering and 30 to fin
 10 single-message cases check what the agent does: the card, the saved trip and the tool calls, not the wording (`src/eval/`).
 
 - `npm test` runs them against a fake model: a right answer passes and a wrong one fails.
-- `npm run eval` runs them against real Gemini, 5 times each on both Flash-Lite models, with Google faked. It needs `GEMINI_API_KEY`, costs money and writes `docs/evaluation/results.md` and `results.json`.
+- `npm run eval` runs them against real Gemini, 5 times each on `gemini-3.5-flash-lite`, with Google faked. It needs `GEMINI_API_KEY`, costs money and writes `docs/evaluation/results.md` and `results.json`.
 - `npm run eval -- --fake` checks the wiring without calling a model.
 - `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` narrow a run; it is then written to `partial.md`.
 

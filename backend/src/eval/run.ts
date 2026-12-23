@@ -1,7 +1,7 @@
 // The live evaluation: the 10 cases against real Gemini, several runs each, written to docs/evaluation/.
 // Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY in backend/.env (never printed or saved).
 //
-//   npm run eval                 all cases, 5 runs each, on both Flash-Lite models
+//   npm run eval                 all cases, 5 runs each, on gemini-3.5-flash-lite
 //   npm run eval -- --fake       no model calls and nothing written: checks the wiring
 //   EVAL_PAUSE_MS  the wait between runs, 5000 by default, so a rate limit is less likely to count against the model
 //   EVAL_MODELS, EVAL_RUNS, EVAL_CASES (e.g. "1,2")  narrow a run; a narrowed run is not written over the full report
@@ -30,7 +30,7 @@ const fake = process.argv.includes('--fake')
 const list = (value: string | undefined) => value?.split(',').map((v) => v.trim()).filter(Boolean)
 const runs = fake ? 1 : Number(process.env.EVAL_RUNS ?? 5)
 if (!Number.isInteger(runs) || runs < 1) throw new Error('EVAL_RUNS must be a whole number, 1 or more')
-const models = fake ? ['fake'] : (list(process.env.EVAL_MODELS) ?? Object.keys(PRICES))
+const models = fake ? ['fake'] : (list(process.env.EVAL_MODELS) ?? ['gemini-3.5-flash-lite'])
 const only = list(process.env.EVAL_CASES)?.map(Number)
 const cases = only ? CASES.filter((c) => only.includes(c.id)) : CASES
 if (!cases.length) throw new Error('EVAL_CASES matches no case')
