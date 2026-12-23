@@ -68,18 +68,20 @@ flowchart LR
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
   classDef be fill:#ECEFF1,stroke:#546E7A,color:#263238
-  classDef mod fill:#FFF3E0,stroke:#FB8C00,color:#4A2600
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef trips fill:#FBF1DC,stroke:#C48A1C,color:#6B4A0C
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
   class Core be
-  class Agent,Trips,PR mod
+  class Agent agent
+  class Trips trips
   class DB data
-  class Google,PlaceA,RouteA google
+  class Google,PlaceA,RouteA,PR google
   class LLM,LlmA openai
-  style MOD fill:#FFF8E1,stroke:#FB8C00
+  style MOD fill:#FDFBF2,stroke:#0B5E48
   style ADP fill:#F5F7F8,stroke:#546E7A
 ```
 
