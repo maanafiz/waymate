@@ -92,8 +92,8 @@ flowchart LR
 | **Backend** (Express API) | | | |
 | Shared core | Demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
 | *Feature modules* | | | |
-| Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop. Owns its chat data, so it also handles Start over | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
-| Trips | Owns trip state: create, list, edit, start, reroute, delete and undo, and deletes a person's trips for good | TypeScript, Kysely | Postgres, route adapter |
+| Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop. Owns its chat data | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
+| Trips | Owns trip state: create, list, edit, start, reroute and delete | TypeScript, Kysely | Postgres, route adapter |
 | Places and routing | Place search and route previews over HTTP | TypeScript | Place and route adapters |
 | Provider adapters | Place, Route and LLM interfaces (ports), and their Google, Gemini and OpenAI implementations (adapters), with timeouts and retries | Google REST APIs via `fetch` (no Google SDK), Gemini SDK (`@google/genai`), OpenAI SDK (`openai`) | Google Maps Platform, Gemini or OpenAI |
 | **Data** | | | |
