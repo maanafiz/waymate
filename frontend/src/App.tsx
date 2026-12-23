@@ -14,7 +14,8 @@ import { Toaster } from "@/components/ui/sonner"
 import { ZoomButtons } from "@/components/map/controls/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
 import { Button } from "@/components/ui/button"
-import { useCurrentLocation } from "@/hooks/use-current-location"
+import { useCurrentLocation, type CurrentLocation } from "@/hooks/use-current-location"
+import type { LatLng } from "@/lib/geo"
 import { useTripSession } from "@/hooks/use-trip-session"
 import { useViewport } from "@/hooks/use-viewport"
 import { DrivingScreen } from "@/components/nav"
@@ -26,7 +27,12 @@ function App() {
   // One panel at a time, as in the design.
   const [view, setView] = useState<View>(null)
   const close = () => setView(null)
-  const location = useCurrentLocation()
+  const gps = useCurrentLocation()
+  // Mock: a position set while driving. It replaces the device's GPS until the driving screen closes.
+  const [simulated, setSimulated] = useState<LatLng | null>(null)
+  const location: CurrentLocation = simulated
+    ? { ...gps, status: "granted", position: simulated, accuracy: null }
+    : gps
   // Set when the location banner sends the user to type a starting address.
   const [focusFrom, setFocusFrom] = useState(false)
   const gpsBlocked = location.status === "denied" || location.status === "unavailable"
@@ -76,10 +82,15 @@ function App() {
             <DrivingScreen
               route={driving.route}
               location={location}
+              simulated={simulated !== null}
+              onSimulate={setSimulated}
               onFinish={session.finishTrip}
               onArrived={session.arrived}
               onReroute={session.reroute}
-              onClose={session.endDriving}
+              onClose={() => {
+                session.endDriving()
+                setSimulated(null)
+              }}
             />
           ) : (
           <>
@@ -126,6 +137,7 @@ function App() {
           <UserLocationMarker
             position={location.position}
             accuracyMeters={location.accuracy ?? undefined}
+            simulated={simulated !== null}
           />
         )}
       </WaymateMap>

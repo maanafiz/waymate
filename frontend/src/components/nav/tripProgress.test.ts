@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Route, RouteStep } from "@/domain/route"
 import type { RouteLeg } from "@/domain/trip"
-import { flattenSteps, plannedStopMinutesLeft, remainingWithStops } from "./tripProgress"
+import { flattenSteps, plannedStopMinutesLeft, positionAtStep, remainingWithStops } from "./tripProgress"
 
 const step = (minutes: number, maneuver: RouteStep["maneuver"] = "straight"): RouteStep => ({
   instruction: maneuver,
@@ -26,6 +26,21 @@ const route = (legs: RouteLeg[]): Route => ({
   totalKm: 0,
   totalMinutes: 0,
   source: "google",
+})
+
+describe("positionAtStep", () => {
+  const path = [
+    { lat: 47.5, lng: -52.7 },
+    { lat: 47.6, lng: -52.8 },
+  ]
+
+  it("is the point on the route line where the step starts", () => {
+    expect(positionAtStep({ ...route([]), path }, { ...step(5), pathIndex: 1 })).toEqual(path[1])
+  })
+
+  it("is null when the route line has no such point", () => {
+    expect(positionAtStep({ ...route([]), path }, { ...step(5), pathIndex: 2 })).toBeNull()
+  })
 })
 
 describe("plannedStopMinutesLeft", () => {

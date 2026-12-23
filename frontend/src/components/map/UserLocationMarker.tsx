@@ -7,6 +7,8 @@ type UserLocationMarkerProps = {
   position: LatLng
   /** GPS accuracy radius in metres. When given, a faint circle shows how sure the fix is. */
   accuracyMeters?: number
+  /** True when the position is made up for a demo; the marker then says so. */
+  simulated?: boolean
 }
 
 /** Accuracy circles larger than this are hidden: they cover the whole screen and say little. */
@@ -16,7 +18,7 @@ const MAX_ACCURACY_CIRCLE_METERS = 2000
  * The teal "you are here" dot with its soft halo, from the Home design.
  * Must be used inside <WaymateMap>.
  */
-export function UserLocationMarker({ position, accuracyMeters }: UserLocationMarkerProps) {
+export function UserLocationMarker({ position, accuracyMeters, simulated }: UserLocationMarkerProps) {
   return (
     <>
       <AdvancedMarker
@@ -24,7 +26,7 @@ export function UserLocationMarker({ position, accuracyMeters }: UserLocationMar
         anchorLeft="-50%"
         anchorTop="-50%"
         zIndex={1000}
-        title="Your location"
+        title={simulated ? "Simulated location" : "Your location"}
       >
         <span className="relative flex size-10 items-center justify-center">
           <span className="absolute inset-0 rounded-full border border-brand-amber/40 bg-brand-amber/20 motion-safe:animate-[location-pulse_2.5s_ease-in-out_infinite]" />
