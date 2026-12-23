@@ -39,6 +39,6 @@ describe('eval cases', () => {
     assert.equal(values['Failure rate (turns ending in an error)'], '0 of 2 (0%)')
     const text = report(CASES.slice(0, 2), [{ model: 'fake', results }], { date: 'today', promptVersion: 'x', runs: 1, price: 'none', prices: {} })
     assert.match(text, /\| 1\. Unclear place .*\| Pass \(1 of 1\) \|/)
-    assert.match(text, /\| 2\. Clear place .*\| Fail \(0 of 1\) \|/)
+    assert.match(text, /\| 2\. Street address, misspelled .*\| Fail \(0 of 1\) \|/)
   })
 })

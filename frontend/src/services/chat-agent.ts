@@ -1,6 +1,12 @@
 import type { AgentReply, ChatPlace, ConfirmedTimes, PlaceChoiceAnswer } from "@/domain/chat"
 import type { LatLng } from "@/lib/geo"
 
+/** A request to try. `about` picks its icon. */
+export interface ChatExample {
+  about: "fuel" | "time" | "trip"
+  text: string
+}
+
 /**
  * The seam where the real AI agent plugs in: implement this and pass it
  * to useChat. Nothing else in the chat UI needs to change.
@@ -27,5 +33,6 @@ export interface ChatAgent {
   /** Deletes a conversation on the server for good: what was said and its planned trip. */
   forget(conversationId: string): Promise<void>
   greeting: string
-  suggestions: string[]
+  /** Shown in an empty chat; tapping one sends its text. */
+  examples: ChatExample[]
 }

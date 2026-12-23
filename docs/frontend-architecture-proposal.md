@@ -53,7 +53,7 @@ Keep it simple. Streaming is deferred (see section 6): a tool-using agent return
 interface ChatAgent {
   send(input: { conversationId: string; message: string; signal?: AbortSignal }): Promise<AgentReply>
   greeting: string
-  suggestions: string[]
+  examples: ChatExample[]
 }
 
 type MessagePart =

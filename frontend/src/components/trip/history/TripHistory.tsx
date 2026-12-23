@@ -104,7 +104,7 @@ export function TripHistory({
         ) : history.status === "loading" ? (
           <div role="status" aria-label="Loading trips" className="flex flex-col gap-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[4.5rem] rounded-2xl bg-secondary" />
+              <Skeleton key={i} className="h-20 rounded-2xl bg-secondary" />
             ))}
           </div>
         ) : history.trips.length === 0 ? (

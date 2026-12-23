@@ -1,17 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DeleteButton } from "@/components/ui/delete-button";
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Panel } from "@/components/shared/Panel";
-import { TwinklingW } from "@/components/shared/TwinklingW";
+import { useOverflows } from "@/hooks/use-overflows";
 import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { ChatTurn } from "./ChatTurn";
+import { ChatWelcome } from "./ChatWelcome";
+import { MateIcon, type MateMood } from "./MateIcon";
 import { PlaceChoices } from "./PlaceChoices";
+import { StartOver } from "./StartOver";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
 import { TripTimesCard } from "./TripTimesCard";
@@ -47,59 +48,43 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     clear,
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const overflows = useOverflows(contentRef);
+
+  const talked = messages.length > 0;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, pending, error]);
+    // An empty chat stays at the top, so the greeting is seen first.
+    if (talked) bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [talked, messages, pending, error, overflows]);
 
-  const talked = messages.some((m) => m.role === "user");
-
-  async function clearChat() {
+  async function startOver() {
     try {
       await clear();
     } catch {
-      toast.error("Couldn't clear the chat. Try again.");
+      toast.error("Couldn't start over. Try again.");
     }
   }
+
+  // At both ends of the conversation, so it shows only when the scroll reaches one. A chat that fits needs just the last.
+  const startOverButton = talked && !pending && <StartOver onConfirm={() => void startOver()} />;
 
   const last = messages.at(-1);
   // Once part of the answer is showing, later steps belong to that same turn.
   const replying = last?.role === "mate";
+  // A reply that was already here when the panel opened is not news.
+  const [seenId] = useState(last?.id);
+  const working = pending && (!streaming || steps.length > 0);
+  const mood: MateMood = working ? "thinking" : replying && last.id !== seenId ? "replied" : "waiting";
   const progress = <ToolProgress steps={steps} streaming={streaming} />;
 
   return (
     <Panel
       title="Mate"
-      icon={<TwinklingW />}
+      icon={<MateIcon mood={mood} />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
-          {talked && (
-            <div className="flex justify-end">
-              <ConfirmDialog
-                trigger={<DeleteButton size="lg" label="Clear chat" className="rounded-xl" />}
-                title="Clear this chat?"
-                description="This permanently deletes the messages and any trip still being planned in this chat. Trips you started stay in History."
-                confirmLabel="Clear chat"
-                onConfirm={() => void clearChat()}
-              />
-            </div>
-          )}
-          {!talked && (
-            <div className="flex flex-wrap gap-1.5">
-              {agent.suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => void send(s)}
-                  className="rounded-2xl bg-background px-3 py-1.5 text-left type-meta font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
               value={draft}
@@ -129,7 +114,11 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
         </div>
       }
     >
-      <div className="space-y-3 p-4" aria-live="polite">
+      <div ref={contentRef} className="space-y-3 p-4" aria-live="polite">
+        {!talked && (
+          <ChatWelcome greeting={agent.greeting} examples={agent.examples} onPick={(text) => void send(text)} />
+        )}
+        {overflows && startOverButton}
         {messages.map((m) => (
           <ChatTurn key={m.id} role={m.role}>
             {m.parts.map((part, i) =>
@@ -187,6 +176,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
             </Button>
           </ChatTurn>
         )}
+        {startOverButton}
         <div ref={bottomRef} />
       </div>
     </Panel>
