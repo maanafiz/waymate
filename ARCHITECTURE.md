@@ -1,10 +1,12 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of develop @ 9c92477 (prompt agent-6), December 2026.*
+*Architecture overview, presented by Mirza. Code as of develop @ 63f480e (prompt agent-6), December 2026.*
 
 ## 1. Summary
 
 Mate is Waymate's trip planner. A driver says where they want to go, and Mate turns it into a real trip: real places, drive times and an on-time check. Only the driver can press Start, so they keep the last word.
+
+After Start, the app guides the drive turn by turn with live GPS. It reroutes when the driver leaves the route.
 
 We built it on one idea: **the model proposes, code decides.** The model understands the request and picks the next step. Code does whatever must be right every time: where to search, routing, time maths, which card to show, and saving.
 
@@ -29,13 +31,13 @@ flowchart LR
   Driver(["Driver, in a browser"])
 
   subgraph FE["Frontend"]
-    Web["React + Vite web app<br/>map, Mate chat, Add Trip,<br/>history, driving view"]
+    Web["React + Vite web app<br/>map, Mate chat, Add Trip,<br/>history, live GPS driving"]
   end
 
   subgraph BE["Backend: Express API, built in createApp(deps)"]
     Core["Shared core<br/>auth (demo user), rate limits,<br/>errors, logs, API docs"]
     Agent["Mate agent<br/>chat over SSE"]
-    Trips["Trips<br/>add, list, edit, start"]
+    Trips["Trips<br/>add, list, edit,<br/>start, reroute"]
     PR["Places and routing<br/>search, route preview"]
     Privacy["Privacy<br/>delete a chat or all my data"]
     Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
@@ -69,6 +71,8 @@ flowchart LR
 ```
 
 - **Frontend.** One React page over a full-screen Google map. The driver plans with Mate or the Add Trip form, then drives turn by turn.
+- **Live GPS driving.** The browser's GPS moves the driver along the route, ignoring readings less accurate than 50 m. Three readings in a row over 50 m off the route trigger a reroute. It starts from where the driver is, at most once every 30 s.
+- **Simulated for demos.** A "Then" button jumps to the next step and switches to simulated GPS, which the screen labels. A Simulation menu forces each alert: off route, rerouting, reroute failed, GPS weak and GPS lost.
 - **Backend.** `createApp(deps)` is the composition root: it wires six modules, trips, places, routing, agent (Mate), privacy and health. `deps.ts` builds the real dependencies; tests pass fakes.
 - **Shared core.** Each request gets an id and one log line. Login is a stubbed demo user; rate limits count per user. Errors share one shape; API docs come from the routes' validation schemas.
 - **Data.** `trips` holds started trips and Mate's trip drafts, hidden from the trip list. `trip_stops` holds stops and legs, `chat_messages` the chat, `agent_runs` per-turn counts, never text.
@@ -127,6 +131,31 @@ flowchart TD
 - **The loop owns the rounds.** It calls the model and hands each tool call to the registry, within the limits in sections 7 and 8.
 - **Code owns the facts.** The place registry maps place ids to real places, fresh each turn. The trip draft and planning code merges changes, reads times and routes each drive once per turn.
 - **Everything outside is an interface.** The trip draft store's interface lives in `shared/`, and the trips module implements it. So the agent never imports another feature.
+
+### Model, prompt and tools
+
+One setting, `AI_PROVIDER`, picks the vendor. Code gives both adapters the same parameters; deadlines and retries are in section 8.
+
+| Setting | Gemini (default) | OpenAI |
+| --- | --- | --- |
+| Model | gemini-3.5-flash-lite (`GEMINI_MODEL`) | gpt-6-luna (`OPENAI_MODEL`) |
+| API | Gemini API, streamed | Responses API, streamed, not asked to store the response (`store: false`) |
+| Tool use | Forced every round (function calling mode ANY) | Forced every round (`tool_choice: required`) |
+| Reasoning | Thinking level low | Reasoning effort low |
+| Max output tokens | 1,000 | 1,000 |
+| Temperature | Not set (vendor default) | Not set (vendor default) |
+
+- **Prompt strategy.** One versioned system prompt, agent-6, holds only judgement; rules with one right answer live in code (section 6). Later turns see Mate's earlier words, never old tool results. Appendix A charts the prompt.
+- **Structured schemas.** Each tool's arguments are a zod schema, which the model sees as JSON Schema. Zod also checks the browser's chat request and the reply's four part types: text, place choices, trip times and trip plan.
+
+The four tools, as the model sees them (Appendix B has the detail):
+
+| Tool | Arguments | Ends the turn | What code does |
+| --- | --- | --- | --- |
+| `search_places` | query, name or type, slot (start, destination, stop), wheelchair parking | No | Picks where to search; returns up to 5 place ids |
+| `update_trip` | Only the changes: start, destination, up to 8 stops, leave or arrive time, vague time, day | No | Merges, reads times, routes; returns the drive and what is missing |
+| `reply` | Text, up to 9 questions, each with 1 to 5 place ids or none | Yes | Builds one card to tap or type |
+| `show_trip` | None | Yes | Shows the times card or the trip card |
 
 ## 5. One turn, step by step
 
@@ -191,6 +220,8 @@ We follow five rules. Each moves a decision out of the model into testable code.
 
 The model can only ask; code checks every request before anything happens.
 
+We trust nothing crossing three boundaries: what the browser sends, what the model asks for and what Google returns. Zod checks the first two; the third reaches the model only as data.
+
 - **Injected instructions stay data.** The app's facts reach the model as one JSON line marked CONTEXT. The prompt treats it and tool results as data, never instructions. A test feeds in a place whose name gives orders; it stays a name.
 - **No guessed places.** Code refuses any place id it never issued. A new id works only after the model has seen the result it came in, so guessing ahead fails.
 - **Four tools, checked arguments.** We check every call against a schema before it runs. An unknown tool or bad argument goes back to the model, at most twice per tool.
@@ -202,22 +233,40 @@ The model can only ask; code checks every request before anything happens.
 
 Every turn has a time limit and a spending limit. Hitting one ends the turn with a plain message, such as "Mate took too long to answer".
 
+The chat then offers Try again and Open Add Trip. Add Trip opens with the destination filled in, from the trip if Mate found it, else from the message.
+
 - **Deadlines.** A model call must start answering within 10 s and finish within 30 s. The turn's 25 s limit wins if it comes first. Each Google call gets 5 s.
-- **Retry once, only when it helps.** Model calls retry once; vendor SDKs would try up to five times. Google calls retry once on a network, rate-limit or server error, never on a bad request. A tool that still fails that way gets one more run from the loop, not the model.
+- **Retry once, only when it helps.** Model calls retry once. At their defaults, the Gemini SDK would try five times and the OpenAI SDK three. Google calls retry once on a network, rate-limit or server error, never on a bad request. A tool that still fails that way gets one more run from the loop, not the model.
 - **Pay only for what we need.** We route a trip only once the start and destination are both set, and the same drive once per turn, however often tools ask. Routing up front uses one Routes call on such turns, which the tools then reuse. It saves a model round whenever someone asks about the drive.
 - **Always a tool, never loose text.** The model must call a tool every round. If it answers with text alone, we log it and ask once more, within the 6 rounds; a second time ends the turn with an error. So every answer comes from a tool that code checks.
 - **No vendor lock-in.** One setting switches between Gemini, the default (gemini-3.5-flash-lite), and OpenAI, with no other code changes. Both adapters pass the same contract test.
+
+**What we measured.** The eval run on 2026-12-23 timed 14 cases, 5 runs each, per model. Google was faked, so these times are the model and our code only.
+
+| Measure | gemini-3.5-flash-lite | gpt-6-luna |
+| --- | --- | --- |
+| Response time, median / p95 | 5.6 s / 12.4 s | 2.2 s / 4.2 s |
+| Tokens per turn, in / out | 7,679 / 105 | 8,054 / 154 |
+| Estimated cost per turn | $0.0026 | $0.0009 |
+| Turns ending in a provider error | 15 of 70 (21%) | 0 of 70 |
+
+- **GPT was faster and cheaper.** It answered about 2.5 times faster, at about a third of the cost per turn.
+- **Gemini was often unavailable.** Of its 15 errors, 7 were busy (503), 6 rate limits (429) and 2 timeouts.
+- **Input is most of the cost.** Each round resends the prompt, tool definitions and conversation, so input outweighs output by more than 50 to 1.
+- **Costs are estimates.** We used list prices looked up on 2026-12-22. The gemini-3.5-flash-lite price comes from third-party lists, not Google's page. Real turns add Google Places and Routes calls, which the eval fakes.
 
 ## 9. How we know it works
 
 We test what code does with the model's choices, then score the real model's choices. In tests, fake model and Google services make every run repeatable and free.
 
-- **380 automated tests, all passing.** 261 are backend and 119 frontend; 106 cover the agent and 31 the eval cases.
+- **398 automated tests, all passing.** 261 are backend and 137 frontend; of the backend tests, 106 cover the agent and 31 the eval.
 - **Scripted conversations.** The fake model plays back fixed replies. Tests check which card shows, what is saved, which ids are refused and which limit stops the turn. One test walks a whole conversation, from places to the trip card.
 - **A versioned prompt.** Tests check its shape: exactly four tools, their fields, and only the CONTEXT keys the app sends. Every turn and every eval report records the prompt version, now agent-6.
 - **A run log for live behaviour.** Each `agent_runs` row records how the turn ended: answered, asked, proposed, timeout, limit and others. Each search adds its match, result count and note code, but never names or places. So we can compare prompt versions on cost, speed and failure rate.
 - **An eval of the live model.** 14 one-message cases, from an unclear place to a planted instruction, check what Mate did. That means the card, the saved trip and the tool calls, never the wording. In `npm test`, a right and a wrong fake answer per case show each case's checks can both pass and fail.
 - **One command to run it.** `npm run eval` runs each case 5 times on two real models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
+- **First results.** GPT passed 55 of 70 runs (79%) and Gemini 48 of 70 (69%). Without its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
+- **One stale check.** GPT failed case 7, an invented place, 5 times only because it asked for the city by typing. The check now fails only a card of places to pick, so GPT would pass about 60 of 70 (86%). A re-run is pending; the full table is in `docs/evaluation/results.md`.
 - **Architecture checks.** dependency-cruiser (an import-rule checker) enforces 9 rules and finds no violations today. For example, features never import each other.
 
 ## 10. What's next
@@ -229,16 +278,25 @@ The code is well tested and the model has a first eval. Next we widen the eval a
 - **Draft expiry and chat retention.** Saved chats hold personal data. People can now delete them, but nothing expires by itself, unstarted drafts included.
 - **Editing a started trip.** Plans change on the road, but today Mate works only on the draft, before Start.
 
+Known weaknesses, from the eval:
+
+- **Impossible deadlines.** Asked to arrive "in 10 minutes" for a 40-minute drive, the model moves the deadline. It should show a late trip. GPT did it in 5 of 5 runs, Gemini in 1; another Gemini run showed no trip card.
+- **A deadline already passed.** With an arrive-by time in the past, Mate should ask for a new time and offer both gas stations on one card. Gemini fell short in 3 of 5 runs (a fourth timed out), GPT in 1.
+- **"Home" with no saved home.** Each model once made up a home instead of using here or asking.
+- **Order of many stops.** In a four-place trip, Gemini once made the first stop the destination (1 of 5 runs).
+
 Known risks:
 
 - **Vendor drift.** A model update can change behaviour without warning. The eval shows it. It calls paid models, so we run it by hand, not in `npm test`.
 - **Login is stubbed.** Every request acts as one demo user today. Data and rate limits are keyed by user, but real login must land before real users.
 - **Google cost grows with use.** One turn can make up to 8 Places or Routes calls, plus one address lookup. The turn budget and chat rate limit cap the worst case.
+- **No live traffic by default.** Drive times ignore traffic unless `ROUTE_TRAFFIC` is on, since traffic-aware routes cost more.
+- **Some driving is simulated.** GPS weak and GPS lost alerts come only from the Simulation menu, not live detection.
 
 
 ## Appendix A. What the prompt tells the model
 
-The prompt keeps only judgement: which tool to call next, and what to say. Code does the rest. These charts follow the prompt text (version agent-6, about 470 words in 7 short sections), not the code.
+The prompt keeps only judgement: which tool to call next, and what to say. Code does the rest. These charts follow the prompt text (version agent-6, about 470 words in 7 short sections, examples included), not the code.
 
 ### A1. Main workflow
 
