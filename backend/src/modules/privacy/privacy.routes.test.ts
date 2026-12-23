@@ -19,7 +19,8 @@ app.use((req, _res, next) => {
   req.user = { id: 'u1' }
   next()
 })
-app.use('/api', createPrivacyRouter({ privacy }))
+app.use('/api', createPrivacyRouter({ privacy, allowDeleteAll: true }))
+app.use('/public', createPrivacyRouter({ privacy, allowDeleteAll: false }))
 app.use(errorHandler)
 
 let base = ''
@@ -50,5 +51,13 @@ describe('deletion endpoints', () => {
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { deleted: counts })
     assert.deepEqual(calls, [['all', 'u1']])
+  })
+
+  it('refuses to delete everything when switched off, but still clears a chat', async () => {
+    const res = await remove('/public/me/data')
+    assert.equal(res.status, 403)
+    assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'DELETE_ALL_DISABLED')
+    assert.equal((await remove(`/public/chat/${CHAT}`)).status, 204)
+    assert.deepEqual(calls, [['chat', 'u1', CHAT]])
   })
 })
