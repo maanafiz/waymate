@@ -116,8 +116,13 @@ describe("parseMessageParts: place choices", () => {
     expect(part.type === "place-choices" && part.questions.length).toBe(9)
   })
 
+  it("keeps a question to type, with no places", () => {
+    const [part] = parseMessageParts([choices([question({ id: "time", slot: undefined, about: "time", places: [found("A")] }), question()])])
+    expect(first(part)).toEqual({ id: "time", about: "time", question: "Which one?", places: [] })
+  })
+
   it("turns a card with anything unusable into plain text", () => {
-    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { id: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }]) {
+    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { id: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }, { about: "home", places: [] }]) {
       expect(parseMessageParts([choices([question(), question(bad)])])[0].type, JSON.stringify(bad)).toBe("text")
     }
     expect(parseMessageParts([choices([])])[0].type).toBe("text")

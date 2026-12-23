@@ -39,20 +39,11 @@ const mall = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', la
 const timeout = () => new UpstreamError(504, 'PROVIDER_TIMEOUT', true, 'Mate took too long to answer')
 
 describe('POST /api/chat stream', () => {
-  it('sends the pieces, then the whole reply', async () => {
-    chat = async (_user, _body, opts) => {
-      opts?.onText?.('Which ')
-      opts?.onText?.('mall?')
-      return { parts: [{ type: 'text', text: 'Which mall?' }] }
-    }
+  it('sends the whole reply as one done event', async () => {
+    chat = async () => ({ parts: [{ type: 'text', text: 'Which mall?' }] })
     const res = await send()
     assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
-    assert.equal(
-      await res.text(),
-      'event: delta\ndata: {"text":"Which "}\n\n' +
-        'event: delta\ndata: {"text":"mall?"}\n\n' +
-        'event: done\ndata: {"parts":[{"type":"text","text":"Which mall?"}]}\n\n',
-    )
+    assert.equal(await res.text(), 'event: done\ndata: {"parts":[{"type":"text","text":"Which mall?"}]}\n\n')
   })
 
   it('answers with an ordinary error when nothing was sent yet', async () => {
@@ -62,16 +53,6 @@ describe('POST /api/chat stream', () => {
     const res = await send()
     assert.equal(res.status, 504)
     assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'PROVIDER_TIMEOUT')
-  })
-
-  it('sends an error event when it fails halfway', async () => {
-    chat = async (_user, _body, opts) => {
-      opts?.onText?.('Which ')
-      throw timeout()
-    }
-    const res = await send()
-    assert.equal(res.status, 200)
-    assert.match(await res.text(), /event: error\ndata: \{"code":"PROVIDER_TIMEOUT"/)
   })
 
   it('sends status events, and an error event once one has gone out', async () => {

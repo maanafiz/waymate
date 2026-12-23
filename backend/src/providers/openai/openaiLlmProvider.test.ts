@@ -61,12 +61,6 @@ describe('OpenAI provider', () => {
     await assert.rejects(provider(silent().fetch, 30).reply(request), fails(504))
   })
 
-  it('hands over each piece as it arrives', async () => {
-    const pieces: string[] = []
-    await provider(async () => answer(['Which ', 'mall?'])).reply(request, { onText: (t) => pieces.push(t) })
-    assert.deepEqual(pieces, ['Which ', 'mall?'])
-  })
-
   it('does not treat a cut-off stream as an answer', async () => {
     await assert.rejects(provider(async () => answer(['Which '], false)).reply(request), fails(503))
   })
@@ -93,7 +87,7 @@ describe('OpenAI tool calls', () => {
   const ask = { instructions: 'be brief', messages: [{ role: 'user' as const, content: 'hi' }], tools }
   const run = (events: object[]) => provider(async () => stream([sse(events)])).reply(ask)
 
-  it('offers function tools and asks for the reasoning back, still without storing', async () => {
+  it('offers function tools, makes the model call one when asked, and asks for the reasoning back, still without storing', async () => {
     let sent: Record<string, unknown> = {}
     await provider(async (_url, init) => {
       sent = JSON.parse(String(init?.body))
@@ -103,6 +97,13 @@ describe('OpenAI tool calls', () => {
     assert.deepEqual(sent.tools, [{ type: 'function', name, description, parameters, strict: false }])
     assert.deepEqual(sent.include, ['reasoning.encrypted_content'])
     assert.equal(sent.store, false)
+    assert.ok(!('tool_choice' in sent))
+
+    await provider(async (_url, init) => {
+      sent = JSON.parse(String(init?.body))
+      return answer(['ok'])
+    }).reply({ ...ask, requireTool: true })
+    assert.equal(sent.tool_choice, 'required')
 
     await provider(async (_url, init) => {
       sent = JSON.parse(String(init?.body))

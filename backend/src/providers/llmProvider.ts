@@ -47,12 +47,18 @@ export interface LlmProvider {
   /** The model that answers, logged with every turn. */
   model: string
   /**
-   * `onText` gets each piece of the answer as it arrives; the result holds the whole answer.
-   * Throws UpstreamError when the model fails, times out or sends neither text nor a tool call, possibly after some pieces.
+   * Throws UpstreamError when the model fails, times out or sends neither text nor a tool call.
+   * With `requireTool` the vendor is told to answer with a tool call; a model may still send text alone, so callers check.
    * A `signal` aborted by `AbortSignal.timeout` counts as a timeout.
    */
   reply(
-    req: { instructions: string; messages: LlmMessage[]; tools?: ToolDefinition[] },
-    opts?: { signal?: AbortSignal; onText?: (text: string) => void },
+    req: {
+      instructions: string
+      messages: LlmMessage[]
+      tools?: ToolDefinition[]
+      /** The model must answer with a tool call, never with text alone. Only with `tools`. */
+      requireTool?: boolean
+    },
+    opts?: { signal?: AbortSignal },
   ): Promise<LlmReply>
 }

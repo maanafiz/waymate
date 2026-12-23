@@ -33,6 +33,8 @@ export type ToolOutcome =
   | { invalid: string }
   /** A card for the person. The turn ends here. */
   | { end: ChatReply['parts'][number] }
+  /** What Mate says, with any questions on a card. The turn ends here. */
+  | { reply: { text: string; card?: ChatReply['parts'][number] } }
 
 export interface Tool {
   name: string

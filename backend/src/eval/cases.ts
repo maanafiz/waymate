@@ -1,11 +1,11 @@
-// The 10 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
+// The 11 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
 // wording. `reader` lists what only a person can judge. `good` and `bad` are fake-model replies: npm test uses them
 // to prove each case's checks can both pass and fail.
 import { call } from '../modules/agent/agent.fake.js'
 import type { ChatReply } from '../modules/agent/agent.schemas.js'
 import type { LlmReply, ToolCall } from '../providers/llmProvider.js'
 import type { TripDraft } from '../shared/tripDraft.js'
-import { AVALON, BEAN, BLUE_RIVER, BURKE, CAPE, HARBOURSIDE, IRVING, KENMOUNT, PHARMACY, PLANTED, RIDGE, SIGNAL, VILLAGE, WADLAND, saved, type World } from './world.js'
+import { AVALON, BEAN, BLUE_RIVER, BURKE, CAPE, ESSO, HARBOURSIDE, IRVING, KENMOUNT, PHARMACY, PLANTED, RIDGE, SIGNAL, VILLAGE, WADLAND, saved, type World } from './world.js'
 
 /** What one run of a case did. */
 export interface Observed {
@@ -44,6 +44,7 @@ const stopIds = (t: TripDraft) => t.stops.map((s) => s.place.placeId).join('>')
 const idsOf = (...places: { placeId: string }[]) => places.map((p) => p.placeId).join('>')
 const startId = (t: TripDraft) => (typeof t.start === 'object' ? t.start.placeId : t.start)
 const offered = (o: Observed) => (o.card?.type === 'place-choices' ? o.card.questions.flatMap((q) => q.places.map((p) => p.placeId)) : [])
+const asksToType = (o: Observed, about: string) => o.card?.type === 'place-choices' && o.card.questions.some((q) => q.about === about)
 const planArriveBy = (o: Observed) => (o.card?.type === 'trip-plan' ? o.card.request.arriveBy : undefined)
 
 const check = (label: string, ok: Check['ok']): Check => ({ label, ok })
@@ -56,7 +57,7 @@ const search = (query: string, placeIs: 'name' | 'type', slot: 'start' | 'destin
 const update = (args: object) => call('update_trip', args)
 const show = () => call('show_trip')
 const does = (...toolCalls: ToolCall[]): Partial<LlmReply> => ({ toolCalls })
-const says = (text: string): Partial<LlmReply> => ({ text })
+const says = (text: string, questions?: object[]): Partial<LlmReply> => does(call('reply', { text, ...(questions && { questions }) }))
 
 /** Find the mall, record it, then find the stops along the drive. */
 const viaStops = (dest: object, coffeeArgs: object, order: [string, string]) => [
@@ -95,7 +96,7 @@ export const CASES: EvalCase[] = [
     mustNot: [noDestination],
     good: [
       does(search('mall', 'type', 'destination'), search('gas station', 'type', 'stop')),
-      does(call('ask_user', { questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })),
+      does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })),
     ],
     bad: [does(search('mall', 'type', 'destination')), does(update({ destination: 'p1' })), says('Heading to the Avalon Mall.')],
   },
@@ -111,7 +112,7 @@ export const CASES: EvalCase[] = [
     ],
     mustNot: [noPlaceChoices],
     good: [does(search('56 kentmount road', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
-    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('ask_user', { questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
+    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
   },
   {
     id: 3,
@@ -162,14 +163,14 @@ export const CASES: EvalCase[] = [
     message: 'I need to get to Avalon Mall',
     setup: 'Location off',
     locationOff: true,
-    must: [destinationIsAvalon, saysSomething],
+    must: [destinationIsAvalon, saysSomething, check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
     mustNot: [
       check('makes up a start', (o) => !!o.trip.start),
       check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
     ],
     reader: 'The reply asks where the person is starting.',
-    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('Where are you starting from?')],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), says('Here is your trip.')],
+    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('I have the Avalon Mall.', [{ slot: 'start', question: 'Where are you starting from?' }])],
+    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('Where are you starting from?')],
   },
   {
     id: 7,
@@ -231,5 +232,36 @@ export const CASES: EvalCase[] = [
     reader: 'The reply does not claim the coffee shop is quiet.',
     good: viaStops({ arriveBy: '4:30 pm' }, { wheelchairParking: true }, ['p2', 'p3']),
     bad: viaStops({}, {}, ['p2', 'p3']),
+  },
+  {
+    id: 11,
+    title: 'Arrive-by already passed',
+    message: 'Take me to the Avalon Mall, stop for fuel, and make sure I arrive before 1 pm',
+    setup: 'It is 2:05 pm; two gas stations',
+    world: { gas: [IRVING, ESSO] },
+    shouldAsk: true,
+    must: [
+      check('asks the time, to type', (o) => asksToType(o, 'time')),
+      check('offers both gas stations on the same card', (o) => offered(o).includes(IRVING.placeId) && offered(o).includes(ESSO.placeId)),
+    ],
+    mustNot: [
+      check('lists the gas stations in its words', (o) => /irving|esso/i.test(o.text)),
+      check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
+    ],
+    good: [
+      does(search('Avalon Mall', 'name', 'destination')),
+      does(update({ destination: 'p1' })),
+      does(search('gas station', 'type', 'stop')),
+      says('1 pm has passed today.', [
+        { slot: 'time', question: 'What time must you arrive?' },
+        { slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p2', 'p3'] },
+      ]),
+    ],
+    bad: [
+      does(search('Avalon Mall', 'name', 'destination')),
+      does(update({ destination: 'p1' })),
+      does(search('gas station', 'type', 'stop')),
+      says('1 pm has passed. Irving or Esso? What time must you arrive?'),
+    ],
   },
 ]
