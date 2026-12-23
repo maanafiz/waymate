@@ -1,0 +1,81 @@
+// The live evaluation: the 10 cases against real Gemini, several runs each, written to docs/evaluation/.
+// Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY in backend/.env (never printed or saved).
+//
+//   npm run eval                 all cases, 5 runs each, on both Flash-Lite models
+//   npm run eval -- --fake       no model calls and nothing written: checks the wiring
+//   EVAL_MODELS, EVAL_RUNS, EVAL_CASES (e.g. "1,2")  narrow a run; a narrowed run is not written over the full report
+import 'dotenv/config'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { loadConfig } from '../core/config.js'
+import { createLogger } from '../core/logger.js'
+import { createProviders } from '../deps.js'
+import { scriptedLlm } from '../modules/agent/agent.fake.js'
+import { PROMPT_VERSION } from '../modules/agent/agent.prompts.js'
+import type { LlmProvider } from '../providers/llmProvider.js'
+import { CASES, type EvalCase } from './cases.js'
+import { measures, report, type ModelResults, type Price } from './report.js'
+import { runCase, type RunResult } from './runner.js'
+
+/** US dollars per million tokens, standard paid tier, looked up 2026-12-22. */
+const PRICES: Record<string, Price> = {
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+}
+const PRICE_NOTE =
+  'standard paid tier per million tokens, looked up 2026-12-22: 3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing); ' +
+  '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page).'
+
+const fake = process.argv.includes('--fake')
+const list = (value: string | undefined) => value?.split(',').map((v) => v.trim()).filter(Boolean)
+const runs = fake ? 1 : Number(process.env.EVAL_RUNS ?? 5)
+if (!Number.isInteger(runs) || runs < 1) throw new Error('EVAL_RUNS must be a whole number, 1 or more')
+const models = fake ? ['fake'] : (list(process.env.EVAL_MODELS) ?? Object.keys(PRICES))
+const only = list(process.env.EVAL_CASES)?.map(Number)
+const cases = only ? CASES.filter((c) => only.includes(c.id)) : CASES
+if (!cases.length) throw new Error('EVAL_CASES matches no case')
+
+function modelFor(model: string): (c: EvalCase) => LlmProvider {
+  if (fake) return (c) => scriptedLlm(...c.good).llm
+  const config = loadConfig({
+    DATABASE_URL: 'postgres://unused/eval',
+    GOOGLE_MAPS_API_KEY: 'unused',
+    ...process.env,
+    AI_PROVIDER: 'gemini',
+    GEMINI_MODEL: model,
+  })
+  const { llmProvider } = createProviders(config, createLogger({ level: 'silent' }))
+  if (!llmProvider) throw new Error('GEMINI_API_KEY is not set (backend/.env, or point DOTENV_CONFIG_PATH at it)')
+  return () => llmProvider
+}
+
+const all: ModelResults[] = []
+for (const model of models) {
+  const llmFor = modelFor(model)
+  const results: RunResult[] = []
+  console.log(`\n${model}`)
+  for (const c of cases) {
+    for (let run = 1; run <= runs; run++) {
+      const result = await runCase(c, llmFor(c))
+      results.push(result)
+      console.log(`  case ${c.id} run ${run}: ${result.passed ? 'pass' : `FAIL (${result.failed.join(', ')})`} ${result.ms} ms`)
+      // A short gap, so a rate limit is not counted against the model.
+      if (!fake) await new Promise((resolve) => setTimeout(resolve, 1500))
+    }
+  }
+  all.push({ model, results })
+  console.log(measures(cases, results, PRICES[model]))
+}
+
+if (fake) process.exit(0)
+if (all.every(({ results }) => results.every((r) => r.error))) {
+  console.error('\nEvery run ended in an error, so no report was written. Check the key and the model names.')
+  process.exit(1)
+}
+const full = !only && !process.env.EVAL_MODELS && !process.env.EVAL_RUNS
+const folder = new URL('../../../docs/evaluation/', import.meta.url)
+mkdirSync(folder, { recursive: true })
+const name = full ? 'results' : 'partial'
+const meta = { date: new Date().toISOString().slice(0, 10), promptVersion: PROMPT_VERSION, runs, price: PRICE_NOTE, prices: PRICES }
+writeFileSync(new URL(`${name}.md`, folder), report(cases, all, meta))
+writeFileSync(new URL(`${name}.json`, folder), `${JSON.stringify({ ...meta, models: all }, null, 2)}\n`)
+console.log(`\nWritten: docs/evaluation/${name}.md and ${name}.json`)
