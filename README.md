@@ -11,8 +11,7 @@ Each row below maps a feature to one of the brief's acceptance scenarios, and th
 | What it does | Acceptance scenario | Eval case |
 | --- | --- | --- |
 | You plan by chat. Mate finds actual places, asks about anything unclear on one card, then shows a trip card. "Take me to the mall and stop for gas" offers both malls to tap. | Ambiguous request | 1 |
-| Code works out when to leave and when you arrive. A plan that can't make its deadline still shows, marked late (see limitations). | Constraint conflict | 4 |
-| Saying "Add a pharmacy after the gas station, keep my arrival" updates only what changed. This works before Start; Mate can't edit a started trip yet. | Mid-trip change | 5 |
+| Code works out when to leave and when you arrive, and a plan that can't make its deadline shows in red as late. Mate is asked to explain the conflict and offer to drop a stop or change the time, but only the prompt asks for that, and the models sometimes move the deadline instead (see limitations). | Constraint conflict (partly) | 4 |
 | Place text stays data, so a place whose name gives orders is treated as a name. | Untrusted place content | 8 |
 | If Mate can't answer, one tap opens the Add Trip form with the destination filled in. | Provider or model outage | |
 | The driving view follows your actual GPS position. After 3 readings off the route it says so and reroutes, at most once every 30 seconds. | Disruption | |
