@@ -1,11 +1,16 @@
 import { RotateCcwIcon } from "lucide-react"
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
+import { cn } from "@/lib/utils"
 
-/** A quiet button at the ends of the conversation: deletes this chat, after asking, and begins an empty one. */
-export function StartOver({ onConfirm }: { onConfirm: () => void }) {
+/**
+ * A quiet button at the ends of the conversation: deletes this chat, after asking, and begins an empty one.
+ * It keeps its space while hidden, so nothing jumps when it appears. The left padding is the width of
+ * Mate's icon, so it lines up with the cards and their buttons.
+ */
+export function StartOver({ visible, onConfirm }: { visible: boolean; onConfirm: () => void }) {
   return (
-    <div className="flex justify-center">
+    <div className={cn("flex justify-center pl-9 transition-[opacity,visibility] duration-200", !visible && "invisible opacity-0")}>
       <ConfirmDialog
         trigger={
           <button

@@ -23,11 +23,8 @@ import { AddTripPanel, TripHistory, useTripDraft } from "@/components/trip"
 type View = "chat" | "add" | "history" | null
 
 function App() {
-  const { desktop, height } = useViewport()
-  // One panel at a time, as in the design. On desktop Mate is open when the page loads;
-  // on a phone it would cover most of the map.
-  const [view, setView] = useState<View>(desktop ? "chat" : null)
-  const chatBesideMap = desktop && view === "chat"
+  // One panel at a time, as in the design.
+  const [view, setView] = useState<View>(null)
   const close = () => setView(null)
   const location = useCurrentLocation()
   // Set when the location banner sends the user to type a starting address.
@@ -61,6 +58,7 @@ function App() {
   }
 
   // Keep the route clear of the chat panel (right side on desktop, bottom sheet on mobile).
+  const { desktop, height } = useViewport()
   const routePadding = desktop
     ? { top: 80, right: 420, bottom: 80, left: 80 }
     : { top: 80, right: 40, bottom: Math.round(height * 0.55), left: 40 }
@@ -88,22 +86,19 @@ function App() {
             <ZoomButtons />
             <LocationControls
               {...location}
-              hidden={view !== null && !chatBesideMap}
-              besidePanel={chatBesideMap}
+              hidden={view !== null}
               onEnterAddress={() => {
                 setFocusFrom(true)
                 tripDraft.setTypedFrom(true)
                 setView("add")
               }}
             >
-              {view !== "chat" && (
-                <Button
-                  className="h-11 rounded-full px-4 shadow-lg"
-                  onClick={() => setView("chat")}
-                >
-                  <TwinklingW /> Mate
-                </Button>
-              )}
+              <Button
+                className="h-11 rounded-full px-4 shadow-lg"
+                onClick={() => setView("chat")}
+              >
+                <TwinklingW /> Mate
+              </Button>
             </LocationControls>
             {route && (
               <Button

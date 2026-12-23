@@ -1,7 +1,7 @@
-// The live evaluation: the 10 cases against real Gemini, several runs each, written to docs/evaluation/.
-// Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY in backend/.env (never printed or saved).
+// The live evaluation: the 10 cases against real models, several runs each, written to docs/evaluation/.
+// Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY and OPENAI_API_KEY in backend/.env (never printed or saved).
 //
-//   npm run eval                 all cases, 5 runs each, on gemini-3.5-flash-lite
+//   npm run eval                 all cases, 5 runs each, on gemini-3.5-flash-lite and gpt-6-luna
 //   npm run eval -- --fake       no model calls and nothing written: checks the wiring
 //   EVAL_PAUSE_MS  the wait between runs, 5000 by default, so a rate limit is less likely to count against the model
 //   EVAL_MODELS, EVAL_RUNS, EVAL_CASES (e.g. "1,2")  narrow a run; a narrowed run is not written over the full report
@@ -21,16 +21,18 @@ import { runCase, type RunResult } from './runner.js'
 const PRICES: Record<string, Price> = {
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  'gpt-6-luna': { input: 0.1, output: 0.5 },
 }
 const PRICE_NOTE =
   'standard paid tier per million tokens, looked up 2026-12-22: 3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing); ' +
-  '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page).'
+  '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page); ' +
+  'GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing).'
 
 const fake = process.argv.includes('--fake')
 const list = (value: string | undefined) => value?.split(',').map((v) => v.trim()).filter(Boolean)
 const runs = fake ? 1 : Number(process.env.EVAL_RUNS ?? 5)
 if (!Number.isInteger(runs) || runs < 1) throw new Error('EVAL_RUNS must be a whole number, 1 or more')
-const models = fake ? ['fake'] : (list(process.env.EVAL_MODELS) ?? ['gemini-3.5-flash-lite'])
+const models = fake ? ['fake'] : (list(process.env.EVAL_MODELS) ?? ['gemini-3.5-flash-lite', 'gpt-6-luna'])
 const only = list(process.env.EVAL_CASES)?.map(Number)
 const cases = only ? CASES.filter((c) => only.includes(c.id)) : CASES
 if (!cases.length) throw new Error('EVAL_CASES matches no case')
@@ -54,17 +56,17 @@ function modelFor(model: string): (c: EvalCase) => LlmProvider {
     DATABASE_URL: 'postgres://unused/eval',
     GOOGLE_MAPS_API_KEY: 'unused',
     ...process.env,
-    AI_PROVIDER: 'gemini',
-    GEMINI_MODEL: model,
+    ...(model.startsWith('gemini') ? { AI_PROVIDER: 'gemini', GEMINI_MODEL: model } : { AI_PROVIDER: 'openai', OPENAI_MODEL: model }),
   })
   const { llmProvider } = createProviders(config, log)
-  if (!llmProvider) throw new Error('GEMINI_API_KEY is not set (backend/.env, or point DOTENV_CONFIG_PATH at it)')
+  if (!llmProvider) throw new Error(`${config.AI_PROVIDER.toUpperCase()}_API_KEY is not set (backend/.env, or point DOTENV_CONFIG_PATH at it)`)
   return () => llmProvider
 }
 
 const all: ModelResults[] = []
-for (const model of models) {
-  const llmFor = modelFor(model)
+// Built before the first run, so a missing key stops here and not after the other model has been paid for.
+const ready = models.map((model) => ({ model, llmFor: modelFor(model) }))
+for (const { model, llmFor } of ready) {
   const results: RunResult[] = []
   console.log(`\n${model}`)
   for (const c of cases) {
