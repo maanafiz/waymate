@@ -34,7 +34,7 @@ function Thumb({ shape }: { shape?: Trip["thumb"] }) {
     end = pts[pts.length - 1]
   }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-14 w-20 rounded-lg bg-map-cream" aria-hidden>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-14 w-20 shrink-0 rounded-lg bg-map-cream" aria-hidden>
       <polyline points={points} fill="none" stroke="#d4981a" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={start.x} cy={start.y} r="3.5" fill="#0b5e48" />
       <circle cx={end.x} cy={end.y} r="3.5" fill="#e0a526" />
@@ -52,16 +52,17 @@ function TripListItem({
   onDelete: (trip: Trip) => void
 }) {
   return (
-    <li className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2 transition hover:border-primary/40 hover:bg-accent/50 hover:shadow-md">
+    <li className="flex h-20 items-center gap-2 rounded-2xl border border-border bg-card p-2 transition hover:border-primary/40 hover:bg-accent/50 hover:shadow-md">
       <button
-        className="flex flex-1 items-center gap-3 text-left"
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
         onClick={() => onOpen(trip)}
         aria-label={`Open ${tripTitle(trip)}`}
       >
         <Thumb shape={trip.thumb} />
-        <span className="flex-1">
-          <span className="block type-heading">{tripTitle(trip)}</span>
-          <span className="type-meta text-muted-foreground">
+        {/* At most two title lines, so every card is the same height. */}
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 type-heading">{tripTitle(trip)}</span>
+          <span className="block truncate type-meta text-muted-foreground">
             {fmtDate(trip.date)} · {trip.km} km
           </span>
         </span>
@@ -98,7 +99,7 @@ export function TripList({
       {more === "loading" &&
         [0, 1].map((i) => (
           <li key={i} role="status" aria-label="Loading more trips">
-            <Skeleton className="h-[4.5rem] rounded-2xl bg-secondary" />
+            <Skeleton className="h-20 rounded-2xl bg-secondary" />
           </li>
         ))}
       {more === "failed" && (
