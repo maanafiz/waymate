@@ -123,17 +123,14 @@ flowchart LR
     end
     Planning["Place registry<br/>and planning"]
   end
-  subgraph Stores["Stores"]
-    direction TB
-    Drafts["Trip drafts"] ~~~ Chat["Chat"] ~~~ Runs["Run log"]
-  end
+  DB[("PostgreSQL<br/>trip drafts, chat, run log")]
   subgraph Providers["Providers"]
     direction TB
     LlmP["LLM"] ~~~ PlaceP["Place"] ~~~ RouteP["Route"]
   end
 
   Turn --> Loop
-  Turn -- "load, save, log" --> Stores
+  Turn -- "load, save, log" --> DB
   Loop --> LlmP
   Loop --> Tools
   Tools --> Planning
@@ -145,7 +142,7 @@ flowchart LR
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Turn,Loop,Search,Update,Reply,Show,Planning agent
-  class Drafts,Chat,Runs data
+  class DB data
   class PlaceP,RouteP google
   class LlmP openai
   style AgentModule fill:#FDFBF2,stroke:#0B5E48
@@ -159,7 +156,7 @@ flowchart LR
 | Loop | Calls the model round by round with the agent-6 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
 | Tool registry | The allow-list of four tools; checks every call against its schema. The tools are in the table below | `tools/` |
 | Place registry and planning | Gives places short ids (p1, p2) for one turn, merges trip changes, works out times and routes each drive once per turn | `placeRegistry`, `tripDraft`, `tripPlanning` |
-| **Stores** | | |
+| **PostgreSQL** | | |
 | Trip drafts | The draft is a `trips` row with status `draft`. Its interface lives in `shared/` and the trips module implements it, so the agent never imports another feature | `shared/tripDraft`, trips module |
 | Chat | `chat_messages`: the conversation Mate remembers | `conversationStore` |
 | Run log | `agent_runs`: counts for each turn, never text | `runLog` |
