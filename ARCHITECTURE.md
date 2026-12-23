@@ -83,14 +83,21 @@ flowchart LR
 
 | Building block | Responsibility | Technology | Talks to |
 | --- | --- | --- | --- |
-| Web app | The driver's interface: plan by chat or form, review past trips, drive with live GPS | React, Vite, Google Maps JavaScript API | Express API (REST and SSE); Google, for the map and address lookups |
+| **Frontend** | | | |
+| React+Vite Web App | The driver's interface: plan by chat or form, review past trips, drive with live GPS | React, Vite, Google Maps JavaScript API | Express API (REST and SSE); Google, for the map and address lookups |
+| **Backend** (Express API) | | | |
 | Shared core | Cross-cutting request handling: stubbed demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
+| *Feature modules* | | | |
 | Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
 | Trips | Owns trip state: create, list, edit, start, reroute, delete and undo | TypeScript, Kysely | Postgres, route adapter |
 | Places and routing | Place search and route previews over HTTP | TypeScript | Place and route adapters |
 | Privacy | Deletes one chat, or all of a user's data | TypeScript, Kysely | Postgres |
 | Provider adapters | Put Google and the LLM vendors behind Place, Route and LLM interfaces, with timeouts and retries | Google REST APIs, `@google/genai`, `openai` SDK | Google Maps Platform, Gemini or OpenAI |
+| **Data** | | | |
 | PostgreSQL | Users, trips and stops, chat history, and a per-turn run log ([schema](backend/README.md#tables)) | PostgreSQL 17 locally, Supabase in production | |
+| **Outside services** | | | |
+| Google Maps Platform | Places, geocoding and routes | Places API (New), Geocoding API, Routes API | Called by the adapters (server key) and the web app (browser key) |
+| LLM | Runs Mate: reads the turn and picks the next tool call | Gemini (default) or OpenAI | Called by the LLM adapter |
 
 Architectural rules that hold across the system:
 
