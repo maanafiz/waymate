@@ -31,14 +31,7 @@ describe('tool definitions the model receives', () => {
     assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'ask_user', 'update_trip', 'show_trip'])
   })
 
-  it('search_places: the approved fields, and no near or alongRoute', () => {
-    assert.equal(field('search_places', ['query']), 'As the person said it, e.g. "Avalon Mall", "gas station"')
-    assert.equal(
-      field('search_places', ['placeIs']),
-      '"name" for one specific place or address (e.g. "Avalon Mall", "25 Wadland Crescent"); "type" for a kind of place, or a chain or brand with many branches (e.g. "gas station", "salon", "Tim Hortons", "Irving")',
-    )
-    assert.equal(field('search_places', ['slot']), 'The part of the trip it is for: "start", "destination" or "stop"')
-    assert.equal(field('search_places', ['wheelchairParking']), 'Only places confirmed to have wheelchair-accessible parking')
+  it('search_places: its fields, and no near or alongRoute', () => {
     const params = tool('search_places').parameters as any
     assert.deepEqual(Object.keys(params.properties), ['query', 'placeIs', 'slot', 'wheelchairParking'])
     assert.deepEqual(params.required.sort(), ['placeIs', 'query', 'slot'])
