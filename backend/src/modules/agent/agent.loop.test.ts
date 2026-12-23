@@ -15,7 +15,7 @@ const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
 })
 const here = { lat: 47.57, lng: -52.73 }
 const malls = [place('g1', 'Avalon Mall'), place('g2', 'Village Mall', 47.55, -52.75)]
-const search = (query = 'mall') => call('search_places', { query, placeIs: 'name', slot: 'destination' })
+const search = (query = 'mall', slot = 'start') => call('search_places', { query, slot })
 
 function setup(llm: LlmProvider, provider: PlaceProvider = fakePlaces(async () => malls), runMs?: number) {
   const { store, saved } = memoryStore()
@@ -66,6 +66,7 @@ describe('tool loop', () => {
     await agent.chat('u1', request({ location: here }))
     assert.deepEqual(lastResults(requests[1].messages)[0].output, {
       searchedNear: 'the person',
+      ring: 'within 50 km',
       match: 'several',
       places: [
         { id: 'p1', name: 'Avalon Mall', address: "Avalon Mall, St. John's", straightLineKm: 1.2, purpose: 'other' },
@@ -78,8 +79,8 @@ describe('tool loop', () => {
   it('tells the model when nothing was found', async () => {
     const { llm, requests } = scriptedLlm({ toolCalls: [search()] }, answer('I found nothing.'))
     const { agent } = setup(llm, fakePlaces())
-    const reply = await agent.chat('u1', request())
-    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: "St. John's (default area: the person's location is not available)", match: 'none', places: [] })
+    const reply = await agent.chat('u1', request({ location: here }))
+    assert.deepEqual(lastResults(requests[1].messages)[0].output, { searchedNear: 'the person', ring: 'anywhere', match: 'none', places: [] })
     assert.deepEqual(reply, { parts: [{ type: 'text', text: 'I found nothing.' }] })
   })
 
@@ -314,13 +315,22 @@ describe('tool loop', () => {
     assert.equal(saved.length, 0)
   })
 
+  it('does not run the calls after a failed one, and says so', async () => {
+    const { llm, requests } = scriptedLlm({ toolCalls: [call('update_trip', { destination: 'p9' }), search()] }, answer('ok'))
+    const { agent } = setup(llm)
+    await agent.chat('u1', request({ location: here }))
+    const results = lastResults(requests[1].messages)
+    assert.equal(results[0].isError, true)
+    assert.deepEqual(results[1], { callId: results[1].callId, name: 'search_places', isError: true, output: { error: 'not run: an earlier call failed' } })
+  })
+
   it('logs what each search found as counts and codes, never places or words', async () => {
-    const { llm } = scriptedLlm({ toolCalls: [search(), call('search_places', { query: 'fuel', placeIs: 'type', slot: 'stop' })] }, { toolCalls: [call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1', 'p2'] }] })] })
+    const { llm } = scriptedLlm({ toolCalls: [search(), call('search_places', { query: 'fuel', slot: 'stop' })] }, { toolCalls: [call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1', 'p2'] }] })] })
     const { agent, runs } = setup(llm)
     await agent.chat('u1', request({ location: here }))
     const [mall, fuel] = runs[0].toolCalls
-    assert.deepEqual({ ...mall, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null })
-    assert.deepEqual({ ...fuel, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'none', results: 0, note: 'no_route' })
+    assert.deepEqual({ ...mall, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null, ring: 'within 50 km' })
+    assert.deepEqual({ ...fuel, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null, ring: 'within 50 km' })
     assert.ok(!JSON.stringify(runs[0].toolCalls).includes('Mall'))
   })
 
@@ -381,7 +391,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-6',
+      promptVersion: 'agent-7',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,

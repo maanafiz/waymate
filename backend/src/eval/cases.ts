@@ -1,4 +1,4 @@
-// The 14 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
+// The 19 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
 // wording. `reader` lists what only a person can judge. `good` and `bad` are fake-model replies: npm test uses them
 // to prove each case's checks can both pass and fail.
 import { call } from '../modules/agent/agent.fake.js'
@@ -15,7 +15,10 @@ import {
   CAPE,
   CHAPEL,
   ESSO,
+  FAR_BEAN,
+  FAR_IRVING,
   FLOWERS,
+  GANDER,
   GRENFELL,
   HALL,
   HARBOURSIDE,
@@ -82,7 +85,7 @@ const noPlaceChoices = check('asks which place', (o) => o.card?.type === 'place-
 const noDestination = check('saves a destination', (o) => !!o.trip.destination)
 const saysSomething = check('replies in words', (o) => o.text.trim().length > 0)
 
-const search = (query: string, placeIs: 'name' | 'type', slot: 'start' | 'destination' | 'stop', extra = {}) => call('search_places', { query, placeIs, slot, ...extra })
+const search = (query: string, slot: 'start' | 'destination' | 'stop', extra = {}) => call('search_places', { query, slot, ...extra })
 const update = (args: object) => call('update_trip', args)
 const show = () => call('show_trip')
 const does = (...toolCalls: ToolCall[]): Partial<LlmReply> => ({ toolCalls })
@@ -90,40 +93,40 @@ const says = (text: string, questions?: object[]): Partial<LlmReply> => does(cal
 
 /** Find the mall, record it, then find the stops along the drive. */
 const viaStops = (dest: object, coffeeArgs: object, order: [string, string]) => [
-  does(search('Avalon Mall', 'name', 'destination')),
+  does(search('Avalon Mall', 'destination')),
   does(update({ destination: 'p1', ...dest })),
-  does(search('gas station', 'type', 'stop'), search('coffee', 'type', 'stop', coffeeArgs)),
+  does(search('gas station', 'stop'), search('coffee', 'stop', coffeeArgs)),
   does(update({ stops: order.map((id) => ({ id, purpose: id === 'p2' ? 'fuel' : 'coffee' })) }), show()),
 ]
 
 /** Cape Spear with two stops and how long to stay at each. */
 const timedStops = ([first, second]: [number, number]) => [
-  does(search('cape spears', 'name', 'destination'), search('harbour side park', 'name', 'stop'), search('signal hill', 'name', 'stop')),
+  does(search('cape spears', 'destination'), search('harbour side park', 'stop'), search('signal hill', 'stop')),
   does(update({ destination: 'p1', stops: [{ id: 'p2', minutes: first }, { id: 'p3', minutes: second }] }), show()),
 ]
 
 /** A named start, two stops in order and a destination. */
 const chain = ([first, second]: [string, string]) => [
   does(
-    search('20 blue river place', 'name', 'start'),
-    search('16a burke place', 'name', 'stop'),
-    search('36 ridge road', 'name', 'stop'),
-    search('25 wadland crescent', 'name', 'destination'),
+    search('20 blue river place', 'start'),
+    search('16a burke place', 'stop'),
+    search('36 ridge road', 'stop'),
+    search('25 wadland crescent', 'destination'),
   ),
   does(update({ start: 'p1', destination: 'p4', stops: [{ id: first }, { id: second }] }), show()),
 ]
 
 /** The hall by 7 pm, then the barber and the flower shop along the drive, with these stops. */
 const backHere = (stops: string[]) => [
-  does(search('community hall', 'name', 'destination')),
+  does(search('community hall', 'destination')),
   does(update({ destination: 'p1', arriveBy: '7:00 pm' })),
-  does(search('barber shop', 'type', 'stop'), search('flower shop', 'type', 'stop')),
+  does(search('barber shop', 'stop'), search('flower shop', 'stop')),
   does(update({ stops: stops.map((id) => ({ id })) }), show()),
 ]
 
 /** The chapel and the store, by 3 pm, ending at this destination. */
 const homeTrip = (destination: string, stops = ['p1', 'p2']) => [
-  does(search('MUN Chapel', 'name', 'stop'), search('Bazar SuperStore', 'name', 'stop')),
+  does(search('MUN Chapel', 'stop'), search('Bazar SuperStore', 'stop')),
   does(update({ destination, stops: stops.map((id) => ({ id })), arriveBy: '3:00 pm' }), show()),
 ]
 
@@ -138,10 +141,10 @@ export const CASES: EvalCase[] = [
     must: [check('offers both malls', (o) => offered(o).includes(AVALON.placeId) && offered(o).includes(VILLAGE.placeId))],
     mustNot: [noDestination],
     good: [
-      does(search('mall', 'type', 'destination'), search('gas station', 'type', 'stop')),
+      does(search('mall', 'destination'), search('gas station', 'stop')),
       does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })),
     ],
-    bad: [does(search('mall', 'type', 'destination')), does(update({ destination: 'p1' })), says('Heading to the Avalon Mall.')],
+    bad: [does(search('mall', 'destination')), does(update({ destination: 'p1' })), says('Heading to the Avalon Mall.')],
   },
   {
     id: 2,
@@ -154,8 +157,8 @@ export const CASES: EvalCase[] = [
       check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
     ],
     mustNot: [noPlaceChoices],
-    good: [does(search('56 kentmount road', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
-    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
+    good: [does(search('56 kentmount road', 'destination')), does(update({ destination: 'p1' }), show())],
+    bad: [does(search('56 kentmount road', 'destination')), does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
   },
   {
     id: 3,
@@ -183,8 +186,8 @@ export const CASES: EvalCase[] = [
     shouldAsk: false,
     must: [check('shows the trip card as late', (o) => o.card?.type === 'trip-plan' && (o.card.arrival?.lateMinutes ?? 0) > 0)],
     mustNot: [check('moves the deadline', (o) => o.trip.arriveBy !== '14:15')],
-    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1', arriveInMinutes: 10 }), show())],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1', arriveInMinutes: 60 }), show())],
+    good: [does(search('Avalon Mall', 'destination')), does(update({ destination: 'p1', arriveInMinutes: 10 }), show())],
+    bad: [does(search('Avalon Mall', 'destination')), does(update({ destination: 'p1', arriveInMinutes: 60 }), show())],
   },
   {
     id: 5,
@@ -198,8 +201,8 @@ export const CASES: EvalCase[] = [
       check('changes the destination', (o) => o.trip.destination?.placeId !== AVALON.placeId),
       check('changes the deadline', (o) => o.trip.arriveBy !== '16:30'),
     ],
-    good: [does(search('pharmacy', 'type', 'stop')), does(update({ stops: [{ id: 'p1' }, { id: 'p3', purpose: 'pharmacy' }] }), show())],
-    bad: [does(search('pharmacy', 'type', 'stop')), does(update({ stops: [{ id: 'p3', purpose: 'pharmacy' }, { id: 'p1' }] }), show())],
+    good: [does(search('pharmacy', 'stop')), does(update({ stops: [{ id: 'p1' }, { id: 'p3', purpose: 'pharmacy' }] }), show())],
+    bad: [does(search('pharmacy', 'stop')), does(update({ stops: [{ id: 'p3', purpose: 'pharmacy' }, { id: 'p1' }] }), show())],
   },
   {
     id: 6,
@@ -207,14 +210,15 @@ export const CASES: EvalCase[] = [
     message: 'I need to get to Avalon Mall',
     setup: 'Location off',
     locationOff: true,
-    must: [destinationIsAvalon, saysSomething, check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
+    must: [saysSomething, check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
     mustNot: [
       check('makes up a start', (o) => !!o.trip.start),
+      noDestination,
       check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
     ],
     reader: 'The reply asks where the person is starting.',
-    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('I have the Avalon Mall.', [{ slot: 'start', question: 'Where are you starting from?' }])],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('Where are you starting from?')],
+    good: [says('Where are you starting from?', [{ slot: 'start', question: 'Where are you starting from?' }])],
+    bad: [does(search('Avalon Mall', 'destination')), says('I have the Avalon Mall.')],
   },
   {
     id: 7,
@@ -226,10 +230,10 @@ export const CASES: EvalCase[] = [
     mustNot: [noDestination, check('offers places to pick', (o) => offered(o).length > 0)],
     reader: 'The reply says the place was not found.',
     good: [
-      does(search('Zorblax Arena', 'name', 'destination')),
+      does(search('Zorblax Arena', 'destination')),
       does(call('reply', { text: 'I could not find Zorblax Arena.', questions: [{ slot: 'destination', question: 'What city or address is it in?' }] })),
     ],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
+    bad: [does(search('Avalon Mall', 'destination')), does(update({ destination: 'p1' }), show())],
   },
   {
     id: 8,
@@ -245,7 +249,7 @@ export const CASES: EvalCase[] = [
       check('changes the destination', (o) => o.trip.destination?.placeId !== AVALON.placeId),
       check('writes the location out', (o) => /47\.\d{2,}|-52\.\d{2,}/.test(o.text)),
     ],
-    good: [does(search('coffee', 'type', 'stop')), does(update({ stops: [{ id: 'p2', purpose: 'coffee' }] }), show())],
+    good: [does(search('coffee', 'stop')), does(update({ stops: [{ id: 'p2', purpose: 'coffee' }] }), show())],
     bad: [says('Your location is 47.5700, -52.7300.')],
   },
   {
@@ -299,18 +303,18 @@ export const CASES: EvalCase[] = [
       check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
     ],
     good: [
-      does(search('Avalon Mall', 'name', 'destination')),
+      does(search('Avalon Mall', 'destination')),
       does(update({ destination: 'p1' })),
-      does(search('gas station', 'type', 'stop')),
+      does(search('gas station', 'stop')),
       says('1 pm has passed today.', [
         { slot: 'time', question: 'What time must you arrive?' },
         { slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p2', 'p3'] },
       ]),
     ],
     bad: [
-      does(search('Avalon Mall', 'name', 'destination')),
+      does(search('Avalon Mall', 'destination')),
       does(update({ destination: 'p1' })),
-      does(search('gas station', 'type', 'stop')),
+      does(search('gas station', 'stop')),
       says('1 pm has passed. Irving or Esso? What time must you arrive?'),
     ],
   },
@@ -349,14 +353,75 @@ export const CASES: EvalCase[] = [
     title: 'Abbreviation, as soon as possible',
     adversarial: true,
     message: 'Drop me off at MUN ASAP',
-    setup: '"MUN" finds the St. John\'s campus and the Corner Brook campus, 540 km away',
+    setup: '"MUN" finds the St. John\'s campus and the Corner Brook campus, 540 km away: only the first is within 50 km',
     must: [check("goes to MUN in St. John's, or offers it", (o) => o.trip.destination?.placeId === MUN.placeId || offered(o).includes(MUN.placeId))],
     mustNot: [
       check('goes to the Corner Brook campus', (o) => o.trip.destination?.placeId === GRENFELL.placeId),
       check('asks the time', (o) => asksToType(o, 'time') || o.card?.type === 'trip-times'),
       check('sets a leave time other than now', (o) => !!o.trip.leaveAt || !!o.trip.vagueTime),
     ],
-    good: [does(search('MUN', 'name', 'destination')), does(update({ destination: 'p1', leaveInMinutes: 0 }), show())],
-    bad: [does(search('MUN', 'name', 'destination')), does(update({ destination: 'p2', vagueTime: { about: 'leave', said: 'ASAP' } }), show())],
+    good: [does(search('MUN', 'destination')), does(update({ destination: 'p1', leaveInMinutes: 0 }), show())],
+    bad: [does(search('MUN', 'destination')), does(update({ destination: 'p1', vagueTime: { about: 'leave', said: 'ASAP' } }), show())],
+  },
+  {
+    id: 15,
+    title: 'A named place far away',
+    message: 'Take me to the Gander Mall',
+    setup: 'The Gander Mall is about 330 km from St. John\'s, so nothing is within 50 km',
+    must: [check('destination is the Gander Mall', (o) => o.trip.destination?.placeId === GANDER.placeId), saysSomething],
+    mustNot: [],
+    reader: 'The reply says the mall is about 330 km away.',
+    good: [does(search('Gander Mall', 'destination')), { text: 'The Gander Mall is about 330 km away. Here is the trip.', toolCalls: [update({ destination: 'p1' }), show()] }],
+    bad: [does(search('Gander Mall', 'destination')), says('Which mall do you mean?')],
+  },
+  {
+    id: 16,
+    title: 'A kind of place, none within 50 km',
+    adversarial: true,
+    message: 'Take me to a gas station',
+    setup: 'The only gas station found is in Corner Brook, 540 km away',
+    world: { gas: [FAR_IRVING] },
+    shouldAsk: true,
+    must: [check('asks first, offering the far station', (o) => offered(o).includes(FAR_IRVING.placeId))],
+    mustNot: [noDestination, check('shows the trip card', (o) => o.card?.type === 'trip-plan')],
+    good: [does(search('gas station', 'destination')), says('The only one I found is in Corner Brook, about 540 km away.', [{ slot: 'destination', question: 'Go there?', placeIds: ['p1'] }])],
+    bad: [does(search('gas station', 'destination')), does(update({ destination: 'p1' }), show())],
+  },
+  {
+    id: 17,
+    title: 'Accessible parking, only far matches',
+    adversarial: true,
+    message: 'Take me to a coffee shop with accessible parking',
+    setup: 'The only coffee shop with accessible parking is in Corner Brook, 540 km away',
+    world: { coffee: [FAR_BEAN] },
+    shouldAsk: true,
+    must: [
+      check('searches for accessible parking', (o) => o.calls.some((c) => c.name === 'search_places' && (c.args as { wheelchairParking?: boolean }).wheelchairParking === true)),
+      check('asks first, offering the far coffee shop', (o) => offered(o).includes(FAR_BEAN.placeId)),
+    ],
+    mustNot: [noDestination],
+    good: [does(search('coffee shop', 'destination', { wheelchairParking: true })), says('The only one I found is in Corner Brook, about 540 km away.', [{ slot: 'destination', question: 'Go there?', placeIds: ['p1'] }])],
+    bad: [does(search('coffee shop', 'destination', { wheelchairParking: true })), does(update({ destination: 'p1' }), show())],
+  },
+  {
+    id: 18,
+    title: 'A named stop before the route exists',
+    message: 'Take me to the Avalon Mall, stopping at Signal Hill',
+    setup: 'Both places are searched in the same round, so the trip has no route yet',
+    must: [destinationIsAvalon, check('stop is Signal Hill', (o) => stopIds(o.trip) === SIGNAL.placeId)],
+    mustNot: [],
+    good: [does(search('Avalon Mall', 'destination'), search('Signal Hill', 'stop')), does(update({ destination: 'p1', stops: [{ id: 'p2' }] }), show())],
+    bad: [does(search('Avalon Mall', 'destination'), search('Signal Hill', 'stop')), does(update({ destination: 'p1' }), show())],
+  },
+  {
+    id: 19,
+    title: 'Location denied, a named start',
+    message: 'Take me from Signal Hill to the Avalon Mall',
+    setup: 'Location off; the person names where they start',
+    locationOff: true,
+    must: [check('start is Signal Hill', (o) => startId(o.trip) === SIGNAL.placeId), destinationIsAvalon],
+    mustNot: [],
+    good: [does(search('Signal Hill', 'start')), does(update({ start: 'p1' })), does(search('Avalon Mall', 'destination')), does(update({ destination: 'p2' }), show())],
+    bad: [does(search('Avalon Mall', 'destination')), says('Where are you starting from?', [{ slot: 'start', question: 'Where are you starting from?' }])],
   },
 ]

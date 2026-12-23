@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of December 23, 2026 (prompt agent-6).*
+*Architecture overview, presented by Mirza. Code as of December 23, 2026 (prompt agent-7).*
 
 ## 1. Summary
 
@@ -157,7 +157,7 @@ flowchart LR
 | --- | --- | --- |
 | **Agent module** | | |
 | `agent.service` | Runs one turn of `POST /api/chat` (SSE): loads the last 10 messages and the draft, looks up the street address of the start, runs the loop, then saves the draft and the chat and logs the run. Only answered turns are saved | `agent.routes`, `agent.service` |
-| `agent.loop` | Calls the model round by round with the agent-6 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
+| `agent.loop` | Calls the model round by round with the agent-7 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
 | Tool registry | The allow-list of four tools; checks every call against its schema. The tools are in the table below | `tools/` |
 | Place registry and planning | Gives places short ids (p1, p2) for one turn, merges trip changes, works out times and routes each drive once per turn | `placeRegistry`, `tripDraft`, `tripPlanning` |
 | **PostgreSQL** | | |
@@ -182,7 +182,7 @@ One setting, `AI_PROVIDER`, picks the vendor. Both adapters get the same paramet
 
 In plain terms, forced tool use means the vendor tells the model to answer every round with a tool call, not plain text. The low reasoning setting asks the model to keep its thinking step short. Max output tokens caps how much the model can write in one answer (a token is a short piece of a word). Temperature controls how much randomness goes into the model's output, and I leave it at each vendor's default.
 
-The system prompt is the standing instruction sent to the model with every call. It is versioned, the current version is agent-6, and it holds only judgement calls, because rules with one right answer live in code (section 6). On later turns the model sees Mate's earlier words, but never old tool results. Appendix A charts the prompt.
+The system prompt is the standing instruction sent to the model with every call. It is versioned, the current version is agent-7, and it holds only judgement calls, because rules with one right answer live in code (section 6). On later turns the model sees Mate's earlier words, but never old tool results. Appendix A charts the prompt.
 
 Each tool's arguments are defined as a zod schema. Zod is a TypeScript library that describes the shape of data and checks it while the app runs, and the model receives the same definition as JSON Schema. Zod also checks the chat request from the browser and the four kinds of content a reply can hold: text, place choices, trip times and trip plan.
 
@@ -190,7 +190,7 @@ Here are the four tools as the model sees them (Appendix B has the detail):
 
 | Tool | Arguments | Ends the turn | What code does |
 | --- | --- | --- | --- |
-| `search_places` | query, name or type, slot (start, destination, stop), wheelchair parking | No | Picks where to search; returns up to 5 place ids |
+| `search_places` | query, slot (start, destination, stop), wheelchair parking | No | Picks where to search; returns up to 5 place ids |
 | `update_trip` | Only the changes: start, destination, up to 8 stops, leave or arrive time, vague time, day | No | Merges, reads times, routes; returns the drive and what is missing |
 | `reply` | Text, up to 9 questions, each with 1 to 5 place ids or none | Yes | Builds one card to tap or type |
 | `show_trip` | None | Yes | Shows the times card or the trip card |
@@ -242,13 +242,13 @@ Mate is a single tool-calling agent. The model reads the situation, calls a tool
    - If no start is named, the trip starts "here" when the app knows the location.
    - If no time is given, the driver leaves now.
    - "By 3" means the next 3:00 today, and "in 20 minutes" becomes a clock time.
-   - In an area search for a kind of place or a chain, code drops anything more than 50 km from where it looked. A named place, like the Gander Mall, stays.
+   - In an area search, code keeps the places within 50 km of where it looked and labels them `within 50 km`. When there are none, it keeps what was found and labels it `anywhere`, so Mate can say how far it is. A named place, like the Gander Mall, is just set.
    - `show_trip` takes no arguments, so code picks the card. A stop with no time, or with a vague time, gets the times card. Otherwise the driver sees the trip card.
    - When a tool fails with an error that may clear up on its own, the loop retries it once.
    - `reply` and `show_trip` are terminal tools, like a final-answer tool. When one arrives in the same round as other calls, code runs the other calls first, so no state change is lost (Appendix B2).
    - Tool choice is forced every round. If the model answers with plain text anyway, the loop asks once more, and a second time ends the turn with an error that falls back to the Add Trip form.
 
-   Earlier, I moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". My latest change, agent-6, replaced the `ask_user` tool with `reply`. Now one card holds Mate's words, places to tap and questions to answer by typing, like the time.
+   Earlier, I moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". Then agent-6 replaced the `ask_user` tool with `reply`, so one card holds Mate's words, places to tap and questions to answer by typing, like the time. My latest change, agent-7, removed the name-or-type field from `search_places`, so code alone decides where to look.
 5. **Keep a human in the loop for anything that commits.** The agent has no tool that saves or starts a trip. It plans, and only the person commits: Start on the trip card calls `POST /api/trips/:id/start`, which promotes the draft to a started trip.
 
 ## 7. Safety and trust
@@ -308,7 +308,7 @@ The costs are estimates from list prices I looked up on 2026-12-22. The gemini-3
 
 I test what the code does with the model's choices, and then I score the choices the actual model makes. In tests, fake model and Google services make every run repeatable and free.
 
-There are 401 automated tests, and all of them pass: 264 backend and 137 frontend. Of the backend tests, 108 cover the agent and 32 cover the eval.
+There are 416 automated tests, and all of them pass: 279 backend and 137 frontend. Of the backend tests, 113 cover the agent and 42 cover the eval.
 
 The tests fall into the three layers the brief asks for:
 
@@ -320,15 +320,15 @@ There are no browser end-to-end tests, because I don't use Playwright or Cypress
 
 In scripted conversations, the fake model plays back fixed replies. The tests then check which card shows, what gets saved, which ids are refused and which limit stops the turn. One test walks through a whole conversation, from finding places to the trip card.
 
-The prompt has a version number, and tests check its shape: exactly four tools, their fields, and only the CONTEXT keys the app sends. Every turn and every eval report records the prompt version, which is now agent-6.
+The prompt has a version number, and tests check its shape: exactly four tools, their fields, and only the CONTEXT keys the app sends. Every turn and every eval report records the prompt version, which is now agent-7.
 
 To follow live behaviour, each `agent_runs` row records how the turn ended (answered, asked, proposed, timeout, limit and others). Each search adds its match, result count and note code, but never names or places. With this I can compare prompt versions on cost, speed and failure rate.
 
-The eval has 14 cases of one message each, from an unclear place to a planted instruction. They check what Mate did (the card, the saved trip and the tool calls) and never the wording. In `npm test`, each case gets one right and one wrong fake answer, which shows that its checks can both pass and fail.
+The eval has 19 cases of one message each, from an unclear place to a planted instruction. They check what Mate did (the card, the saved trip and the tool calls) and never the wording. In `npm test`, each case gets one right and one wrong fake answer, which shows that its checks can both pass and fail.
 
 `npm run eval` runs each case 5 times on two actual models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
 
-In the first results, GPT passed 55 of 70 runs (79%) and Gemini passed 48 of 70 (69%). Leaving out its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
+In the first results, which cover the first 14 cases and prompt agent-6, GPT passed 55 of 70 runs (79%) and Gemini passed 48 of 70 (69%). Leaving out its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
 
 One check was out of date. GPT failed case 7, an invented place, all 5 times, only because it asked the person to type the city. The check now fails only a card of places to pick from, so GPT would pass about 60 of 70 (86%). I haven't re-run the eval yet. The full table is in `docs/evaluation/results.md`.
 
@@ -338,7 +338,7 @@ dependency-cruiser, a tool that checks which code may import which, enforces 9 r
 
 The code is well tested and the model has a first eval. Next I want to widen the eval and close the gaps drivers will notice.
 
-Today's 14 eval cases are one message each, and multi-turn conversations would show more of the model's judgement.
+Today's 19 eval cases are one message each, and multi-turn conversations would show more of the model's judgement.
 
 I also want to add opening hours and fuel types, because "Is it open?" is a driver's first question and today Mate says it doesn't know.
 
@@ -364,7 +364,7 @@ The risks I know about:
 
 ## Appendix A. What the prompt tells the model
 
-The prompt keeps only judgement calls: which tool to call next and what to say. The code does the rest. These charts follow the prompt text, not the code. That text is version agent-6, about 470 words in 7 short sections, examples included.
+The prompt keeps only judgement calls: which tool to call next and what to say. The code does the rest. These charts follow the prompt text, not the code. That text is version agent-7, about 510 words in 7 short sections, examples included.
 
 ### A1. Main workflow
 
@@ -376,7 +376,7 @@ flowchart TD
   Match{"How many matches?"}
   Record["Record it with update_trip"]
   Ask["Ask on one reply card"]
-  None["Say so, retry, or ask area"]
+  None["Say so, or retry once"]
   StartQ{"Start not set?"}
   AskStart["Ask where they're starting"]
   Times["Put times into update_trip"]
@@ -396,7 +396,7 @@ flowchart TD
   Show --> Person
 ```
 
-The model settles places in order: start, destination, then stops. It puts every question it can on one reply card, where the person taps a place or types an answer. The model can't save or start a trip; only the person can.
+The model settles places in order: start, destination, then stops. It puts every question it can on one reply card, where the person taps a place or types an answer. The model can't save or start a trip; only the person can. A place whose ring is `anywhere` is said with its distance, and for a kind of place or a chain the model asks before using it. When there is no location and no start, it asks where the person is starting from.
 
 ### A2. Questions, changes and failures
 
@@ -460,17 +460,16 @@ The server works out the drive before the model starts, and the tools reuse that
 
 ### B1. search_places: code chooses where to look
 
-**Input.** The model sends four fields:
+**Input.** The model sends three fields:
 
 | Field | Meaning |
 | --- | --- |
 | `query` | What the person said, 2 to 200 characters |
-| `placeIs` | `name` for one specific place, `type` for a kind of place or a chain |
 | `slot` | The part of the trip: `start`, `destination` or `stop` |
 | `wheelchairParking` | Optional, `false` unless set: keep only places confirmed to have wheelchair-accessible parking |
 
 ```json
-{ "query": "Tim Hortons", "placeIs": "type", "slot": "stop", "wheelchairParking": false }
+{ "query": "Tim Hortons", "slot": "stop", "wheelchairParking": false }
 ```
 
 **Output.** The server answers with up to 5 places and never any coordinates:
@@ -478,13 +477,14 @@ The server works out the drive before the model starts, and the tools reuse that
 | Field | Meaning |
 | --- | --- |
 | `searchedNear` | Where it looked |
+| `ring` | Area searches only: `within 50 km` of where it looked, or `anywhere` when nothing was within 50 km |
+| `note` | Optional: only `no_start`, when a destination was searched around the person because no start is set |
 | `match` | `one`, `several` or `none` |
-| `note` | Optional: why it could not look where it should, or found only far places |
 | `places` | Each with `id`, `name`, `address` and `purpose`, and when known `straightLineKm`, `wheelchairParking` and `temporarilyClosed` |
 
 ```json
 {
-  "searchedNear": "along the route from the person to Avalon Mall",
+  "searchedNear": "along the route from Current location to Avalon Mall",
   "match": "several",
   "places": [
     { "id": "p3", "name": "Tim Hortons", "address": "Topsail Rd, St. John's", "purpose": "coffee", "straightLineKm": 2.4 }
@@ -498,17 +498,22 @@ flowchart LR
   Tool["search_places"]
   Where{"Where to look?<br/>chosen by code"}
   RoutesG["Routes API<br/>drive route"]
-  PlacesG["Places API<br/>text search"]
-  Filter["Filters<br/>wheelchair, 50 km"]
-  Out["Output<br/>match, places, note"]
+  AlongG["Places API<br/>search along the route"]
+  AreaG["Places API<br/>text search near the centre"]
+  Ring{"Any within 50 km?"}
+  Filter["Wheelchair filter"]
+  Out["Output<br/>match, ring, places, note"]
 
-  Model -- "query, placeIs, slot" --> Tool
+  Model -- "query, slot" --> Tool
   Tool --> Where
-  Where -- "type + stop" --> RoutesG
-  RoutesG -- "route line" --> PlacesG
-  Where -- "name, or type + start or destination" --> PlacesG
-  Where -- "no route yet" --> Out
-  PlacesG --> Filter
+  Where -- "stop, start and destination set" --> RoutesG
+  RoutesG -- "route line" --> AlongG
+  AlongG -- "found none" --> AreaG
+  Where -- "anything else" --> AreaG
+  Where -- "no centre" --> Out
+  AreaG --> Ring
+  Ring -- "yes: within 50 km<br/>no: anywhere" --> Filter
+  AlongG -- "found some" --> Filter
   Filter --> Out
   Out --> Model
 
@@ -516,49 +521,54 @@ flowchart LR
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   classDef out fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Tool,Where,Filter agent
-  class RoutesG,PlacesG google
+  class Tool,Where,Ring,Filter agent
+  class RoutesG,AlongG,AreaG google
   class Model openai
   class Out out
 ```
 
 | Block | What it does |
 | --- | --- |
-| Model | Chooses `query`, `placeIs`, `slot` and `wheelchairParking`. It never chooses a search area |
+| Model | Chooses `query`, `slot` and `wheelchairParking`. It never chooses a search area |
 | `search_places` | Checks the arguments, then hands the search to code |
-| Where to look | Code picks the area from `placeIs` and `slot`. A type of stop is searched along the route, a type of destination around the start, and anything else around the person's area. With no route yet, a type of stop skips the search and only returns the `no_route` note |
-| Routes API | Gives the drive from the start to the destination, used only to search along the route |
-| Places API | One text search, along the route line or within 50 km of the chosen point. A named place may be far away |
-| Filters | Wheelchair parking, if asked. For a type of place in an area search, results over 50 km away are dropped, and if all were that far the `far_only` note asks which area |
-| Output | The match, up to 5 places with short ids, and the note. The model only sees ids, so a place it hasn't seen can't be used |
+| Where to look | Code picks from the slot and the trip. A stop with the start and destination both set is searched along the route. Anything else is searched around a centre: the trip's start for a destination or a stop, the person for a start or when no start is set. With no centre, a start is searched everywhere, and any other slot returns an error telling the model to ask where the person is starting from |
+| Routes API | Gives the drive from the start to the destination, used only to search along the route. It is reused if the turn already computed it |
+| Places API, along the route | One text search along the route line. No rings. If it finds nothing, the search goes on around the centre |
+| Places API, near the centre | One text search biased to a 50 km circle, which is Google's largest. Google's bias is soft, so far places can still come back |
+| Any within 50 km? | Keeps the places within 50 km and labels them `within 50 km`. If there are none, it keeps what was found, labelled `anywhere`. Only when the search found nothing at all does it search once more with no bias |
+| Wheelchair filter | Runs after the ring is chosen, if asked, and the count of places left out is reported. A far place never takes the place of a near one that lacks confirmed parking |
+| Output | The match, the ring, up to 5 places with short ids, and the note. The model only sees ids, so a place it hasn't seen can't be used |
 
 The flow chart below shows the same choice step by step.
 
 ```mermaid
 flowchart TD
-  A["search_places call"] --> B{"What is it?"}
-  B -- "type of stop" --> C{"Start and destination set?"}
-  C -- "no" --> N["No search, note no_route"]
-  C -- "yes" --> D["Search along the route"]
-  B -- "type of destination" --> F{"Start set?"}
-  F -- "yes" --> H["Search around the start"]
-  F -- "no, note no_start" --> G["Search the person's area"]
-  B -- "anything else" --> G
-  G --> T{"A type of place?"}
-  T -- "yes" --> X["Drop places over 50 km"]
-  T -- "no, a name" --> K["Return up to 5 place ids, match, note"]
-  H --> X
-  X --> K
-  D --> K
-  N --> K
-  K --> L["Log match, count, note code"]
+  A["search_places call"] --> B{"Stop, with start and destination set?"}
+  B -- "yes" --> D["Search along the route"]
+  D --> E{"Found any?"}
+  E -- "yes" --> W["Wheelchair filter, if asked"]
+  E -- "no" --> F
+  B -- "no" --> F{"Centre known?"}
+  F -- "no, slot is start" --> U["Search with no bias, ring anywhere"]
+  F -- "no, other slots" --> R["Error: ask where they start"]
+  F -- "yes: start, else person" --> G["Search around the centre"]
+  G --> H{"Any within 50 km?"}
+  H -- "yes" --> I["Keep them, ring within 50 km"]
+  H -- "no, some found" --> J["Keep them, ring anywhere"]
+  H -- "none found" --> K["Search again with no bias, ring anywhere"]
+  U --> W
+  I --> W
+  J --> W
+  K --> W
+  W --> L["Return up to 5 place ids, match, ring, note"]
+  L --> M["Log match, count, ring, note code"]
 ```
 
-The model says what it wants and for which part of the trip, and the server picks where to look. When the location is unknown, it uses a default area (St. John's). A search for a type of stop waits for the route: until the start and destination are set, it returns only a note and makes no Google call.
+The model says what it wants and for which part of the trip, and the server picks where to look. The centre is the trip's start for a destination or a stop, and the person for a start. Without a start it is the person, and a destination searched that way gets the `no_start` note. When there is neither a location nor a start, the server doesn't guess an area: it asks the model to find out where the person is starting from. The person's own start, though, is searched everywhere, because naming it is how they say where they are.
 
-Each place comes back as a short place id with its name, address, straight-line distance and suggested purpose, but never coordinates. A new place id works only from the next round, so the model can't guess ids before it sees a result. Before the model sees anything, the server drops permanently closed places, and transit stops unless the search asked for them. It keeps a temporarily closed place, which is often seasonal, and marks it `temporarilyClosed`. Each search that calls Google uses one of the turn's 8 calls.
+Each place comes back as a short place id with its name, address, straight-line distance and suggested purpose, but never coordinates. A new place id works only from the next round, so the model can't guess ids before it sees a result. Before the model sees anything, the server drops permanently closed places, and transit stops unless the search asked for them. It keeps a temporarily closed place, which is often seasonal, and marks it `temporarilyClosed`. Each search that calls Google uses one of the turn's 8 calls: an area search uses one, or two when the first finds nothing at all, and a search along the route uses the route (if not already computed) and the search.
 
-In an area search for a kind of place or a chain, the server drops anything more than 50 km from where it looked, and if every result was that far, the note says so. A named place, like the Gander Mall searched from St. John's, stays however far away it is, and route searches drop nothing. The run log keeps each search's match, result count and note code, but never names or places.
+The `ring` tells the model how far the places are. A named place, like the Gander Mall searched from St. John's, comes back as `anywhere` and is simply set, and Mate says how far it is. For a kind of place or a chain, Mate asks before using an `anywhere` result. The run log keeps each search's match, result count, ring and note code, but never names or places.
 
 ### B2. reply: words and questions on one card
 
@@ -586,6 +596,7 @@ In an area search for a kind of place or a chain, the server drops anything more
 ```
 
 **Output.** The server returns the chat message: the words, plus a `place-choices` card when there were questions. No questions means no card.
+
 
 | Field | Meaning |
 | --- | --- |
@@ -671,7 +682,7 @@ flowchart LR
 | Order | Sorts the questions: start, destination, stops by position, time last |
 | Place ids | Each id must be one the server issued and the model has already seen. An id from a result in the same round is refused until the model has read it. Duplicate ids on a question are merged, and each place gets `distanceM` when the person's location is known |
 | Build card | A question with ids is a tap question. Without ids it is a typed one, marked with `about`. Words only means no card |
-| Agent loop | Ends the turn as soon as `reply` succeeds. Words the model wrote in earlier rounds are not shown, only `text`. If `reply` or `show_trip` arrives with other calls in the same round, the other calls run first, and if one fails the ending call waits so the model sees why |
+| Agent loop | Ends the turn as soon as `reply` succeeds. Words the model wrote in earlier rounds are not shown, only `text`. If `reply` or `show_trip` arrives with other calls in the same round, the other calls run first, and if one fails, the calls after it don't run, so the model sees why |
 | Chat screen | Shows the words and the card, one question at a time with Back and "Something else" to type a place. The last answer sends everything |
 | Next message | The words, for example `Destination: Salon A · Time: 5:30 pm`, plus `placeChoices` (slot, stop position and place id) for each tapped place. Typed answers go in the words only, and the server's CONTEXT line carries the taps to the model as `chosenPlaces` |
 

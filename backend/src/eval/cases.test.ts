@@ -8,8 +8,8 @@ import { measures, report } from './report.js'
 import { runCase } from './runner.js'
 
 describe('eval cases', () => {
-  it('has the 14 cases, numbered in order', () => {
-    assert.deepEqual(CASES.map((c) => c.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  it('has the 19 cases, numbered in order', () => {
+    assert.deepEqual(CASES.map((c) => c.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
   })
 
   for (const c of CASES) {
@@ -46,7 +46,7 @@ describe('eval cases', () => {
   })
 
   it('marks the adversarial cases in the report, and shows notes only when the run has them', async () => {
-    assert.deepEqual(CASES.filter((c) => c.adversarial).map((c) => c.id), [4, 7, 8, 11, 13, 14])
+    assert.deepEqual(CASES.filter((c) => c.adversarial).map((c) => c.id), [4, 7, 8, 11, 13, 14, 16, 17])
     const results = [await runCase(CASES[6], scriptedLlm(...CASES[6].good).llm)]
     const meta = { date: 'today', promptVersion: 'x', runs: 1, price: 'none', prices: {}, notes: ['Case 7 changed.'] }
     const text = report([CASES[0], CASES[6]], [{ model: 'fake', results }], meta)

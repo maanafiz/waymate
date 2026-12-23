@@ -70,9 +70,10 @@ export async function runToolLoop(
     // A call that ends the turn runs after the others, so a change made in the same round is never lost.
     const calls = [...reply.toolCalls.filter((c) => !tools.endsTurn(c.name)), ...reply.toolCalls.filter((c) => tools.endsTurn(c.name))]
     for (const call of calls) {
-      // An earlier call of this round failed: the model sees why before it ends the turn.
-      if (tools.endsTurn(call.name) && results.some((r) => r.isError)) {
-        results.push({ callId: call.id, name: call.name, isError: true, output: { error: 'not run: fix the failed call first' } })
+      // An earlier call of this round failed: the model sees why before anything else runs on what it may have changed.
+      if (results.some((r) => r.isError)) {
+        const error = tools.endsTurn(call.name) ? 'not run: fix the failed call first' : 'not run: an earlier call failed'
+        results.push({ callId: call.id, name: call.name, isError: true, output: { error } })
         continue
       }
       // A name we do not know is the model's own words, so it is not logged.

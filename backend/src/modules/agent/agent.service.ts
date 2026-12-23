@@ -1,5 +1,4 @@
 import { AppError, NoRouteError, UpstreamError } from '../../core/errors.js'
-import { ST_JOHNS, type DefaultArea } from './searchArea.js'
 import type { Logger } from '../../core/logger.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
@@ -41,7 +40,6 @@ export function createAgentService({
   placeProvider,
   routeProvider,
   runLog,
-  defaultArea = ST_JOHNS,
   clock = () => new Date(),
   runMs = RUN_MS,
 }: {
@@ -53,14 +51,12 @@ export function createAgentService({
   placeProvider: PlaceProvider
   routeProvider: RouteProvider
   runLog: RunLogStore
-  /** Where searches look when the person's location is not known. */
-  defaultArea?: DefaultArea
   /** Tests pass a fixed time. */
   clock?: () => Date
   runMs?: number
 }) {
   const tools = createToolRegistry([
-    searchPlaces(placeProvider, routeProvider, defaultArea),
+    searchPlaces(placeProvider, routeProvider),
     reply(placeProvider.source),
     updateTrip(routeProvider),
     showTrip(routeProvider),

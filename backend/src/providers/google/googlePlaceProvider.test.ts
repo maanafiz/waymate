@@ -26,6 +26,10 @@ describe('searchBody', () => {
     assert.equal(body.pageSize, 10)
   })
 
+  it('sends no bias for an unbiased search, though near is given', () => {
+    assert.equal('locationBias' in searchBody({ text: 'cafe', near: stJohns, unbiased: true }), false)
+  })
+
   it('sends no bias without near', () => {
     assert.equal('locationBias' in searchBody({ text: 'cafe' }), false)
   })

@@ -44,6 +44,12 @@ export const MUN = candidate('g-mun', 'Memorial University of Newfoundland', 47.
 /** Memorial's campus in Corner Brook, about 540 km away. */
 export const GRENFELL = { ...candidate('g-grenfell', 'Grenfell Campus, Memorial University', 48.9454, -57.9375, 'university'), distanceM: 540_000 }
 
+/** The Gander Mall, about 330 km from St. John's. */
+export const GANDER = { ...candidate('g-gander', 'Gander Mall', 48.9569, -54.6089, 'shopping_mall'), distanceM: 330_000 }
+/** A gas station and an accessible coffee shop in Corner Brook, 540 km away: the only ones the search finds. */
+export const FAR_IRVING = { ...candidate('g-far-irving', 'Irving Corner Brook', 48.95, -57.95, 'gas_station'), distanceM: 540_000 }
+export const FAR_BEAN = { ...candidate('g-far-bean', 'Corner Brook Coffee', 48.951, -57.94, 'coffee_shop', true), distanceM: 540_000 }
+
 /** Places found by their own name or address, common misspellings included. */
 const NAMED: [RegExp, PlaceCandidate][] = [
   [/ken[t]?mount/i, KENMOUNT],
@@ -58,6 +64,7 @@ const NAMED: [RegExp, PlaceCandidate][] = [
   [/baz(a|aa)r|super ?store/i, BAZAR],
   [/community hall|\bhall\b/i, HALL],
   [/grenfell|corner brook/i, GRENFELL],
+  [/gander/i, GANDER],
 ]
 
 export const saved = ({ placeId, name, address, lat, lng }: PlaceCandidate): DraftPlace => ({ placeId, name, address, lat, lng })

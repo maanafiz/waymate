@@ -11,12 +11,15 @@ export type PlaceCandidate = PlaceResult & {
   temporarilyClosed?: true
 }
 
+/** A search for places. `unbiased` looks everywhere: `near` then only measures `distanceM`. */
+export type PlaceQuery = PlaceSearchRequest & { unbiased?: true }
+
 /** Turns typed text into real places with coordinates. Every provider adapter returns this shape. */
 export interface PlaceProvider {
   /** Who the places come from, e.g. "google". Sent to the client so real and simulated data stay distinct. */
   source: string
   /** Up to 5 real places in the provider's order. Empty when nothing matches. Throws UpstreamError if the provider fails. */
-  searchPlaces(req: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceCandidate[]>
+  searchPlaces(req: PlaceQuery, signal?: AbortSignal): Promise<PlaceCandidate[]>
   /** Like searchPlaces, but for places on the way along `path`. `near` only fills in `distanceM`. */
   searchAlongRoute(req: { text: string; path: LatLng[]; near?: LatLng }, signal?: AbortSignal): Promise<PlaceCandidate[]>
   /** The short street address at a position, such as "48 Kenmount Rd". Null when it cannot be found; never throws. */

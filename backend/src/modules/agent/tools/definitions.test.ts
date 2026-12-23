@@ -33,8 +33,8 @@ describe('tool definitions the model receives', () => {
 
   it('search_places: its fields, and no near or alongRoute', () => {
     const params = tool('search_places').parameters as any
-    assert.deepEqual(Object.keys(params.properties), ['query', 'placeIs', 'slot', 'wheelchairParking'])
-    assert.deepEqual(params.required.sort(), ['placeIs', 'query', 'slot'])
+    assert.deepEqual(Object.keys(params.properties), ['query', 'slot', 'wheelchairParking'])
+    assert.deepEqual(params.required.sort(), ['query', 'slot'])
   })
 
   it('reply: words, and up to nine questions, ids never made up', () => {

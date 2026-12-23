@@ -258,7 +258,7 @@ When an outside provider fails, the error has the standard shape plus `details.r
 
 `POST /api/chat` takes `{ conversationId, message, location?, now?, places? }`. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places? }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
 
-Mate finds actual places by name, address or kind with the `search_places` tool. The code decides where to search, based on what the place is and which slot it fills. For a name, or a kind of start, it searches around the person. It searches for a kind of destination around the start, and for a kind of stop along the route. When the app doesn't have the person's location, "around the person" means the default area: St. John's, NL, or the point set in `DEFAULT_AREA=lat,lng`. A search can ask for places with wheelchair-accessible parking only, and it leaves out closed places and transit stops.
+Mate finds actual places by name, address or kind with the `search_places` tool. The code decides where to search, based on the slot the place fills. A stop is searched along the route once the start and destination are set. Anything else is searched around the trip's start (for a destination or a stop) or around the person (for a start, or when no start is set). It keeps places within 50 km and says `ring: "within 50 km"`, or `ring: "anywhere"` when there are none. When the app has neither the person's location nor a start, Mate asks where they are starting from. A search can ask for places with wheelchair-accessible parking only, and it leaves out closed places and transit stops.
 
 The `reply` tool puts Mate's message and its questions on one card, with places to tap or answers to type, and ends the turn. `update_trip` records what has been settled and checks the route and its times. `show_trip` shows either the times card or the trip to start, and the code picks which card.
 
@@ -280,7 +280,7 @@ Messages stay in Postgres until the person deletes them with "Start over" or "De
 
 ## Evaluation
 
-The 14 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording.
+The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording.
 
 - `npm test` runs them against a fake model, where a right answer passes and a wrong one fails.
 - `npm run eval` runs them against the actual models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money, and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. It waits 5 seconds between runs (`EVAL_PAUSE_MS`), so a rate limit is less likely to count against a model.
