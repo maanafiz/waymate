@@ -63,6 +63,12 @@ export interface RouteResult {
   totalMinutes: number
 }
 
+/** When to leave to arrive at `arriveAt`: the drive plus the stay at each stop. */
+export function leaveTimeFor(arriveAt: Date, route: RouteResult) {
+  const stays = route.legs.reduce((sum, leg) => sum + (leg.plannedMinutes ?? 0), 0)
+  return new Date(arriveAt.getTime() - (route.totalMinutes + stays) * 60000)
+}
+
 export interface Trip {
   id: string
   name: string

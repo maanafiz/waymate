@@ -72,6 +72,10 @@ const originPoint = (o: ApiOrigin, fallback: RoutePoint): RoutePoint =>
     ? { label: o.label ?? fallback.label, lat: o.lat, lng: o.lng, ...((o.gps ?? fallback.gps) && { gps: true }) }
     : fallback
 
+/** A preview knows nothing of stop times: they come from the request. The last leg is the destination. */
+const previewLegs = (req: TripRequest, legs: ApiLeg[]) =>
+  legs.map((l, i) => toLeg(l, i < legs.length - 1 ? (l.plannedMinutes ?? req.stops[i]?.minutes) : undefined))
+
 function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin, path: Route["path"], totalKm: number, totalMinutes: number): Route {
   const last = legs.at(-1)?.stop
   return {
@@ -79,8 +83,7 @@ function toRoute(id: string, req: TripRequest, legs: ApiLeg[], origin: ApiOrigin
     origin: originPoint(origin, req.from),
     destination: last ?? req.to,
     path,
-    // A preview knows nothing of stop times: they come from the request. The last leg is the destination.
-    legs: legs.map((l, i) => toLeg(l, i < legs.length - 1 ? (l.plannedMinutes ?? req.stops[i]?.minutes) : undefined)),
+    legs: previewLegs(req, legs),
     totalKm,
     totalMinutes,
     arriveBy: req.arriveBy,
@@ -133,7 +136,7 @@ async function preview(req: TripRequest): Promise<ApiPreview> {
 export const httpTripService: TripService = {
   async findRoute(req) {
     const p = await preview(req)
-    return { legs: p.legs.map((l) => toLeg(l)), totalMinutes: p.totalMinutes }
+    return { legs: previewLegs(req, p.legs), totalMinutes: p.totalMinutes }
   },
 
   async getDrivingRoute(req) {
