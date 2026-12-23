@@ -106,10 +106,7 @@ Architectural rules that hold across the system:
 
 - **One composition root.** `createApp(deps)` wires every module; `deps.ts` builds the real dependencies, and tests pass in fakes.
 - **Isolated features.** Modules never import each other, which 9 dependency-cruiser rules enforce. The agent reaches trips only through a shared port.
-- **Each module deletes its own data.** Trips deletes trips, and the agent deletes its chat messages, run records and drafts. Delete my data passes one transaction into both, as a single unit of work.
 - **Secrets stay server-side.** Only the server holds the Google and AI keys; the browser has its own restricted map key.
-- **Honest demo aids.** Simulated GPS and forced alerts exist for demos and are labelled on screen.
-- **Hosting.** Vercel hosts the live site and serves the API from `src/app.ts`. Each production build migrates the database into its own `waymate` schema.
 
 ## 4. Agent architecture
 
