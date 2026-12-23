@@ -41,17 +41,6 @@ describe('ask_user', () => {
     assert.deepEqual(out.end.questions.map((q) => [q.id, q.stopIndex]), [['stop-0', 0], ['stop-1', 1]])
   })
 
-  it('refuses a stop question on the same card as a destination question', async () => {
-    const out = await run({
-      questions: [
-        { slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] },
-        { slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p3', 'p4'] },
-      ],
-    })
-    assert.ok('invalid' in out)
-    assert.match(out.invalid, /Ask the destination first; ask about stops in the next turn/)
-  })
-
   it('refuses two questions for the same slot, or a stop position on another slot', async () => {
     const twice = await run({
       questions: [

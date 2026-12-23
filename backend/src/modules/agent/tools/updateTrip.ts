@@ -21,6 +21,10 @@ export const updateTrip = (provider: RouteProvider) =>
       if ('invalid' in next || 'error' in next) return next
       const before = ctx.trip
       ctx.trip = next
+      // A slot it sets is settled, so its open choice is no longer one to ask about.
+      if (changes.start !== undefined) ctx.pending.delete('start')
+      if (changes.destination !== undefined) ctx.pending.delete('destination')
+      if (changes.stops !== undefined) for (const key of ctx.pending.keys()) if (key.startsWith('stop:')) ctx.pending.delete(key)
       try {
         return { output: await checkTrip(next, ctx, provider) }
       } catch (err) {

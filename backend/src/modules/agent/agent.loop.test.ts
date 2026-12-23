@@ -156,7 +156,7 @@ describe('tool loop', () => {
       const [, refused] = lastResults(requests[1].messages)
       assert.equal(refused.isError, true, guess.name)
       assert.match(String(refused.output), /Place id "p1" comes from a result you have not seen yet/, guess.name)
-      assert.deepEqual(reply.parts, [{ type: 'text', text: 'Which one?' }], guess.name)
+      assert.deepEqual(reply.parts[0], { type: 'text', text: 'Which one?' }, guess.name)
     }
   })
 
@@ -261,8 +261,57 @@ describe('tool loop', () => {
     let streamed = ''
     const reply = await agent.chat('u1', request(), { onText: (t) => (streamed += t) })
     assert.equal(streamed, 'Let me look.\n\nTwo malls.')
-    assert.deepEqual(reply.parts, [{ type: 'text', text: streamed }])
-    assert.equal(saved[1].content, streamed)
+    assert.deepEqual(reply.parts[0], { type: 'text', text: streamed })
+    assert.ok(saved[1].content.startsWith(streamed))
+  })
+
+  describe('choices the model leaves open', () => {
+    it('shows them as a card below its words, and logs that code did it', async () => {
+      // Two malls, then words only: the production slip, where the text promised options and no card came.
+      const { llm } = scriptedLlm({ toolCalls: [search()] }, { text: 'Please choose a mall from the options below.' })
+      const { agent, runs } = setup(llm)
+      const reply = await agent.chat('u1', request({ location: here }))
+      assert.deepEqual(reply.parts[0], { type: 'text', text: 'Please choose a mall from the options below.' })
+      const card = reply.parts[1]
+      assert.ok(card?.type === 'place-choices')
+      assert.deepEqual(card.questions.map((q) => [q.slot, q.question, q.places.map((p) => p.placeId)]), [['destination', 'Which mall?', ['g1', 'g2']]])
+      assert.equal(runs[0].outcome, 'asked')
+      assert.deepEqual(runs[0].toolCalls.map((c) => c.name), ['search_places', 'code_card'])
+    })
+
+    it('leaves them to the model when it asks with ask_user', async () => {
+      const { llm } = scriptedLlm({ toolCalls: [search()] }, { toolCalls: [call('ask_user', { questions: [{ slot: 'destination', question: 'Which one?', placeIds: ['p1', 'p2'] }] })] })
+      const { agent, runs } = setup(llm)
+      const reply = await agent.chat('u1', request({ location: here }))
+      assert.equal(reply.parts.length, 1)
+      assert.ok(reply.parts[0].type === 'place-choices' && reply.parts[0].questions[0].question === 'Which one?')
+      assert.ok(!runs[0].toolCalls.some((c) => c.name === 'code_card'))
+    })
+
+    it('drops a choice once update_trip settles that slot', async () => {
+      const { llm } = scriptedLlm({ toolCalls: [search()] }, { toolCalls: [call('update_trip', { destination: 'p1' })] }, { text: 'Avalon Mall it is.' })
+      const { agent, runs } = setup(llm)
+      const reply = await agent.chat('u1', request({ location: here }))
+      assert.deepEqual(reply.parts, [{ type: 'text', text: 'Avalon Mall it is.' }])
+      assert.equal(runs[0].outcome, 'answered')
+    })
+
+    it('does nothing when the search found one place', async () => {
+      const { llm } = scriptedLlm({ toolCalls: [search('Avalon Mall')] }, { text: 'Found it.' })
+      const { agent } = setup(llm, fakePlaces(async () => [malls[0]]))
+      const reply = await agent.chat('u1', request({ location: here }))
+      assert.deepEqual(reply.parts, [{ type: 'text', text: 'Found it.' }])
+    })
+  })
+
+  it('logs what each search found as counts and codes, never places or words', async () => {
+    const { llm } = scriptedLlm({ toolCalls: [search(), call('search_places', { query: 'fuel', placeIs: 'type', slot: 'stop' })] }, { toolCalls: [call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1', 'p2'] }] })] })
+    const { agent, runs } = setup(llm)
+    await agent.chat('u1', request({ location: here }))
+    const [mall, fuel] = runs[0].toolCalls
+    assert.deepEqual({ ...mall, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null })
+    assert.deepEqual({ ...fuel, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'none', results: 0, note: 'no_route' })
+    assert.ok(!JSON.stringify(runs[0].toolCalls).includes('Mall'))
   })
 
   it(`stops after ${MAX_ROUNDS} model calls`, async () => {

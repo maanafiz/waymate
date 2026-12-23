@@ -13,7 +13,7 @@ export const MAX_KNOWN_PLACES = 10
 /** The most place questions on one card. */
 export const MAX_QUESTIONS = 9
 /** The most stops a trip has. */
-const MAX_STOP_INDEX = 7
+export const MAX_STOP_INDEX = 7
 
 /** Which part of the trip a place is for. */
 export const placeSlot = z.enum(['start', 'destination', 'stop'])
