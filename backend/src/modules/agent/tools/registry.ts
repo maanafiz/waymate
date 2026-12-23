@@ -40,6 +40,8 @@ export interface Tool {
   name: string
   description: string
   parameters: Record<string, unknown>
+  /** Ends the turn when it succeeds (reply, show_trip). Run after the other calls of the same round. */
+  endsTurn?: boolean
   run(args: unknown, ctx: RunContext): Promise<ToolOutcome>
 }
 
@@ -48,6 +50,7 @@ export function defineTool<Args>({
   name,
   description,
   status,
+  endsTurn,
   args,
   run,
 }: {
@@ -55,6 +58,8 @@ export function defineTool<Args>({
   description: string
   /** Shown while it runs. */
   status?: string
+  /** Ends the turn when it succeeds. */
+  endsTurn?: boolean
   args: z.ZodType<Args>
   run(args: Args, ctx: RunContext): Promise<ToolOutcome>
 }): Tool {
@@ -63,6 +68,7 @@ export function defineTool<Args>({
     name,
     description,
     parameters,
+    ...(endsTurn && { endsTurn }),
     async run(raw, ctx) {
       const parsed = args.safeParse(raw)
       if (!parsed.success) return { invalid: z.prettifyError(parsed.error) }
@@ -81,6 +87,8 @@ export function createToolRegistry(tools: Tool[]) {
   return {
     definitions: tools.map(({ name, description, parameters }): ToolDefinition => ({ name, description, parameters })),
     has: (name: string) => byName.has(name),
+    /** True for a tool that ends the turn when it succeeds. */
+    endsTurn: (name: string) => byName.get(name)?.endsTurn === true,
     async run(call: ToolCall, ctx: RunContext): Promise<ToolOutcome> {
       const tool = byName.get(call.name)
       if (!tool) return { invalid: 'There is no tool with that name' }

@@ -47,8 +47,6 @@ export async function runToolLoop(
   },
   stats: LoopStats,
 ): Promise<{ text: string; card?: Part }> {
-  let text = ''
-  const say = (more: string) => (text = (text && more ? `${text}\n\n${more}` : text || more).slice(0, MAX_REPLY))
   const invalid = new Map<string, number>()
   let askedAgain = false
   while (stats.rounds < MAX_ROUNDS) {
@@ -58,18 +56,25 @@ export async function runToolLoop(
     stats.inputTokens += reply.inputTokens
     stats.outputTokens += reply.outputTokens
     if (!reply.toolCalls.length) {
-      // Text alone, though a tool call was required: the same call once more, then give up.
+      // Text alone, though a tool call was required: logged, then the same call once more, then give up.
+      stats.toolCalls.push({ name: 'text_only', ok: false, ms: 0 })
       if (askedAgain) throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
       askedAgain = true
       continue
     }
-    say(reply.text)
 
     messages.push({ role: 'assistant', content: reply.text, toolCalls: reply.toolCalls, providerState: reply.providerState })
     const results: ToolResult[] = []
     // Counted once per model call, so calls made side by side are one attempt.
     const wrong = new Set<string>()
-    for (const call of reply.toolCalls) {
+    // A call that ends the turn runs after the others, so a change made in the same round is never lost.
+    const calls = [...reply.toolCalls.filter((c) => !tools.endsTurn(c.name)), ...reply.toolCalls.filter((c) => tools.endsTurn(c.name))]
+    for (const call of calls) {
+      // An earlier call of this round failed: the model sees why before it ends the turn.
+      if (tools.endsTurn(call.name) && results.some((r) => r.isError)) {
+        results.push({ callId: call.id, name: call.name, isError: true, output: { error: 'not run: fix the failed call first' } })
+        continue
+      }
       // A name we do not know is the model's own words, so it is not logged.
       const entry: AgentRun['toolCalls'][number] = { name: tools.has(call.name) ? call.name : 'unknown', ok: false, ms: 0 }
       stats.toolCalls.push(entry)
@@ -88,11 +93,10 @@ export async function runToolLoop(
         entry.ms = Math.round(performance.now() - calledAt)
       }
       ctx.signal.throwIfAborted()
-      if ('end' in outcome) return { text, card: outcome.end }
-      if ('reply' in outcome) {
-        say(outcome.reply.text)
-        return { text, ...(outcome.reply.card && { card: outcome.reply.card }) }
-      }
+      // The person sees reply's text, or with show_trip what the model wrote in that same round: words from
+      // earlier rounds ("Let me look…") are not shown.
+      if ('end' in outcome) return { text: reply.text.trim().slice(0, MAX_REPLY), card: outcome.end }
+      if ('reply' in outcome) return { text: outcome.reply.text, ...(outcome.reply.card && { card: outcome.reply.card }) }
       const key = tools.has(call.name) ? call.name : ''
       if ('invalid' in outcome) wrong.add(key)
       else invalid.delete(key)

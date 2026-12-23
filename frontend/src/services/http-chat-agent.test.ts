@@ -13,16 +13,16 @@ const stream = (chunks: string[]) =>
   )
 
 const answer = (chunks: string[]) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue(stream(chunks)))
-const send = (onText?: (t: string) => void) => httpChatAgent.send({ conversationId: "c", message: "hi", onText })
+const send = (onStatus?: (t: string) => void) => httpChatAgent.send({ conversationId: "c", message: "hi", onStatus })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe("httpChatAgent", () => {
-  it("hands over the pieces and returns the final reply, however the network splits them", async () => {
-    answer(['event: delta\ndata: {"text":"Whi', 'ch "}\n\nevent: delta\ndata: {"text":"mall?"}\n', '\nevent: done\ndata: {"parts":[]}\n\n'])
-    const pieces: string[] = []
-    await expect(send((t) => pieces.push(t))).resolves.toEqual({ parts: [] })
-    expect(pieces).toEqual(["Which ", "mall?"])
+  it("hands over status lines and returns the final reply, however the network splits them", async () => {
+    answer(['event: status\ndata: {"text":"Sear', 'ching…"}\n\nevent: status\ndata: {"text":"Checking…"}\n', '\nevent: done\ndata: {"parts":[]}\n\n'])
+    const lines: string[] = []
+    await expect(send((t) => lines.push(t))).resolves.toEqual({ parts: [] })
+    expect(lines).toEqual(["Searching…", "Checking…"])
   })
 
   it("rejects on an error event", async () => {
@@ -31,7 +31,7 @@ describe("httpChatAgent", () => {
   })
 
   it("rejects when the answer stops before it is done", async () => {
-    answer(['event: delta\ndata: {"text":"Whi"}\n\n'])
+    answer(['event: status\ndata: {"text":"Searching…"}\n\n'])
     await expect(send()).rejects.toMatchObject({ code: "NETWORK" })
   })
 })
@@ -70,13 +70,11 @@ describe("httpChatAgent: what it sends and reads", () => {
     expect(sent().placeChoices).toBeUndefined()
   })
 
-  it("hands over status lines apart from the reply's text", async () => {
+  it("hands over only status lines that are text", async () => {
     answer(['event: status\ndata: {"text":"Searching for places…"}\n\nevent: status\ndata: {"text":5}\n\n', done])
     const onStatus = vi.fn()
-    const onText = vi.fn()
-    await httpChatAgent.send({ conversationId: "c", message: "hi", onStatus, onText })
+    await httpChatAgent.send({ conversationId: "c", message: "hi", onStatus })
     expect(onStatus.mock.calls).toEqual([["Searching for places…"]])
-    expect(onText).not.toHaveBeenCalled()
   })
 
   it("keeps the destination that came with an error", async () => {

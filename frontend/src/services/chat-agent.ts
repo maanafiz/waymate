@@ -25,8 +25,6 @@ export interface ChatAgent {
     /** Places the person just picked on the place choices card. Each is one of `places`. */
     placeChoices?: PlaceChoiceAnswer[]
     signal?: AbortSignal
-    /** Pieces of the reply as they arrive. The resolved reply is the final version. */
-    onText?: (text: string) => void
     /** What Mate is doing, e.g. "Searching for places…". */
     onStatus?: (text: string) => void
   }): Promise<AgentReply>

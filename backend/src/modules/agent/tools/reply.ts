@@ -46,6 +46,7 @@ const args = z
 export const reply = (source: string) =>
   defineTool({
     name: 'reply',
+    endsTurn: true,
     description:
       'Say something to the person and ask them questions, all on one card. A turn ends with this or with show_trip. Pass what you say as text and, for questions, one per slot (one per stop): with placeIds the person taps one of those places; without, they type the answer, such as where they are starting or what time. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces; what they type comes as their message. They may reply in words instead.',
     args,

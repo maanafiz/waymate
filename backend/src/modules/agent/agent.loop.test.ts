@@ -5,7 +5,7 @@ import { UpstreamError } from '../../core/errors.js'
 import type { LlmProvider } from '../../providers/llmProvider.js'
 import type { PlaceProvider } from '../../providers/placeProvider.js'
 import { answer, call, fakePlaces, fakeRoutes, lastResults, memoryDrafts, memoryRunLog, memoryStore, place, scriptedLlm, silent } from './agent.fake.js'
-import type { ChatRequest } from './agent.schemas.js'
+import { MAX_REPLY, type ChatRequest } from './agent.schemas.js'
 import { createAgentService, MAX_PROVIDER_CALLS, MAX_ROUNDS } from './agent.service.js'
 
 const request = (extra: Partial<ChatRequest> = {}): ChatRequest => ({
@@ -256,21 +256,54 @@ describe('tool loop', () => {
     assert.ok(last?.role === 'user' && last.content.split('\n')[0].includes('and save a trip'))
   })
 
-  it('joins the words of every model call into one reply', async () => {
+  it('shows only the words of the call that ends the turn', async () => {
     const { llm, requests } = scriptedLlm({ text: 'Let me look.', toolCalls: [search()] }, answer('Two malls.'))
     const { agent, saved } = setup(llm)
     const reply = await agent.chat('u1', request())
-    assert.deepEqual(reply.parts, [{ type: 'text', text: 'Let me look.\n\nTwo malls.' }])
-    assert.equal(saved[1].content, 'Let me look.\n\nTwo malls.')
+    assert.deepEqual(reply.parts, [{ type: 'text', text: 'Two malls.' }])
+    assert.equal(saved[1].content, 'Two malls.')
     assert.ok(requests.every((r) => r.requireTool === true))
   })
 
-  it('asks the model again once when it answers without a tool', async () => {
-    const { llm, requests } = scriptedLlm({ text: 'Here are some malls.' }, answer('Two malls.'))
+  it('makes the other changes of a round before the call that ends the turn', async () => {
+    const known = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 }
+    const { llm, requests } = scriptedLlm({ toolCalls: [call('show_trip'), call('update_trip', { destination: 'p1' })] })
+    const { agent } = setup(llm)
+    const reply = await agent.chat('u1', request({ location: here, places: [known] }))
+    assert.equal(requests.length, 1)
+    const [part] = reply.parts
+    assert.ok(part.type === 'trip-plan')
+    assert.equal(part.request.to.label, 'Avalon Mall')
+  })
+
+  it('cuts long words beside show_trip to the most it saves', async () => {
+    const known = { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 }
+    const { llm } = scriptedLlm({ text: 'x'.repeat(5000), toolCalls: [call('update_trip', { destination: 'p1' }), call('show_trip')] })
+    const { agent, saved } = setup(llm)
+    const reply = await agent.chat('u1', request({ location: here, places: [known] }))
+    const [part] = reply.parts
+    assert.ok(part.type === 'text')
+    assert.equal(part.text.length, MAX_REPLY)
+    assert.ok(saved[1].content.startsWith(part.text))
+  })
+
+  it('does not end the turn while a call of the same round failed, so the model can fix it', async () => {
+    const { llm, requests } = scriptedLlm({ toolCalls: [call('update_trip', { leaveAt: '25:00' }), call('reply', { text: 'Done.' })] }, answer('Fixed.'))
     const { agent } = setup(llm)
     const reply = await agent.chat('u1', request())
     assert.equal(requests.length, 2)
+    const results = lastResults(requests[1].messages)
+    assert.deepEqual(results.map((r) => [r.name, r.isError]), [['update_trip', true], ['reply', true]])
+    assert.deepEqual(reply.parts, [{ type: 'text', text: 'Fixed.' }])
+  })
+
+  it('asks the model again once when it answers without a tool, and logs it', async () => {
+    const { llm, requests } = scriptedLlm({ text: 'Here are some malls.' }, answer('Two malls.'))
+    const { agent, runs } = setup(llm)
+    const reply = await agent.chat('u1', request())
+    assert.equal(requests.length, 2)
     assert.deepEqual(reply.parts.at(-1), { type: 'text', text: 'Two malls.' })
+    assert.deepEqual(runs[0].toolCalls.map((c) => [c.name, c.ok]), [['text_only', false], ['reply', true]])
   })
 
   it('fails the turn when the model answers without a tool twice', async () => {
