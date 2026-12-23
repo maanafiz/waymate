@@ -17,7 +17,7 @@ The brief lists acceptance scenarios. This table shows how Waymate handles each 
 | While you drive, the map follows your actual GPS position. After 3 readings off the route, the app tells you and finds a new route, at most once every 30 seconds. | Disruption | Done |
 | For demos, a "Then" button moves a simulated position to the next step, and a Simulation panel can force alerts such as off route or GPS lost. The app labels both as demos. | Disruption (simulated) | Done |
 
-You can also plan a trip by hand in the Add Trip form, and delete past trips from History, with Undo. "Start over" deletes one chat and its draft trip. "Delete my data" removes everything, but it is turned off on the public demo. I did not build personalization, such as a saved home address.
+You can also plan a trip by hand in the Add Trip form, and delete past trips from History, with Undo. "Start over" deletes one chat and its draft trip. "Delete my data" removes everything except the account row, but it is turned off on the public demo. I did not build personalization, such as a saved home address.
 
 ## Advanced capabilities
 
