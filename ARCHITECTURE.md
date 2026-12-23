@@ -114,9 +114,10 @@ Mate is one feature module with one rule: the model can act on the outside world
 
 ```mermaid
 flowchart LR
+  Api(["POST /api/chat (SSE)"])
   subgraph AgentModule["Agent module"]
-    Turn["Turn"]
-    Loop["Loop"]
+    Turn["agent.service"]
+    Loop["agent.loop"]
     subgraph Tools["Tool registry"]
       direction TB
       Search["search_places"] ~~~ Update["update_trip"] ~~~ Reply["reply"] ~~~ Show["show_trip"]
@@ -129,6 +130,7 @@ flowchart LR
     LlmP["LLM"] ~~~ PlaceP["Place"] ~~~ RouteP["Route"]
   end
 
+  Api --> Turn
   Turn --> Loop
   Turn -- "load, save, log" --> DB
   Loop --> LlmP
@@ -137,11 +139,13 @@ flowchart LR
   Search --> PlaceP
   Planning --> RouteP
 
+  classDef api fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Turn,Loop,Search,Update,Reply,Show,Planning agent
+  class Api api
   class DB data
   class PlaceP,RouteP google
   class LlmP openai
@@ -152,8 +156,8 @@ flowchart LR
 | Block | What it does | Code |
 | --- | --- | --- |
 | **Agent module** | | |
-| Turn | Handles `POST /api/chat` (SSE): loads the last 10 messages and the draft, looks up the street address of the start, runs the loop, then saves the draft and the chat and logs the run. Only answered turns are saved | `agent.routes`, `agent.service` |
-| Loop | Calls the model round by round with the agent-6 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
+| `agent.service` | Runs one turn of `POST /api/chat` (SSE): loads the last 10 messages and the draft, looks up the street address of the start, runs the loop, then saves the draft and the chat and logs the run. Only answered turns are saved | `agent.routes`, `agent.service` |
+| `agent.loop` | Calls the model round by round with the agent-6 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
 | Tool registry | The allow-list of four tools; checks every call against its schema. The tools are in the table below | `tools/` |
 | Place registry and planning | Gives places short ids (p1, p2) for one turn, merges trip changes, works out times and routes each drive once per turn | `placeRegistry`, `tripDraft`, `tripPlanning` |
 | **PostgreSQL** | | |
