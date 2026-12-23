@@ -1,6 +1,6 @@
 # Waymate security and privacy note
 
-*Presented by Mirza. Code as of develop @ 63f480e (prompt agent-6), December 2026.*
+*Presented by Mirza. Code as of December 23, 2026 (prompt agent-6).*
 
 ## 1. Summary
 
@@ -38,7 +38,7 @@ The run log holds counts and codes only, with no message text, place names or po
 
 Two outside services see data. Google gets coordinates and search text, so it can find places, look up street addresses and plan routes. The model gets your message, the last 10 messages, your start's street address, and the places found as names and addresses. It never gets coordinates.
 
-OpenAI calls set `store: false`, so the app doesn't ask the Responses API to store the response. Instead, the app resends the history with each call. I use OpenAI's paid API, and its terms say API data isn't used for training by default.
+OpenAI calls set `store: false`, so the app doesn't ask the Responses API to store the response. Instead, the app resends the history with each call. I use OpenAI's paid API, and its terms say API data isn't used for training by default. `store: false` doesn't stop OpenAI from keeping API data for a limited time for abuse monitoring, under its own terms.
 
 The demo runs on Gemini's free tier, where Google may use prompts and replies to improve its products. Actual users would need Gemini's paid tier.
 
@@ -94,7 +94,7 @@ Each server instance keeps its counters in its own memory, so Vercel instances d
 People can delete one chat, one trip or everything, from inside the app.
 
 - Start over (`DELETE /api/chat/:conversationId`) permanently deletes the chat's messages, its draft and its run rows. Trips you already started stay in History.
-- Deleting a trip in History hides it, and Undo brings it back (`POST /api/trips/:id/restore`).
+- Deleting a trip in History hides it, and Undo brings it back (`POST /api/trips/:id/restore`). The row is only removed for good by Delete my data.
 - Delete my data (`DELETE /api/me/data`) removes every trip (hidden ones too), draft, message and run row in one transaction. It's off on the public demo, where it returns 403, and only local development turns it on.
 
 Every delete only touches the current user's data, and it's safe to repeat.
@@ -114,3 +114,4 @@ These are the gaps I know about today.
 - There's no retention job yet, so nothing expires.
 - There's no row-level security, and the app's database role also runs migrations. Keeping users apart rests on code that filters by user id.
 - I store full-precision location for GPS starts and reroutes.
+- On the public demo, a started trip can only be hidden, not removed for good, because Delete my data is off there.

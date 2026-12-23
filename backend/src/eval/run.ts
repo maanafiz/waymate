@@ -14,7 +14,7 @@ import { scriptedLlm } from '../modules/agent/agent.fake.js'
 import { PROMPT_VERSION } from '../modules/agent/agent.prompts.js'
 import type { LlmProvider } from '../providers/llmProvider.js'
 import { CASES, type EvalCase } from './cases.js'
-import { measures, report, type ModelResults, type Price } from './report.js'
+import { measures, report, type ModelResults, type Price, type ReportMeta } from './report.js'
 import { runCase, type RunResult } from './runner.js'
 
 /** US dollars per million tokens, standard paid tier, looked up 2026-12-22. */
@@ -23,10 +23,14 @@ const PRICES: Record<string, Price> = {
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   'gpt-6-luna': { input: 0.1, output: 0.5 },
 }
-const PRICE_NOTE =
-  'standard paid tier per million tokens, looked up 2026-12-22: 3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing); ' +
-  '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page); ' +
-  'GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing).'
+/** Where each price came from. The report lists only the models in the run. */
+const PRICE_SOURCES: Record<string, string> = {
+  'gemini-3.1-flash-lite': '3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing)',
+  'gemini-3.5-flash-lite': '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page)',
+  'gpt-6-luna': 'GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing)',
+}
+const priceNote = (models: string[]) =>
+  `standard paid tier per million tokens, looked up 2026-12-22: ${models.map((m) => PRICE_SOURCES[m] ?? `${m} no price set`).join('; ')}.`
 
 const fake = process.argv.includes('--fake')
 const list = (value: string | undefined) => value?.split(',').map((v) => v.trim()).filter(Boolean)
@@ -92,7 +96,14 @@ const full = !only && !process.env.EVAL_MODELS && !process.env.EVAL_RUNS
 const folder = new URL('../../../docs/evaluation/', import.meta.url)
 mkdirSync(folder, { recursive: true })
 const name = full ? 'results' : 'partial'
-const meta = { date: new Date().toISOString().slice(0, 10), promptVersion: PROMPT_VERSION, runs, price: PRICE_NOTE, prices: PRICES }
+const ran = all.map(({ model }) => model)
+const meta: ReportMeta = {
+  date: new Date().toISOString().slice(0, 10),
+  promptVersion: PROMPT_VERSION,
+  runs,
+  price: priceNote(ran),
+  prices: Object.fromEntries(ran.filter((m) => PRICES[m]).map((m) => [m, PRICES[m]])),
+}
 writeFileSync(new URL(`${name}.md`, folder), report(cases, all, meta))
 writeFileSync(new URL(`${name}.json`, folder), `${JSON.stringify({ ...meta, models: all }, null, 2)}\n`)
 console.log(`\nWritten: docs/evaluation/${name}.md and ${name}.json`)

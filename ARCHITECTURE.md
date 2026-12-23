@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of develop @ 63f480e (prompt agent-6), December 2026.*
+*Architecture overview, presented by Mirza. Code as of December 23, 2026 (prompt agent-6).*
 
 ## 1. Summary
 
@@ -78,7 +78,7 @@ On the backend, `createApp(deps)` is the composition root, the one place where a
 
 The shared core handles what every request needs. It gives each request an id and writes one log line for it. Login is a stubbed demo user, and rate limits count per user. Every error has the same shape, and the API docs are generated from the validation schemas the routes use to check their input. A tool called dependency-cruiser checks 9 import rules. Features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
 
-In the database, `trips` holds started trips and also Mate's trip drafts, which the trip list hides. `trip_stops` holds the stops and the legs of the drive, and `chat_messages` holds the chat. `agent_runs` holds counts for each turn, but never any text. Google provides places, addresses and routes, and Gemini or OpenAI runs Mate. The server keys never reach the browser, which has its own browser key. Vercel serves the API from `src/app.ts`, and each production build migrates the database into its own `waymate` schema.
+In the database, `trips` holds started trips and also Mate's trip drafts, which the trip list hides. `trip_stops` holds the stops and the legs of the drive, and `chat_messages` holds the chat. `agent_runs` holds counts for each turn, but never any text. The "Tables" section of [`backend/README.md`](backend/README.md#tables) lists the whole schema: there are no sessions or preferences tables, and `agent_runs` holds the events I use to evaluate live turns, one row per turn that reached the model. Google provides places, addresses and routes, and Gemini or OpenAI runs Mate. The server keys never reach the browser, which has its own browser key. Vercel serves the API from `src/app.ts`, and each production build migrates the database into its own `waymate` schema.
 
 ## 4. Agent architecture
 
@@ -87,14 +87,17 @@ Mate is one feature module with one rule: the model can act on the outside world
 ```mermaid
 flowchart TD
   subgraph AgentModule["Agent module"]
-    Api["agent.routes<br/>POST /api/chat (SSE)"]
-    Service["agent.service<br/>one turn: load, run, save, log"]
-    Prompts["agent.prompts<br/>SYSTEM_PROMPT, CONTEXT line (agent-6)"]
-    Loop["agent.loop<br/>model rounds (6 max, 2 repairs)"]
-    Registry["Tool registry<br/>allow-list, schema check"]
-    Tools["4 tools<br/>search_places, reply,<br/>update_trip, show_trip"]
-    Ids["Place registry<br/>short ids (p1, p2)"]
-    Planning["Trip draft and planning<br/>merge, times, route once"]
+    direction LR
+    Service["agent.routes + agent.service<br/>POST /api/chat (SSE)<br/>one turn: load, run, save, log"]
+    Loop["agent.loop + agent.prompts<br/>agent-6, 6 rounds max, 2 repairs"]
+    subgraph ToolSet["Tool registry: allow-list, schema check"]
+      direction TB
+      Search["search_places<br/>finds places; code picks where to look"]
+      Update["update_trip<br/>records the trip, then checks it"]
+      Reply["reply<br/>words and questions on one card<br/>ends the turn"]
+      Show["show_trip<br/>code picks the card<br/>ends the turn"]
+    end
+    Planning["Place registry + trip planning<br/>short ids (p1, p2), merge,<br/>times, route once"]
   end
   subgraph PortsStores["Ports and stores"]
     Drafts["Trip draft store<br/>trips row (status: draft)"]
@@ -107,21 +110,18 @@ flowchart TD
     RouteP["RouteProvider<br/>Google Routes"]
   end
 
-  Api --> Service
-  Service --> Prompts
   Service --> Loop
-  Service --> Ids
+  Service -- "ids, drive up front" --> Planning
   Service -- "load, save" --> Drafts
   Service -- "last 10, append" --> Chat
   Service -- "counts only" --> Runs
   Service -- "address" --> PlaceP
-  Service -- "drive up front" --> Planning
   Loop --> LLM
-  Loop --> Registry
-  Registry --> Tools
-  Tools --> Ids
-  Tools -- "merge, route" --> Planning
-  Tools -- "search" --> PlaceP
+  Loop --> ToolSet
+  Search -- "short ids" --> Planning
+  Update -- "merge, route" --> Planning
+  Show -- "times" --> Planning
+  Search -- "search" --> PlaceP
   Planning --> RouteP
 ```
 
@@ -240,6 +240,8 @@ A model call must start answering within 10 s and finish within 30 s, unless the
 
 Model calls retry once. Left at their defaults, the Gemini SDK (Google's client library) would try five times and the OpenAI SDK three. Google calls retry once on a network, rate-limit or server error, but never on a bad request. If a tool still fails in one of those ways, the loop runs it one more time itself, without asking the model.
 
+Creating a trip and starting Mate's draft are idempotent, so a retried request never saves a trip twice. Each request carries a `clientRequestId`, unique per user in the database: a repeat gets the first trip back with a 200, a reused id with a different trip gets `409 IDEMPOTENCY_KEY_REUSED`, and when two copies race, the loser returns the winner's trip.
+
 The server routes a trip only once both the start and destination are set, and it routes the same drive only once per turn, however often the tools ask. Routing up front costs one Routes call on those turns, and the tools reuse it. In return, it saves a model round whenever someone asks about the drive.
 
 The model must call a tool every round. If it answers with text alone, the server logs it and asks once more, within the 6 rounds. A second text-only answer ends the turn with an error. This way every answer comes from a checked tool.
@@ -250,14 +252,16 @@ I timed the eval run on 2026-12-23: 14 cases, 5 runs each, per model. Google was
 
 | Measure | gemini-3.5-flash-lite | gpt-6-luna |
 | --- | --- | --- |
-| Response time, median / p95 | 5.6 s / 12.4 s | 2.2 s / 4.2 s |
-| Tokens per turn, in / out | 7,679 / 105 | 8,054 / 154 |
-| Estimated cost per turn | $0.0026 | $0.0009 |
+| Response time, median / p95 | 6.9 s / 12.4 s | 2.2 s / 4.2 s |
+| Tokens per turn, in / out | 9,220 / 126 | 8,054 / 154 |
+| Estimated cost per turn | $0.0031 | $0.0009 |
 | Turns ending in a provider error | 15 of 70 (21%) | 0 of 70 |
 
 The median is the time of the middle turn, and p95 means 95 of every 100 turns finished within that time.
 
-GPT was faster and cheaper: it answered about 2.5 times faster, at about a third of the cost per turn. Gemini was often unavailable. Of its 15 errors, 7 were "busy" replies (503), 6 were rate limits (429) and 2 were timeouts.
+Gemini's time, token and cost figures cover only its 55 completed turns, because its failed turns ended early and would make it look faster and cheaper. Over all 70 runs, Gemini's median was 5.6 s, with 7,679 / 105 tokens and $0.0026 per turn. All 70 GPT turns completed.
+
+GPT was faster and cheaper: it answered about 3 times faster, and cost under a third as much per completed turn. Gemini was often unavailable. Of its 15 errors, 7 were "busy" replies (503), 6 were rate limits (429) and 2 were timeouts.
 
 Most of the cost is input, because each round resends the prompt, the tool definitions and the conversation. Input outweighs output by more than 50 to 1.
 
@@ -268,6 +272,14 @@ The costs are estimates from list prices I looked up on 2026-12-22. The gemini-3
 I test what the code does with the model's choices, and then I score the choices the actual model makes. In tests, fake model and Google services make every run repeatable and free.
 
 There are 398 automated tests, and all of them pass: 261 backend and 137 frontend. Of the backend tests, 106 cover the agent and 31 cover the eval.
+
+The tests fall into the three layers the brief asks for:
+
+- Unit tests check logic that always gives the same answer for the same input, mostly planning. Examples are `placeRegistry.test.ts`, the local time checks in `tripPlanning.test.ts`, `trips.mapper.test.ts` and `polyline.test.ts`, and in the frontend `routeTracking.test.ts` and `tripProgress.test.ts`.
+- Integration tests check the tools and the API. The tool tests in `tripPlanning.test.ts`, `agent.loop.test.ts` and `tools/reply.test.ts` run each tool with a scripted model and fake Google services. Route tests such as `places.routes.test.ts` start the Express app on a spare port and call it over HTTP. The two `*.db.test.ts` files run against an actual Postgres database, but only when `TEST_DATABASE_URL` is set.
+- The closest thing to end-to-end tests are the scripted full conversations, such as `placeChoices.test.ts`, and the frontend component tests, which render React components with Testing Library in a simulated browser (jsdom).
+
+There are no browser end-to-end tests, because I don't use Playwright or Cypress.
 
 In scripted conversations, the fake model plays back fixed replies. The tests then check which card shows, what gets saved, which ids are refused and which limit stops the turn. One test walks through a whole conversation, from finding places to the trip card.
 
