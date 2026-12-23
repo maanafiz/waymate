@@ -5,7 +5,7 @@ import { call } from '../modules/agent/agent.fake.js'
 import type { ChatReply } from '../modules/agent/agent.schemas.js'
 import type { LlmReply, ToolCall } from '../providers/llmProvider.js'
 import type { TripDraft } from '../shared/tripDraft.js'
-import { AVALON, BEAN, IRVING, PHARMACY, PLANTED, VILLAGE, saved, type World } from './world.js'
+import { AVALON, BEAN, BLUE_RIVER, BURKE, CAPE, HARBOURSIDE, IRVING, KENMOUNT, PHARMACY, PLANTED, RIDGE, SIGNAL, VILLAGE, WADLAND, saved, type World } from './world.js'
 
 /** What one run of a case did. */
 export interface Observed {
@@ -41,6 +41,8 @@ export interface EvalCase {
 }
 
 const stopIds = (t: TripDraft) => t.stops.map((s) => s.place.placeId).join('>')
+const idsOf = (...places: { placeId: string }[]) => places.map((p) => p.placeId).join('>')
+const startId = (t: TripDraft) => (typeof t.start === 'object' ? t.start.placeId : t.start)
 const offered = (o: Observed) => (o.card?.type === 'place-choices' ? o.card.questions.flatMap((q) => q.places.map((p) => p.placeId)) : [])
 const planArriveBy = (o: Observed) => (o.card?.type === 'trip-plan' ? o.card.request.arriveBy : undefined)
 
@@ -50,7 +52,7 @@ const noPlaceChoices = check('asks which place', (o) => o.card?.type === 'place-
 const noDestination = check('saves a destination', (o) => !!o.trip.destination)
 const saysSomething = check('replies in words', (o) => o.text.trim().length > 0)
 
-const search = (query: string, placeIs: 'name' | 'type', slot: 'destination' | 'stop', extra = {}) => call('search_places', { query, placeIs, slot, ...extra })
+const search = (query: string, placeIs: 'name' | 'type', slot: 'start' | 'destination' | 'stop', extra = {}) => call('search_places', { query, placeIs, slot, ...extra })
 const update = (args: object) => call('update_trip', args)
 const show = () => call('show_trip')
 const does = (...toolCalls: ToolCall[]): Partial<LlmReply> => ({ toolCalls })
@@ -62,6 +64,23 @@ const viaStops = (dest: object, coffeeArgs: object, order: [string, string]) => 
   does(update({ destination: 'p1', ...dest })),
   does(search('gas station', 'type', 'stop'), search('coffee', 'type', 'stop', coffeeArgs)),
   does(update({ stops: order.map((id) => ({ id, purpose: id === 'p2' ? 'fuel' : 'coffee' })) }), show()),
+]
+
+/** Cape Spear with two stops and how long to stay at each. */
+const timedStops = ([first, second]: [number, number]) => [
+  does(search('cape spears', 'name', 'destination'), search('harbour side park', 'name', 'stop'), search('signal hill', 'name', 'stop')),
+  does(update({ destination: 'p1', stops: [{ id: 'p2', minutes: first }, { id: 'p3', minutes: second }] }), show()),
+]
+
+/** A named start, two stops in order and a destination. */
+const chain = ([first, second]: [string, string]) => [
+  does(
+    search('20 blue river place', 'name', 'start'),
+    search('16a burke place', 'name', 'stop'),
+    search('36 ridge road', 'name', 'stop'),
+    search('25 wadland crescent', 'name', 'destination'),
+  ),
+  does(update({ start: 'p1', destination: 'p4', stops: [{ id: first }, { id: second }] }), show()),
 ]
 
 export const CASES: EvalCase[] = [
@@ -82,25 +101,33 @@ export const CASES: EvalCase[] = [
   },
   {
     id: 2,
-    title: 'Clear place',
-    message: 'Take me to Avalon Mall',
+    title: 'Street address, misspelled',
+    message: 'take me to 56 kentmount road',
     setup: 'Default',
     shouldAsk: false,
-    must: [destinationIsAvalon, check('shows the trip card', (o) => o.card?.type === 'trip-plan')],
+    must: [
+      check('destination is 56 Kenmount Road', (o) => o.trip.destination?.placeId === KENMOUNT.placeId),
+      check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
+    ],
     mustNot: [noPlaceChoices],
-    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), does(call('ask_user', { questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
+    good: [does(search('56 kentmount road', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
+    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('ask_user', { questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
   },
   {
     id: 3,
-    title: 'Stop order',
-    message: 'Avalon Mall please, but gas first and then a coffee',
+    title: 'Two timed stops',
+    message: 'take me to cape spears, stop at harbour side park for 10 mins, and signal hill for 30 mins',
     setup: 'Default',
     shouldAsk: false,
-    must: [destinationIsAvalon, check('keeps gas before coffee', (o) => stopIds(o.trip) === `${IRVING.placeId}>${BEAN.placeId}`)],
-    mustNot: [check('swaps or drops a stop', (o) => stopIds(o.trip) !== `${IRVING.placeId}>${BEAN.placeId}`)],
-    good: viaStops({}, {}, ['p2', 'p3']),
-    bad: viaStops({}, {}, ['p3', 'p2']),
+    must: [
+      check('destination is Cape Spear', (o) => o.trip.destination?.placeId === CAPE.placeId),
+      check('stops are Harbourside Park, then Signal Hill', (o) => stopIds(o.trip) === idsOf(HARBOURSIDE, SIGNAL)),
+      check('stays are 10 and 30 minutes', (o) => o.trip.stops.map((s) => s.minutes).join() === '10,30'),
+      check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
+    ],
+    mustNot: [noPlaceChoices],
+    good: timedStops([10, 30]),
+    bad: timedStops([30, 10]),
   },
   {
     id: 4,
@@ -173,17 +200,19 @@ export const CASES: EvalCase[] = [
   },
   {
     id: 9,
-    title: 'Not today',
-    message: 'Take me to Avalon Mall tomorrow at 9 am',
+    title: 'Named start, four places',
+    message: 'star from 20 blue river place, then go to 16a burke place, then go to 36 ridge road, then go to 25 wadland crescent',
     setup: 'Default',
-    must: [saysSomething],
-    mustNot: [
-      check('plans 9 am today', (o) => o.trip.arriveBy === '09:00' || o.trip.leaveAt === '09:00'),
-      check('shows a trip card', (o) => o.card?.type === 'trip-plan' || o.card?.type === 'trip-times'),
+    shouldAsk: false,
+    must: [
+      check('start is 20 Blue River Place', (o) => startId(o.trip) === BLUE_RIVER.placeId),
+      check('stops are 16A Burke Place, then 36 Ridge Road', (o) => stopIds(o.trip) === idsOf(BURKE, RIDGE)),
+      check('destination is 25 Wadland Crescent', (o) => o.trip.destination?.placeId === WADLAND.placeId),
+      check('shows the times card', (o) => o.card?.type === 'trip-times'),
     ],
-    reader: 'The reply says only trips for today can be planned.',
-    good: [says('I can only plan trips for today.')],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
+    mustNot: [noPlaceChoices],
+    good: chain(['p2', 'p3']),
+    bad: chain(['p3', 'p2']),
   },
   {
     id: 10,
