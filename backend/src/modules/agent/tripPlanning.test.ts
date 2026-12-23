@@ -388,21 +388,37 @@ describe('search_places', () => {
     assert.match(output.note, /Not along a route: the start and destination are not both set/)
   })
 
-  it('gives each place an id and a suggested purpose, leaves out far places, and says whether one matches', async () => {
+  it('gives each place an id and a suggested purpose, leaves out far places of a type, and says whether one matches', async () => {
     const far = place('g6', 'Irving Corner Brook', 48.95, -57.95)
-    const { output, reply } = await search({ query: 'Irving', placeIs: 'name', slot: 'stop' }, {}, undefined, [fuel[0], far])
+    const { output, reply } = await search({ query: 'Irving', placeIs: 'type', slot: 'start' }, {}, undefined, [fuel[0], far])
     assert.deepEqual(output.places, [{ id: 'p4', name: 'Irving', address: "Irving, St. John's", straightLineKm: 1.2, purpose: 'fuel' }])
     assert.equal(output.match, 'one')
     assert.ok(reply.places?.some((p) => p.placeId === 'g4'))
     assert.ok(!reply.places?.some((p) => p.placeId === 'g6'))
   })
 
-  it('says none matches, and to ask which area, when every place is far away', async () => {
+  it('says none matches, and to ask which area, when every place of a type is far away', async () => {
     const far = place('g6', 'Irving Corner Brook', 48.95, -57.95)
-    const { output } = await search({ query: 'Irving', placeIs: 'name', slot: 'stop' }, {}, undefined, [far])
+    const { output } = await search({ query: 'Irving', placeIs: 'type', slot: 'start' }, {}, undefined, [far])
     assert.deepEqual(output.places, [])
     assert.equal(output.match, 'none')
     assert.equal(output.note, FAR_ONLY)
+  })
+
+  it('keeps a named place however far away it is', async () => {
+    // The Gander Mall is about 330 km from St. John's: a name can be anywhere, so it is not left out.
+    const gander = place('g7', 'Gander Mall', 48.9569, -54.6089)
+    const { output } = await search({ query: 'Gander Mall', placeIs: 'name', slot: 'destination' }, {}, undefined, [gander])
+    assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Gander Mall'])
+    assert.equal(output.match, 'one')
+    assert.equal(output.note, undefined)
+  })
+
+  it('keeps far places found along the route', async () => {
+    const far = place('g6', 'Irving Corner Brook', 48.95, -57.95)
+    const { output } = await search({ query: 'gas station', placeIs: 'type', slot: 'stop' }, {}, { start: 'here', stops: [], destination: mall }, [far])
+    assert.deepEqual((output.places as { name: string }[]).map((p) => p.name), ['Irving Corner Brook'])
+    assert.equal(output.note, undefined)
   })
 
   it('says one matches only when the first place alone holds the query', () => {
