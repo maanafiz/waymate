@@ -11,6 +11,7 @@ import { CallBudgetError, defineTool } from './registry.js'
 export const showTrip = (provider: RouteProvider) =>
   defineTool({
     name: 'show_trip',
+    endsTurn: true,
     description:
       'Show the trip to the person as a card. Use it when update_trip shows nothing missing. It shows the trip times card while a stop has no time or a time they mentioned is vague, otherwise the trip card they can start; a late plan is fine, the card shows how late. Takes nothing: it shows the trip as update_trip left it. Returns nothing now: this ends your turn. Confirmed times come with their next message, already in currentTrip. If the start or destination is not set, a time has passed or there is no driving route, it returns an error: say so and ask what to change.',
     status: 'Checking the trip…',

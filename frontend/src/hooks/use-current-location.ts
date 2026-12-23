@@ -14,6 +14,8 @@ export type CurrentLocation = {
   position: LatLng | null
   /** Horizontal accuracy radius in meters. */
   accuracy: number | null
+  /** When the position was taken, in epoch milliseconds. */
+  fixedAt: number | null
   /** Starts watching the user's position. Call from a user gesture. */
   request: () => void
 }
@@ -37,6 +39,7 @@ export function useCurrentLocation(): CurrentLocation {
   )
   const [position, setPosition] = useState<LatLng | null>(null)
   const [accuracy, setAccuracy] = useState<number | null>(null)
+  const [fixedAt, setFixedAt] = useState<number | null>(null)
   const watchId = useRef<number | null>(null)
 
   const request = useCallback(() => {
@@ -50,6 +53,7 @@ export function useCurrentLocation(): CurrentLocation {
       (pos) => {
         setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude })
         setAccuracy(pos.coords.accuracy)
+        setFixedAt(pos.timestamp)
         setStatus("granted")
       },
       (err) => {
@@ -99,5 +103,5 @@ export function useCurrentLocation(): CurrentLocation {
     []
   )
 
-  return { status, position, accuracy, request }
+  return { status, position, accuracy, fixedAt, request }
 }

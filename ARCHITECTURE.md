@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of main @ 46325a4, the go-live merge of develop 944ef36 (prompt agent-5), December 2026.*
+*Architecture overview, presented by Mirza. Code as of develop @ 9c92477 (prompt agent-6), December 2026.*
 
 ## 1. Summary
 
@@ -37,6 +37,7 @@ flowchart LR
     Agent["Mate agent<br/>chat over SSE"]
     Trips["Trips<br/>add, list, edit, start"]
     PR["Places and routing<br/>search, route preview"]
+    Privacy["Privacy<br/>delete a chat or all my data"]
     Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
   end
 
@@ -55,9 +56,11 @@ flowchart LR
   Core --> Agent
   Core --> Trips
   Core --> PR
+  Core --> Privacy
   Agent -. "trip drafts, via a shared port" .-> Trips
   Agent -- "chat, run log" --> DB
   Trips --> DB
+  Privacy --> DB
   Agent --> Adapters
   Trips --> Adapters
   PR --> Adapters
@@ -66,7 +69,7 @@ flowchart LR
 ```
 
 - **Frontend.** One React page over a full-screen Google map. The driver plans with Mate or the Add Trip form, then drives turn by turn.
-- **Backend.** `createApp(deps)` is the composition root: it wires five modules, trips, places, routing, agent (Mate) and health. `deps.ts` builds the real dependencies; tests pass fakes.
+- **Backend.** `createApp(deps)` is the composition root: it wires six modules, trips, places, routing, agent (Mate), privacy and health. `deps.ts` builds the real dependencies; tests pass fakes.
 - **Shared core.** Each request gets an id and one log line. Login is a stubbed demo user; rate limits count per user. Errors share one shape; API docs come from the routes' validation schemas.
 - **Data.** `trips` holds started trips and Mate's trip drafts, hidden from the trip list. `trip_stops` holds stops and legs, `chat_messages` the chat, `agent_runs` per-turn counts, never text.
 - **Outside services.** Google gives places, addresses and routes; Gemini or OpenAI runs Mate. Server keys never reach the browser, which has its own browser key.
@@ -83,10 +86,10 @@ flowchart TD
   subgraph AgentModule["Agent module"]
     Api["agent.routes<br/>POST /api/chat (SSE)"]
     Service["agent.service<br/>one turn: load, run, save, log"]
-    Prompts["agent.prompts<br/>SYSTEM_PROMPT, CONTEXT line (agent-5)"]
+    Prompts["agent.prompts<br/>SYSTEM_PROMPT, CONTEXT line (agent-6)"]
     Loop["agent.loop<br/>model rounds (6 max, 2 repairs)"]
     Registry["Tool registry<br/>allow-list, schema check"]
-    Tools["4 tools<br/>search_places, ask_user,<br/>update_trip, show_trip"]
+    Tools["4 tools<br/>search_places, reply,<br/>update_trip, show_trip"]
     Ids["Place registry<br/>short ids (p1, p2)"]
     Planning["Trip draft and planning<br/>merge, times, route once"]
   end
@@ -147,8 +150,8 @@ sequenceDiagram
         T->>G: Search or route (8 per turn in all)
         T-->>M: Place ids, no coordinates
     end
-    Note over P,M: Text streams live
-    M-->>S: Final text, or a card
+    Note over P,S: Status lines show live
+    M-->>S: reply or show_trip ends the turn
     S->>DB: Save draft, then chat
     S->>DB: Log run (counts only)
     S-->>P: Full reply and card
@@ -157,8 +160,8 @@ sequenceDiagram
 1. **Context.** We load the last 10 messages and the trip draft. Times set on the times card override earlier chat.
 2. **The drive, up front.** If the trip has a start and destination, code routes it once now. So "how long?" or "will I make it?" needs no tool call.
 3. **One line of facts.** Ahead of the message we add one JSON line: local time, start location, known places, new picks, and the trip with its drive.
-4. **The loop.** The model answers or calls tools. Code validates each call, runs it and returns the result, within the hard limits in section 7.
-5. **The end.** Status lines like "Searching for places…" and the words stream live. The turn ends with plain text or one of three cards: the place-choices card, the times card or the trip card.
+4. **The loop.** The model must call a tool every round (section 8). Code validates each call, runs it and returns the result, within the hard limits in section 7.
+5. **The end.** Status lines like "Searching for places…" show live. Two tools end a turn: `reply` shows words and any questions on one card; `show_trip` shows the times card or the trip card. The person sees only the words that came with that last call, never the model's in-between text.
 6. **Save and log.** We save only answered turns: draft first, then chat. A failed turn saves nothing, so resending is safe. Every turn that reached the model, failures included, logs one `agent_runs` row of counts.
 
 ## 6. Design principles
@@ -178,8 +181,9 @@ We follow five rules. Each moves a decision out of the model into testable code.
    - Far matches: in an area search for a kind of place or a chain, we drop places over 50 km from where we looked. A named place, like the Gander Mall, stays.
    - Which card: `show_trip` takes no arguments. A stop with no time, or a vague time, gets the times card; otherwise the trip card.
    - A failure that may pass: the loop retries the tool once by itself.
+   - The end of a turn: code runs the round's other calls before `reply` or `show_trip` ends it, so no change is lost (Appendix B2).
 
-   Earlier we moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". Our latest change, agent-5, moved the rules that span tools out of the tool descriptions and into the prompt, and added worked examples.
+   Earlier we moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". Our latest change, agent-6, replaced `ask_user` with `reply`. One card now holds Mate's words, places to tap and questions to answer by typing, like the time.
 5. **The person always confirms.** Mate plans; only the person starts a trip.
    Mate has no tool to save or start one. Start on the trip card calls `POST /api/trips/:id/start`, turning the draft into the started trip.
 
@@ -191,7 +195,8 @@ The model can only ask; code checks every request before anything happens.
 - **No guessed places.** Code refuses any place id it never issued. A new id works only after the model has seen the result it came in, so guessing ahead fails.
 - **Four tools, checked arguments.** We check every call against a schema before it runs. An unknown tool or bad argument goes back to the model, at most twice per tool.
 - **Hard limits per turn.** 6 model rounds, 8 Google searches or routes, 25 seconds. A confused model cannot run up time or cost.
-- **Private by default.** The run log never stores what was said or where. We log model errors by status code and error name only, since their text can echo what the person typed.
+- **Private by default.** The run log never stores what was said or where. We log model errors by status code and error name only, since their text can echo what the person typed. For other unexpected errors, we log only the type, code and stack frames.
+- **Deletion on request.** Start over deletes one chat's messages, draft and run rows; started trips stay in History. Delete my data removes every trip, draft, message and run row in one transaction. Until real login lands, it stays off on the public demo, where anyone could wipe the shared demo user.
 
 ## 8. Reliability and cost
 
@@ -200,37 +205,40 @@ Every turn has a time limit and a spending limit. Hitting one ends the turn with
 - **Deadlines.** A model call must start answering within 10 s and finish within 30 s. The turn's 25 s limit wins if it comes first. Each Google call gets 5 s.
 - **Retry once, only when it helps.** Model calls retry once; vendor SDKs would try up to five times. Google calls retry once on a network, rate-limit or server error, never on a bad request. A tool that still fails that way gets one more run from the loop, not the model.
 - **Pay only for what we need.** We route a trip only once the start and destination are both set, and the same drive once per turn, however often tools ask. Routing up front uses one Routes call on such turns, which the tools then reuse. It saves a model round whenever someone asks about the drive.
-- **No vendor lock-in.** One setting switches between Gemini and OpenAI, with no other code changes. Both adapters pass the same contract test.
+- **Always a tool, never loose text.** The model must call a tool every round. If it answers with text alone, we log it and ask once more, within the 6 rounds; a second time ends the turn with an error. So every answer comes from a tool that code checks.
+- **No vendor lock-in.** One setting switches between Gemini, the default (gemini-3.5-flash-lite), and OpenAI, with no other code changes. Both adapters pass the same contract test.
 
 ## 9. How we know it works
 
-We test what code does with the model's choices. Fake model and Google services make every run repeatable and free.
+We test what code does with the model's choices, then score the real model's choices. In tests, fake model and Google services make every run repeatable and free.
 
-- **342 automated tests, all passing.** 226 are backend and 116 frontend; 106 cover the agent.
+- **380 automated tests, all passing.** 261 are backend and 119 frontend; 106 cover the agent and 31 the eval cases.
 - **Scripted conversations.** The fake model plays back fixed replies. Tests check which card shows, what is saved, which ids are refused and which limit stops the turn. One test walks a whole conversation, from places to the trip card.
-- **A versioned prompt.** Tests pin the prompt and all four tool descriptions word for word, so every change is deliberate. Every turn records the prompt version, now agent-5.
+- **A versioned prompt.** Tests check its shape: exactly four tools, their fields, and only the CONTEXT keys the app sends. Every turn and every eval report records the prompt version, now agent-6.
 - **A run log for live behaviour.** Each `agent_runs` row records how the turn ended: answered, asked, proposed, timeout, limit and others. Each search adds its match, result count and note code, but never names or places. So we can compare prompt versions on cost, speed and failure rate.
+- **An eval of the live model.** 14 one-message cases, from an unclear place to a planted instruction, check what Mate did. That means the card, the saved trip and the tool calls, never the wording. In `npm test`, a right and a wrong fake answer per case show each case's checks can both pass and fail.
+- **One command to run it.** `npm run eval` runs each case 5 times on two real models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
 - **Architecture checks.** dependency-cruiser (an import-rule checker) enforces 9 rules and finds no violations today. For example, features never import each other.
 
 ## 10. What's next
 
-The code is well tested; next we measure the model's judgement and close the gaps drivers will notice.
+The code is well tested and the model has a first eval. Next we widen the eval and close the gaps drivers will notice.
 
-- **An evaluation set.** Tests prove the code; only real requests against the live model show whether it picks the right places and times. We would score each run on the final trip draft.
+- **A wider eval.** Today's 14 cases are one message each. Multi-turn conversations would show more of the model's judgement.
 - **Opening hours and fuel types.** "Is it open?" is a driver's first question, and today Mate says it doesn't know.
-- **Draft expiry and chat retention.** Saved chats hold personal data, and nothing expires today, unstarted drafts included.
+- **Draft expiry and chat retention.** Saved chats hold personal data. People can now delete them, but nothing expires by itself, unstarted drafts included.
 - **Editing a started trip.** Plans change on the road, but today Mate works only on the draft, before Start.
 
 Known risks:
 
-- **Vendor drift.** A model update can change behaviour without warning. Until the eval exists, the run log shows failures, not plan quality.
+- **Vendor drift.** A model update can change behaviour without warning. The eval shows it. It calls paid models, so we run it by hand, not in `npm test`.
 - **Login is stubbed.** Every request acts as one demo user today. Data and rate limits are keyed by user, but real login must land before real users.
 - **Google cost grows with use.** One turn can make up to 8 Places or Routes calls, plus one address lookup. The turn budget and chat rate limit cap the worst case.
 
 
 ## Appendix A. What the prompt tells the model
 
-The prompt keeps only judgement: which tool to call next, and what to say. Code does the rest. These charts follow the prompt text (version agent-5, about 480 words in 7 short sections), not the code.
+The prompt keeps only judgement: which tool to call next, and what to say. Code does the rest. These charts follow the prompt text (version agent-6, about 470 words in 7 short sections), not the code.
 
 ### A1. Main workflow
 
@@ -241,7 +249,7 @@ flowchart TD
   Search["search_places for each place"]
   Match{"How many matches?"}
   Record["Record it with update_trip"]
-  Ask["Ask on one ask_user card"]
+  Ask["Ask on one reply card"]
   None["Say so, retry, or ask area"]
   StartQ{"Start not set?"}
   AskStart["Ask where they're starting"]
@@ -262,7 +270,7 @@ flowchart TD
   Show --> Person
 ```
 
-The model settles places in order: start, destination, then stops. Choices go on one tap card, never as a list in the text. The model cannot save or start a trip; only the person can.
+The model settles places in order: start, destination, then stops. It asks about every choice it can on one reply card, where the person taps a place or types an answer. The model cannot save or start a trip; only the person can.
 
 ### A2. Questions, changes and failures
 
@@ -351,26 +359,28 @@ flowchart TD
 
 The model names what it wants and for which part of the trip; code picks where to look, using a default area (St. John's) when the location is unknown. A search for a type of stop waits for the route. Until the start and destination are set, it returns no places, only a note, and makes no Google call.
 
-Each place returns as a short place id with name, address, straight-line distance and suggested purpose, never coordinates. A new place id works only from the next round, so the model cannot guess ids ahead of a result. Closed places and transit stops (unless asked for) are dropped before the model sees them. Each search that calls Google spends one of the turn's 8 calls.
+Each place returns as a short place id with name, address, straight-line distance and suggested purpose, never coordinates. A new place id works only from the next round, so the model cannot guess ids ahead of a result. We drop permanently closed places and transit stops (unless asked for) before the model sees them. We keep a temporarily closed place, often seasonal, and mark it `temporarilyClosed`. Each search that calls Google spends one of the turn's 8 calls.
 
 In an area search for a kind of place or a chain, we drop places over 50 km from where we looked; if all were far, the note says so. A named place, like the Gander Mall from St. John's, stays however far it is; route searches drop nothing. The run log keeps each search's match, result count and note code, but never names or places.
 
-### B2. ask_user: a card of places to tap
+### B2. reply: words and questions on one card
 
 ```mermaid
 flowchart TD
-  A["ask_user call"] --> B{"Questions valid?"}
+  A["reply call"] --> B{"Questions valid?"}
   B -- no --> R["Refused, model may fix"]
-  B -- yes --> C["Order: start, destination, stops"]
+  B -- yes --> C["Order: start, destination, stops, time"]
   C --> D{"Every place id issued, seen?"}
   D -- no --> R
   D -- yes --> E["Add distance, if location known"]
-  E --> F["Build the place-choices card"]
-  F --> G["End the turn, show card"]
-  G --> H["Picks arrive with next message"]
+  E --> F["Build card: tap or type"]
+  F --> G["End the turn, show words and card"]
+  G --> H["Answers arrive with next message"]
 ```
 
-Valid means 1 to 9 questions, one per slot, and 1 to 5 place ids each. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
+Valid means some words, and up to 9 questions, one per slot and one per stop. A question with 1 to 5 place ids gets a tap; one without gets a typed answer. A time question never has places. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
+
+When `reply` or `show_trip` comes with other calls, code runs those first. If one fails, the ending call waits, so the model sees why and can fix it.
 
 ### B3. update_trip: record the trip, then check it
 

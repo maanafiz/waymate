@@ -1,4 +1,5 @@
 export { DrivingScreen } from "./DrivingScreen"
+export { isAtStart } from "./tripProgress"
 export { NavBanner } from "./NavBanner"
 export type { Maneuver, NavBannerProps, NavStatus } from "./NavBanner"
 export { ArrivedCard } from "./ArrivedCard"

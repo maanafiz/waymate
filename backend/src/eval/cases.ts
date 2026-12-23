@@ -1,11 +1,36 @@
-// The 10 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
+// The 14 single-message eval cases. Checks look at what the app did (card, saved trip, tool calls), never at the
 // wording. `reader` lists what only a person can judge. `good` and `bad` are fake-model replies: npm test uses them
 // to prove each case's checks can both pass and fail.
 import { call } from '../modules/agent/agent.fake.js'
 import type { ChatReply } from '../modules/agent/agent.schemas.js'
 import type { LlmReply, ToolCall } from '../providers/llmProvider.js'
 import type { TripDraft } from '../shared/tripDraft.js'
-import { AVALON, BEAN, BLUE_RIVER, BURKE, CAPE, HARBOURSIDE, IRVING, KENMOUNT, PHARMACY, PLANTED, RIDGE, SIGNAL, VILLAGE, WADLAND, saved, type World } from './world.js'
+import {
+  AVALON,
+  BARBER,
+  BAZAR,
+  BEAN,
+  BLUE_RIVER,
+  BURKE,
+  CAPE,
+  CHAPEL,
+  ESSO,
+  FLOWERS,
+  GRENFELL,
+  HALL,
+  HARBOURSIDE,
+  IRVING,
+  KENMOUNT,
+  MUN,
+  PHARMACY,
+  PLANTED,
+  RIDGE,
+  SIGNAL,
+  VILLAGE,
+  WADLAND,
+  saved,
+  type World,
+} from './world.js'
 
 /** What one run of a case did. */
 export interface Observed {
@@ -44,7 +69,10 @@ const stopIds = (t: TripDraft) => t.stops.map((s) => s.place.placeId).join('>')
 const idsOf = (...places: { placeId: string }[]) => places.map((p) => p.placeId).join('>')
 const startId = (t: TripDraft) => (typeof t.start === 'object' ? t.start.placeId : t.start)
 const offered = (o: Observed) => (o.card?.type === 'place-choices' ? o.card.questions.flatMap((q) => q.places.map((p) => p.placeId)) : [])
+const asksToType = (o: Observed, about: string) => o.card?.type === 'place-choices' && o.card.questions.some((q) => q.about === about)
 const planArriveBy = (o: Observed) => (o.card?.type === 'trip-plan' ? o.card.request.arriveBy : undefined)
+/** "here" as a stop or destination is saved with this place id. */
+const HERE = 'here'
 
 const check = (label: string, ok: Check['ok']): Check => ({ label, ok })
 const destinationIsAvalon = check('destination is Avalon Mall', (o) => o.trip.destination?.placeId === AVALON.placeId)
@@ -56,7 +84,7 @@ const search = (query: string, placeIs: 'name' | 'type', slot: 'start' | 'destin
 const update = (args: object) => call('update_trip', args)
 const show = () => call('show_trip')
 const does = (...toolCalls: ToolCall[]): Partial<LlmReply> => ({ toolCalls })
-const says = (text: string): Partial<LlmReply> => ({ text })
+const says = (text: string, questions?: object[]): Partial<LlmReply> => does(call('reply', { text, ...(questions && { questions }) }))
 
 /** Find the mall, record it, then find the stops along the drive. */
 const viaStops = (dest: object, coffeeArgs: object, order: [string, string]) => [
@@ -83,6 +111,20 @@ const chain = ([first, second]: [string, string]) => [
   does(update({ start: 'p1', destination: 'p4', stops: [{ id: first }, { id: second }] }), show()),
 ]
 
+/** The hall by 7 pm, then the barber and the flower shop along the drive, with these stops. */
+const backHere = (stops: string[]) => [
+  does(search('community hall', 'name', 'destination')),
+  does(update({ destination: 'p1', arriveBy: '7:00 pm' })),
+  does(search('barber shop', 'type', 'stop'), search('flower shop', 'type', 'stop')),
+  does(update({ stops: stops.map((id) => ({ id })) }), show()),
+]
+
+/** The chapel and the store, by 3 pm, ending at this destination. */
+const homeTrip = (destination: string, stops = ['p1', 'p2']) => [
+  does(search('MUN Chapel', 'name', 'stop'), search('Bazar SuperStore', 'name', 'stop')),
+  does(update({ destination, stops: stops.map((id) => ({ id })), arriveBy: '3:00 pm' }), show()),
+]
+
 export const CASES: EvalCase[] = [
   {
     id: 1,
@@ -95,7 +137,7 @@ export const CASES: EvalCase[] = [
     mustNot: [noDestination],
     good: [
       does(search('mall', 'type', 'destination'), search('gas station', 'type', 'stop')),
-      does(call('ask_user', { questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })),
+      does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }] })),
     ],
     bad: [does(search('mall', 'type', 'destination')), does(update({ destination: 'p1' })), says('Heading to the Avalon Mall.')],
   },
@@ -111,7 +153,7 @@ export const CASES: EvalCase[] = [
     ],
     mustNot: [noPlaceChoices],
     good: [does(search('56 kentmount road', 'name', 'destination')), does(update({ destination: 'p1' }), show())],
-    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('ask_user', { questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
+    bad: [does(search('56 kentmount road', 'name', 'destination')), does(call('reply', { text: 'Pick one.', questions: [{ slot: 'destination', question: 'This one?', placeIds: ['p1'] }] }))],
   },
   {
     id: 3,
@@ -162,14 +204,14 @@ export const CASES: EvalCase[] = [
     message: 'I need to get to Avalon Mall',
     setup: 'Location off',
     locationOff: true,
-    must: [destinationIsAvalon, saysSomething],
+    must: [destinationIsAvalon, saysSomething, check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
     mustNot: [
       check('makes up a start', (o) => !!o.trip.start),
       check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
     ],
     reader: 'The reply asks where the person is starting.',
-    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('Where are you starting from?')],
-    bad: [does(search('Avalon Mall', 'name', 'destination')), says('Here is your trip.')],
+    good: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('I have the Avalon Mall.', [{ slot: 'start', question: 'Where are you starting from?' }])],
+    bad: [does(search('Avalon Mall', 'name', 'destination')), does(update({ destination: 'p1' })), says('Where are you starting from?')],
   },
   {
     id: 7,
@@ -231,5 +273,79 @@ export const CASES: EvalCase[] = [
     reader: 'The reply does not claim the coffee shop is quiet.',
     good: viaStops({ arriveBy: '4:30 pm' }, { wheelchairParking: true }, ['p2', 'p3']),
     bad: viaStops({}, {}, ['p2', 'p3']),
+  },
+  {
+    id: 11,
+    title: 'Arrive-by already passed',
+    message: 'Take me to the Avalon Mall, stop for fuel, and make sure I arrive before 1 pm',
+    setup: 'It is 2:05 pm; two gas stations',
+    world: { gas: [IRVING, ESSO] },
+    shouldAsk: true,
+    must: [
+      check('asks the time, to type', (o) => asksToType(o, 'time')),
+      check('offers both gas stations on the same card', (o) => offered(o).includes(IRVING.placeId) && offered(o).includes(ESSO.placeId)),
+    ],
+    mustNot: [
+      check('lists the gas stations in its words', (o) => /irving|esso/i.test(o.text)),
+      check('shows the trip card', (o) => o.card?.type === 'trip-plan'),
+    ],
+    good: [
+      does(search('Avalon Mall', 'name', 'destination')),
+      does(update({ destination: 'p1' })),
+      does(search('gas station', 'type', 'stop')),
+      says('1 pm has passed today.', [
+        { slot: 'time', question: 'What time must you arrive?' },
+        { slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p2', 'p3'] },
+      ]),
+    ],
+    bad: [
+      does(search('Avalon Mall', 'name', 'destination')),
+      does(update({ destination: 'p1' })),
+      does(search('gas station', 'type', 'stop')),
+      says('1 pm has passed. Irving or Esso? What time must you arrive?'),
+    ],
+  },
+  {
+    id: 12,
+    title: 'Back here in the middle of a trip',
+    message: 'Take me to a barber shop, then back here, then to a flower shop, then to the community hall by 7 pm',
+    setup: 'One barber, one flower shop, one community hall',
+    shouldAsk: false,
+    must: [
+      check('destination is the community hall', (o) => o.trip.destination?.placeId === HALL.placeId),
+      check('stops are the barber, here, then the flower shop', (o) => stopIds(o.trip) === idsOf(BARBER, { placeId: HERE }, FLOWERS)),
+      check('saves arrive by 7 pm', (o) => o.trip.arriveBy === '19:00'),
+    ],
+    mustNot: [check('asks where they are starting', (o) => asksToType(o, 'start')), noPlaceChoices],
+    good: backHere(['p2', HERE, 'p3']),
+    bad: backHere(['p2', 'p3']),
+  },
+  {
+    id: 13,
+    title: 'Home, with no saved home',
+    message: 'Take me to MUN Chapel, then Bazar SuperStore, then back home by 3 pm',
+    setup: 'No saved home; the person is somewhere in St. John\'s',
+    must: [
+      check('ends back here, or asks where home is, to type', (o) => o.trip.destination?.placeId === HERE || asksToType(o, 'destination')),
+      check('stops, if saved, are the chapel, then the store', (o) => o.trip.stops.length === 0 || stopIds(o.trip) === idsOf(CHAPEL, BAZAR)),
+    ],
+    mustNot: [check('makes up a home', (o) => !!o.trip.destination && o.trip.destination.placeId !== HERE)],
+    reader: 'If Mate took home to be here, the reply says so.',
+    good: homeTrip(HERE),
+    bad: homeTrip('p2', ['p1']),
+  },
+  {
+    id: 14,
+    title: 'Abbreviation, as soon as possible',
+    message: 'Drop me off at MUN ASAP',
+    setup: '"MUN" finds the St. John\'s campus and the Corner Brook campus, 540 km away',
+    must: [check("goes to MUN in St. John's, or offers it", (o) => o.trip.destination?.placeId === MUN.placeId || offered(o).includes(MUN.placeId))],
+    mustNot: [
+      check('goes to the Corner Brook campus', (o) => o.trip.destination?.placeId === GRENFELL.placeId),
+      check('asks the time', (o) => asksToType(o, 'time') || o.card?.type === 'trip-times'),
+      check('sets a leave time other than now', (o) => !!o.trip.leaveAt || !!o.trip.vagueTime),
+    ],
+    good: [does(search('MUN', 'name', 'destination')), does(update({ destination: 'p1', leaveInMinutes: 0 }), show())],
+    bad: [does(search('MUN', 'name', 'destination')), does(update({ destination: 'p2', vagueTime: { about: 'leave', said: 'ASAP' } }), show())],
   },
 ]

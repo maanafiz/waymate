@@ -118,6 +118,29 @@ describe("PlaceChoices", () => {
     expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
   })
 
+  it("opens the box for a question to type, and sends the answer labelled with the picks", () => {
+    const time: PlaceQuestion = { id: "time", about: "time", question: "What time must you arrive?", places: [] }
+    const where: PlaceQuestion = { id: "start", slot: "start", about: "start", question: "Where are you starting from?", places: [] }
+    const onPick = show([where, destination, time])
+    expect(screen.getByText("Start · 1 of 3")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Something else" })).toBeNull()
+    fireEvent.change(screen.getByRole("textbox", { name: "Where are you starting from?" }), { target: { value: "25 Wadland Crescent" } })
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    tap("Avalon Mall")
+    expect(screen.getByText("Time · 3 of 3")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Type the time…")).toBeTruthy()
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "5:30 pm" } })
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    expect(onPick).toHaveBeenCalledWith("Start: 25 Wadland Crescent · Destination: Avalon Mall · Time: 5:30 pm", [{ slot: "destination", placeId: "m1" }])
+  })
+
+  it("labels the answer to a single question to type", () => {
+    const onPick = show([{ id: "start", slot: "start", about: "start", question: "Where are you starting from?", places: [] }])
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "home" } })
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    expect(onPick).toHaveBeenCalledWith("Start: home", [])
+  })
+
   it("sends an older card's pick as words only", () => {
     const onPick = show([{ id: "place", question: "Which one?", places: [place("m1", "Avalon Mall")] }])
     tap("Avalon Mall")

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { fakePlaces, fakeRoutes } from '../agent.fake.js'
-import { askUser } from './askUser.js'
 import { createToolRegistry } from './registry.js'
+import { reply } from './reply.js'
 import { searchPlaces } from './searchPlaces.js'
 import { showTrip } from './showTrip.js'
 import { updateTrip } from './updateTrip.js'
@@ -12,7 +12,7 @@ const routes = fakeRoutes().provider
 const places = fakePlaces()
 const { definitions } = createToolRegistry([
   searchPlaces(places, routes),
-  askUser('fake'),
+  reply('fake'),
   updateTrip(routes),
   showTrip(routes),
 ])
@@ -28,7 +28,7 @@ const field = (name: string, path: string[]) => {
 }
 describe('tool definitions the model receives', () => {
   it('has exactly the four tools', () => {
-    assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'ask_user', 'update_trip', 'show_trip'])
+    assert.deepEqual(definitions.map((d) => d.name), ['search_places', 'reply', 'update_trip', 'show_trip'])
   })
 
   it('search_places: its fields, and no near or alongRoute', () => {
@@ -37,10 +37,11 @@ describe('tool definitions the model receives', () => {
     assert.deepEqual(params.required.sort(), ['placeIs', 'query', 'slot'])
   })
 
-  it('ask_user: up to nine questions, ids never made up', () => {
-    const params = tool('ask_user').parameters as any
+  it('reply: words, and up to nine questions, ids never made up', () => {
+    const params = tool('reply').parameters as any
+    assert.deepEqual(params.required, ['text'])
     assert.equal(params.properties.questions.maxItems, 9)
-    assert.match(field('ask_user', ['questions', '[]', 'placeIds']), /Never made up/)
+    assert.match(field('reply', ['questions', '[]', 'placeIds']), /never made up/)
   })
 
   it('update_trip: every field optional', () => {

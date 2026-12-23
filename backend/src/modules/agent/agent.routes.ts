@@ -6,7 +6,7 @@ import { chatReply, chatRequest, type ChatError, type KnownPlace } from './agent
 import type { AgentService } from './agent.service.js'
 
 /** One Server-Sent Event. The first one also sends the headers. */
-function sendEvent(res: Response, event: 'status' | 'delta' | 'done' | 'error', data: unknown) {
+function sendEvent(res: Response, event: 'status' | 'done' | 'error', data: unknown) {
   if (!res.headersSent) {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -19,8 +19,7 @@ function sendEvent(res: Response, event: 'status' | 'delta' | 'done' | 'error', 
 }
 
 /**
- * The reply is streamed: `status` events saying what Mate is doing and `delta` events with pieces of text,
- * then one `done` with the whole reply. A failure before the first event is an ordinary JSON error; after it,
+ * The reply is streamed: `status` events saying what Mate is doing, then one `done` with the whole reply. A failure before the first event is an ordinary JSON error; after it,
  * an `error` event, with the destination if the turn had got as far as a route to it.
  */
 export function createChatRouter({ agent, chatLimit }: { agent: AgentService; chatLimit: RequestHandler }) {
@@ -31,7 +30,6 @@ export function createChatRouter({ agent, chatLimit }: { agent: AgentService; ch
     try {
       const reply = await agent.chat(req.user.id, body, {
         signal: requestSignal(req, res),
-        onText: (text) => sendEvent(res, 'delta', { text }),
         onStatus: (text) => sendEvent(res, 'status', { text }),
         onRoute: (place) => (destination = place),
       })

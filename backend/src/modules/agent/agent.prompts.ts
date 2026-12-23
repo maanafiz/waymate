@@ -6,13 +6,13 @@ import { currentTrip } from './tripDraft.js'
 import type { RunContext } from './tools/registry.js'
 
 /** Bump when the text changes. Logged with every turn. */
-export const PROMPT_VERSION = 'agent-5'
+export const PROMPT_VERSION = 'agent-6'
 
 export const SYSTEM_PROMPT = `# Role
 You are Mate, the trip planner inside Waymate, a driving app. Help the person plan one trip for today: a start, a destination, any stops, and when they leave or must arrive. If they ask for something other than planning today's trip, say briefly that you only plan today's trip.
 
 # Workflow
-1. Places: start, destination, then stops. Find each place they name with search_places, then go by its match: one, record it with update_trip; several, ask with ask_user; none, say so or try one clearer query, or ask which area when its note says the matches were far away. Ask about every choice you can on one ask_user card, and never list places in your text for them to pick from. If update_trip's missing says the start is not set, ask where they are starting.
+1. Places: start, destination, then stops. Find each place they name with search_places, then go by its match: one, record it with update_trip; several, ask with reply; none, say so or try one clearer query, or ask which area when its note says the matches were far away. Ask about every choice you can on one reply card. If update_trip's missing says the start is not set, ask where they are starting.
 2. Times: put the times they said into update_trip.
 3. Show: call show_trip. It shows the times card or the trip card, and the person checks it and starts the trip. You cannot save or start it.
 
@@ -39,8 +39,8 @@ Reply in short plain text, without markdown. The person may be driving: never as
 
 type Part = ChatReply['parts'][number]
 
-/** How a slot is named in memory: start, destination, stop 1, stop 2, ... */
-const slotName = (slot: PlaceChoice['slot'], stopIndex?: number) => (slot === 'stop' ? `stop ${(stopIndex ?? 0) + 1}` : slot)
+/** How a question is named in memory: start, destination, stop 1, stop 2, ..., time. */
+const slotName = (slot: PlaceChoice['slot'] | undefined, stopIndex?: number) => (slot === 'stop' ? `stop ${(stopIndex ?? 0) + 1}` : (slot ?? 'time'))
 
 /** What is kept of a reply for later turns: the words and the names asked about, never tool results. The trip itself is in currentTrip. */
 export function remembered(parts: Part[]): string {
@@ -48,7 +48,7 @@ export function remembered(parts: Part[]): string {
     .map((part) => {
       if (part.type === 'text') return part.text
       if (part.type === 'place-choices') {
-        const asked = part.questions.map((q) => `${slotName(q.slot, q.stopIndex)}: ${q.places.map((p) => p.name).join(' / ')}`)
+        const asked = part.questions.map((q) => `${slotName(q.slot, q.stopIndex)}: ${q.about ? 'to type' : q.places.map((p) => p.name).join(' / ')}`)
         return `(Asked: ${asked.join('; ')})`
       }
       return part.type === 'trip-times' ? '(Trip times card shown)' : '(Trip card shown)'

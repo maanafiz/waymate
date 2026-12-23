@@ -52,7 +52,7 @@ describe('OpenAPI document', () => {
     for (const field of ['conversationId', 'message', 'location', 'now', 'places']) assert.ok(request.includes(`"${field}"`), field)
     const response = JSON.stringify(post.responses['200'])
     for (const part of ['text', 'place-choices', 'trip-plan']) assert.ok(response.includes(`"${part}"`), part)
-    for (const event of ['status', 'delta', 'done', 'error']) assert.ok(post.description.includes(`\`${event}\``), event)
+    for (const event of ['status', 'done', 'error']) assert.ok(post.description.includes(`\`${event}\``), event)
     assert.ok(response.includes('"places"') && post.description.includes('`places` (up to 10)'), 'places to send back')
     for (const field of ['arrival', 'stopMinutes', 'spareMinutes', 'lateMinutes']) assert.ok(response.includes(`"${field}"`), field)
     assert.ok(post.description.includes('`{ code, message, destination? }`'), 'destination on the error event')

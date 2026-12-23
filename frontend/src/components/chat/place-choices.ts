@@ -3,8 +3,9 @@ import type { PlaceChoice, PlaceChoiceAnswer, PlaceQuestion } from "@/domain/cha
 /** The server cuts off a longer message. */
 const MAX_MESSAGE = 1000
 
-/** What the card's label for a question is: "Start", "Destination", "Stop", or "Stop 2" when there are more. */
+/** What the card's label for a question is: "Start", "Destination", "Stop", "Stop 2" when there are more, or "Time". */
 export function slotLabel(q: PlaceQuestion, questions: PlaceQuestion[]): string {
+  if (q.about === "time") return "Time"
   if (q.slot === "start") return "Start"
   if (q.slot === "destination") return "Destination"
   const index = q.stopIndex ?? 0
@@ -14,7 +15,7 @@ export function slotLabel(q: PlaceQuestion, questions: PlaceQuestion[]): string 
 
 /**
  * What the person picked, as words for the conversation and as data for Mate.
- * A pick is a place, or what they typed instead: typed words go in the message only.
+ * A pick is a place, or what they typed instead: typed words go in the message only, labelled when the question asked to type.
  * An older card has no slots: the picks go as plain words only, as before.
  */
 export function placeAnswer(
@@ -25,8 +26,8 @@ export function placeAnswer(
   const name = (p: PlaceChoice | string) => (typeof p === "string" ? p : p.name)
   // One question answered in their own words needs no label.
   const [only] = picks
-  if (questions.length === 1 && typeof only === "string") return { message: only.slice(0, MAX_MESSAGE) }
-  if (questions.some((q) => !q.slot)) {
+  if (questions.length === 1 && typeof only === "string" && !questions[0].about) return { message: only.slice(0, MAX_MESSAGE) }
+  if (questions.some((q) => !q.slot && !q.about)) {
     return { message: picks.map(words).join(" · ").slice(0, MAX_MESSAGE) }
   }
   const message = questions.map((q, i) => `${slotLabel(q, questions)}: ${name(picks[i])}`).join(" · ")

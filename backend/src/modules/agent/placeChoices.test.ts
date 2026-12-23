@@ -29,7 +29,7 @@ describe('the place choices card across a conversation', () => {
     const steps = [
       // Turn 1: both places are unclear, so both go on one card, start first.
       { toolCalls: [call('search_places', { query: 'Signal Hill', placeIs: 'name', slot: 'start' }), call('search_places', { query: 'Avalon Mall', placeIs: 'name', slot: 'destination' })] },
-      { toolCalls: [call('ask_user', { questions: [
+      { toolCalls: [call('reply', { text: 'Pick one.', questions: [
         { slot: 'destination', question: 'Which Avalon Mall?', placeIds: ['p3', 'p4'] },
         { slot: 'start', question: 'Which Signal Hill?', placeIds: ['p1', 'p2'] },
       ] })] },
@@ -41,7 +41,7 @@ describe('the place choices card across a conversation', () => {
         ],
       }),
       // Four places came back with the message (p1 to p4), so the fuel found now is p5 and p6.
-      { toolCalls: [call('ask_user', { questions: [{ slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p5', 'p6'] }] })] },
+      { toolCalls: [call('reply', { text: 'Pick one.', questions: [{ slot: 'stop', stopIndex: 0, question: 'Which gas station?', placeIds: ['p5', 'p6'] }] })] },
       // Turn 3: the stop is picked. It has no exact time yet, so show_trip shows the trip times card.
       (req: Parameters<LlmProvider['reply']>[0]) => ({
         toolCalls: [call('update_trip', { stops: [{ id: idFor(req, 'stop'), purpose: 'fuel' }] }), call('show_trip')],

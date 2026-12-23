@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
+import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
 import { llmDeadline } from '../llm/deadline.js'
@@ -55,14 +55,13 @@ export function createGeminiLlmProvider({
 
   return {
     model,
-    async reply({ instructions, messages, tools }, { signal, onText } = {}) {
+    async reply({ instructions, messages, tools, requireTool }, { signal } = {}) {
       const deadline = llmDeadline(signal, firstTextMs, totalMs)
       let text = ''
       const add = (piece: string) => {
         if (!piece) return
         deadline.started()
         text += piece
-        onText?.(piece)
       }
       const parts: Part[] = []
       const toolCalls: ToolCall[] = []
@@ -78,7 +77,10 @@ export function createGeminiLlmProvider({
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             ...(tools?.length
-              ? { tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }] }
+              ? {
+                  tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
+                  ...(requireTool && { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } } }),
+                }
               : {}),
             abortSignal: deadline.signal,
           },

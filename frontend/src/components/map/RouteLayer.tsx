@@ -8,6 +8,8 @@ type RouteLayerProps = {
   route: Route
   /** Space (px) the map should keep clear when zooming to the route, e.g. under a panel. */
   padding?: { top?: number; right?: number; bottom?: number; left?: number }
+  /** False keeps the map where it is, for a drive that is already zoomed in. */
+  fit?: boolean
 }
 
 const ROUTE_COLOR = "#c48a1c" // brand amber; the Polyline API needs a literal colour
@@ -16,7 +18,7 @@ const ROUTE_COLOR = "#c48a1c" // brand amber; the Polyline API needs a literal c
  * Draws a route line and its stop markers, and zooms the map to fit it when
  * the route changes. Must be used inside <WaymateMap>.
  */
-export function RouteLayer({ route, padding }: RouteLayerProps) {
+export function RouteLayer({ route, padding, fit = true }: RouteLayerProps) {
   const map = useMap()
   // Which place's name is showing (tap a marker to toggle it).
   const [open, setOpen] = useState<number | null>(null)
@@ -34,10 +36,10 @@ export function RouteLayer({ route, padding }: RouteLayerProps) {
     return () => line.setMap(null)
   }, [map, route])
 
-  // Fit only when the route itself changes, not when padding changes.
+  // Fit only when the route itself changes, not when padding or fit changes.
   const { top = 80, right = 80, bottom = 80, left = 80 } = padding ?? {}
   useEffect(() => {
-    if (!map || route.path.length < 2) return
+    if (!map || !fit || route.path.length < 2) return
     const bounds = new google.maps.LatLngBounds()
     route.path.forEach((p) => bounds.extend(p))
     map.fitBounds(bounds, { top, right, bottom, left })

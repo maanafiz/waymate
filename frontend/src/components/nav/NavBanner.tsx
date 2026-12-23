@@ -31,6 +31,8 @@ export interface NavBannerProps {
   street?: string
   /** Metres until the maneuver. */
   distanceM: number
+  /** The driver is at the stop now. */
+  arrived?: boolean
   status?: NavStatus
   className?: string
 }
@@ -43,7 +45,7 @@ const MANEUVER_ICON: Record<Maneuver, ComponentType<{ className?: string }>> = {
   arrive: Flag,
 }
 
-function instruction(maneuver: Maneuver, street?: string): string {
+function instruction(maneuver: Maneuver, street?: string, arrived?: boolean): string {
   const onto = street ? ` onto ${street}` : ""
   switch (maneuver) {
     case "left":
@@ -55,6 +57,7 @@ function instruction(maneuver: Maneuver, street?: string): string {
     case "uturn":
       return "Make a U-turn"
     case "arrive":
+      if (arrived) return street ? `You've arrived at ${street}` : "You've arrived"
       return street ? `You will arrive at ${street}` : "You will arrive"
   }
 }
@@ -105,12 +108,13 @@ export function NavBanner({
   maneuver,
   street,
   distanceM,
+  arrived = false,
   status = "ok",
   className,
 }: NavBannerProps) {
   const alert = status === "ok" ? null : ALERTS[status]
   const Icon = alert ? alert.icon : MANEUVER_ICON[maneuver]
-  const showDistance = !alert && maneuver !== "arrive"
+  const showDistance = !alert && !arrived
 
   return (
     <div
@@ -143,7 +147,7 @@ export function NavBanner({
                 showDistance && "mt-1"
               )}
             >
-              {instruction(maneuver, street)}
+              {instruction(maneuver, street, arrived)}
             </p>
           </>
         )}
