@@ -28,10 +28,10 @@ Waymate is a React web app, one Express API and a Postgres database. The API rea
 
 ```mermaid
 flowchart LR
-  Driver(["Driver, in a browser"])
+  Driver(["Driver"])
 
   subgraph FE["Frontend"]
-    Web["React + Vite web app<br/>map, Mate chat, Add Trip,<br/>history, live GPS driving"]
+    Web["React+Vite Web App<br/>map, Mate chat, Add Trip,<br/>history, live GPS driving"]
   end
 
   subgraph BE["Backend: Express API, built in createApp(deps)"]
@@ -64,18 +64,20 @@ flowchart LR
   Adapters -- "server key" --> Google
   Adapters --> LLM
 
-  classDef person fill:#ECEFF1,stroke:#546E7A,color:#102027
-  classDef fe fill:#E3F2FD,stroke:#1E88E5,color:#0D2A4A
-  classDef be fill:#E8F5E9,stroke:#43A047,color:#123B16
+  classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef be fill:#ECEFF1,stroke:#546E7A,color:#263238
   classDef mod fill:#FFF3E0,stroke:#FB8C00,color:#4A2600
-  classDef data fill:#F3E5F5,stroke:#8E24AA,color:#3A0F45
-  classDef ext fill:#FAFAFA,stroke:#757575,color:#212121
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
   class Core,Adapters be
   class Agent,Trips,PR,Privacy mod
   class DB data
-  class Google,LLM ext
+  class Google google
+  class LLM openai
   style MOD fill:#FFF8E1,stroke:#FB8C00
 ```
 
