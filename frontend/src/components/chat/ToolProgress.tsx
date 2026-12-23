@@ -17,11 +17,11 @@ export function ToolProgress({ steps, streaming }: { steps: string[]; streaming:
   const shown = steps.length > 0 ? steps : streaming ? [] : ["Thinking…"]
   if (shown.length === 0) return null
   return (
-    <ul className="w-fit space-y-1 rounded-2xl bg-background px-3 py-2 ring-1 ring-border">
+    <ul className="w-fit space-y-1 rounded-2xl rounded-tl-sm bg-primary/10 px-3 py-2">
       {shown.map((step, i) => {
         const current = i === shown.length - 1
         return (
-          <li key={i} className="flex items-center gap-2 type-body text-muted-foreground">
+          <li key={i} className="flex items-center gap-2 type-body text-foreground/75">
             {current ? <Spinner className="text-primary" /> : <CheckIcon className="size-4 text-primary" />}
             {current ? step : (DONE.get(step) ?? step.replace(/…$/, ""))}
           </li>
