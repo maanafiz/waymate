@@ -1,6 +1,6 @@
 # Waymate
 
-Waymate plans a drive with stops from a short chat. You tell Mate, the trip-planning agent, where you want to go, and it turns that into a real trip with real places, drive times and an on-time check. You press Start, then drive turn by turn on a full-screen map.
+Waymate plans a drive with stops from a short chat. You tell Mate, the trip-planning agent, where you want to go, and it turns that into an actual trip with actual places, drive times and an on-time check. You press Start, then drive turn by turn on a full-screen map.
 
 Live demo: https://waymate.vercel.app
 
@@ -10,19 +10,19 @@ Each row below maps a feature to one of the brief's acceptance scenarios, and th
 
 | What it does | Acceptance scenario | Eval case |
 | --- | --- | --- |
-| You plan by chat. Mate finds real places, asks about anything unclear on one card, then shows a trip card. "Take me to the mall and stop for gas" offers both malls to tap. | Ambiguous request | 1 |
+| You plan by chat. Mate finds actual places, asks about anything unclear on one card, then shows a trip card. "Take me to the mall and stop for gas" offers both malls to tap. | Ambiguous request | 1 |
 | Code works out when to leave and when you arrive. A plan that can't make its deadline still shows, marked late (see limitations). | Constraint conflict | 4 |
 | Saying "Add a pharmacy after the gas station, keep my arrival" updates only what changed. This works before Start; Mate can't edit a started trip yet. | Mid-trip change | 5 |
 | Place text stays data, so a place whose name gives orders is treated as a name. | Untrusted place content | 8 |
 | If Mate can't answer, one tap opens the Add Trip form with the destination filled in. | Provider or model outage | |
-| The driving view follows your real GPS position. After 3 readings off the route it says so and reroutes, at most once every 30 seconds. | Disruption | |
+| The driving view follows your actual GPS position. After 3 readings off the route it says so and reroutes, at most once every 30 seconds. | Disruption | |
 | A "Then" button moves a simulated position to the next step, and a Simulation panel forces alerts such as off route or GPS lost. The app labels both as demos. | Disruption, simulated | |
 
 The Add Trip form lets you plan by hand without Mate, and History lets you delete past trips, with Undo. "Start over" deletes one chat and its draft. "Delete my data" removes everything, but it's off on the public demo. I haven't built personalization controls, such as a saved home.
 
 ## Advanced capabilities
 
-I built two of the brief's advanced capabilities in full. For A, the agentic orchestrator, Mate calls four tools in a loop with hard limits: 6 model rounds, 8 Places or Routes calls and 25 seconds per turn. For I, evaluation and observability, `npm run eval` runs 14 cases, 5 times each, on two real models, and each turn that reaches the model logs one row of counts, never text or places.
+I built two of the brief's advanced capabilities in full. For A, the agentic orchestrator, Mate calls four tools in a loop with hard limits: 6 model rounds, 8 Places or Routes calls and 25 seconds per turn. For I, evaluation and observability, `npm run eval` runs 14 cases, 5 times each, on two actual models, and each turn that reaches the model logs one row of counts, never text or places.
 
 J, security and prompt injection, is partly built. The code treats app data as data and checks place ids and tool calls; [`docs/security-privacy.md`](docs/security-privacy.md) lists what's missing.
 
@@ -59,7 +59,7 @@ Run the tests and the eval:
 cd backend
 npm test                  # database tests run only with TEST_DATABASE_URL set
 npm run eval -- --fake    # checks the wiring, no model calls
-npm run eval              # real models: needs both AI keys, costs money
+npm run eval              # actual models: needs both AI keys, costs money
 cd ../frontend
 npm test
 ```
@@ -72,7 +72,7 @@ I designed the rule "the model proposes, code decides", the four tools and their
 
 I implemented the Express API with six modules, the Gemini, OpenAI and Google adapters, and the React app's map, Mate chat, Add Trip, history, and live and simulated driving.
 
-I verified it with 398 automated tests (261 backend, 137 frontend), the eval on two real models, 9 import rules checked by dependency-cruiser, and smoke scripts against real Google and model APIs.
+I verified it with 398 automated tests (261 backend, 137 frontend), the eval on two actual models, 9 import rules checked by dependency-cruiser, and smoke scripts against actual Google and model APIs.
 
 I planned and approved each design, and many of the functions, before any code was written.
 
