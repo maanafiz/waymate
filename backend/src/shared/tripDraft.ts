@@ -44,4 +44,6 @@ export interface TripDraftStore {
   get(userId: string, conversationId: string): Promise<{ id: string; draft: TripDraft } | null>
   /** Creates or replaces the conversation's draft. Returns its trip id. */
   save(userId: string, conversationId: string, draft: TripDraft): Promise<string>
+  /** Deletes the conversation's draft, if it has one. A trip already started from it is not touched. */
+  remove(userId: string, conversationId: string): Promise<void>
 }

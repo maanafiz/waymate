@@ -11,17 +11,17 @@ import { createRequestLogger, type Logger } from './core/logger.js'
 import { buildOpenApiDocument } from './docs/openapi.js'
 import { createChatRouter } from './modules/agent/agent.routes.js'
 import { createAgentService } from './modules/agent/agent.service.js'
+import { createChatData } from './modules/agent/chatData.js'
 import { createConversationStore } from './modules/agent/conversationStore.js'
 import { createRunLogStore } from './modules/agent/runLog.js'
 import { defaultAreaAt } from './modules/agent/searchArea.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
-import { createPrivacyRepository } from './modules/privacy/privacy.repository.js'
-import { createPrivacyRouter } from './modules/privacy/privacy.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
-import { createTripDraftStore, createTripsRepository } from './modules/trips/trips.repository.js'
+import { createTripDraftStore, createTripsRepository, forgetUserTrips } from './modules/trips/trips.repository.js'
 import { createTripsRouter } from './modules/trips/trips.routes.js'
 import { createTripsService } from './modules/trips/trips.service.js'
+import { createForgetUser, createMyDataRouter } from './myData.js'
 import type { Providers } from './providers/index.js'
 
 /** Everything the app needs from outside. Production builds these in deps.ts; tests pass fakes. */
@@ -39,6 +39,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   const openApiDocument = buildOpenApiDocument()
   const db = createDatabase(pool)
   const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
+  const chats = createChatData({ db, draftsOn: createTripDraftStore })
   const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), drafts: createTripDraftStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db), defaultArea: defaultAreaAt(config.DEFAULT_AREA) })
 
   const app = express()
@@ -59,8 +60,9 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   app.use('/api/routes', createRoutingRouter({ routeProvider, costLimit: limits.routeCost }))
   app.use('/api/trips', createTripsRouter({ trips, createLimit: limits.createTrip }))
 
-  app.use('/api/chat', createChatRouter({ agent, chatLimit: limits.chat }))
-  app.use('/api', createPrivacyRouter({ privacy: createPrivacyRepository(db), allowDeleteAll }))
+  app.use('/api/chat', createChatRouter({ agent, chats, chatLimit: limits.chat }))
+  // "Delete my data" runs each module's own delete in one transaction (myData.ts).
+  app.use('/api/me', createMyDataRouter({ forgetUser: createForgetUser(db, { trips: forgetUserTrips, chats: chats.forgetUser }), allowDeleteAll }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)

@@ -191,6 +191,9 @@ export function createFakeTripsRepository() {
       drafts.set(id, { userId, conversationId, draft: structuredClone(draft) })
       return id
     },
+    async remove(userId, conversationId) {
+      for (const [id, d] of drafts) if (d.userId === userId && d.conversationId === conversationId) drafts.delete(id)
+    },
   }
   return { repo, trips, drafts, draftStore }
 }

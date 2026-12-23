@@ -31,6 +31,7 @@ export function memoryDrafts(initial?: TripDraft) {
       byConversation.set(conversationId, { id: DRAFT_ID, draft: structuredClone(draft) })
       return DRAFT_ID
     },
+    remove: async (_user, conversationId) => void byConversation.delete(conversationId),
   }
   return { drafts, saved: (conversationId = CONVERSATION) => byConversation.get(conversationId)?.draft, saves: () => saves }
 }
