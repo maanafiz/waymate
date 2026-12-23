@@ -9,7 +9,7 @@ import { useChat, type ChatFailure } from "@/components/chat/use-chat"
 import { LocationControls } from "@/components/map/controls/LocationControls"
 import { MapControls } from "@/components/map/controls/MapControls"
 import { OfflineNotice } from "@/components/shared/OfflineNotice"
-import { TwinklingW } from "@/components/shared/TwinklingW"
+import { MateIcon } from "@/components/shared/MateIcon"
 import { Toaster } from "@/components/ui/sonner"
 import { ZoomButtons } from "@/components/map/controls/ZoomButtons"
 import { RouteLayer, UserLocationMarker, WaymateMap } from "@/components/map"
@@ -97,7 +97,7 @@ function App() {
                 className="h-11 rounded-full px-4 shadow-lg"
                 onClick={() => setView("chat")}
               >
-                <TwinklingW /> Mate
+                <MateIcon motion="full" /> Mate
               </Button>
             </LocationControls>
             {route && (

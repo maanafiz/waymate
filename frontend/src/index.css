@@ -218,54 +218,51 @@
   }
 }
 
-/* Mate's W icon: a short twinkle, then a rest, on a 3s loop. */
-@keyframes twinkle {
-  0%,
-  82%,
+/*
+ * Mate's W, always moving. Chat title (w-draw-loop): the line draws itself, then runs off the end, so it repeats
+ * without a jump. Map button (w-draw with w-hop-sway): draws for the first 31% of the loop, then hops, then sways.
+ */
+@keyframes w-draw-loop {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  50% {
+    stroke-dashoffset: 0;
+  }
   100% {
-    transform: scale(1) rotate(0deg);
-  }
-  88% {
-    transform: scale(1.18) rotate(-12deg);
-  }
-  94% {
-    transform: scale(0.95) rotate(6deg);
+    stroke-dashoffset: -100;
   }
 }
-
-/* Mate's W in the chat title, one 7s loop in turn: the line draws itself (w-draw), then it hops and sways (w-hop-sway). */
 @keyframes w-draw {
   0% {
     stroke-dashoffset: 100;
   }
-  20%,
+  31%,
   100% {
     stroke-dashoffset: 0;
   }
 }
 @keyframes w-hop-sway {
   0%,
-  30%,
-  43%,
-  52%,
-  62%,
-  90%,
+  31%,
+  46%,
+  58%,
   100% {
     transform: translateY(0) rotate(0deg);
   }
-  37% {
+  39% {
     transform: translateY(-20%) rotate(0deg);
   }
-  47% {
+  52% {
     transform: translateY(-9%) rotate(0deg);
   }
-  69% {
+  67% {
     transform: translateY(0) rotate(-10deg);
   }
-  76% {
+  79% {
     transform: translateY(0) rotate(10deg);
   }
-  83% {
+  90% {
     transform: translateY(0) rotate(-6deg);
   }
 }
