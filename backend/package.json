@@ -12,6 +12,7 @@
     "arch": "depcruise src && tsx src/scripts/archGraph.ts",
     "arch:graph": "tsx src/scripts/archGraph.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "eval": "tsx src/eval/run.ts",
     "migrate": "node-pg-migrate up -m migrations --envPath .env",
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
     "seed": "tsx src/scripts/seed.ts",
