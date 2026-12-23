@@ -2,12 +2,8 @@
   "date": "2026-12-23",
   "promptVersion": "agent-6",
   "runs": 5,
-  "price": "standard paid tier per million tokens, looked up 2026-12-22: 3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing); 3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page); GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing).",
+  "price": "standard paid tier per million tokens, looked up 2026-12-22: 3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page); GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing).",
   "prices": {
-    "gemini-3.1-flash-lite": {
-      "input": 0.25,
-      "output": 1.5
-    },
     "gemini-3.5-flash-lite": {
       "input": 0.3,
       "output": 2.5
@@ -17,6 +13,9 @@
       "output": 0.5
     }
   },
+  "notes": [
+    "Case 7's check changed after this run. The run used \"Must not: shows a card\"; the check is now \"Must not: offers places to pick\", which is what Expected shows. All 5 of GPT-6 Luna's case-7 failures were a card that asked the person to type where the place is, with no places offered (the search found nothing). The new check allows that, so those runs would pass it."
+  ],
   "models": [
     {
       "model": "gemini-3.5-flash-lite",

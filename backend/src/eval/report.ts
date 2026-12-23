@@ -44,14 +44,34 @@ const cell = (text: string) => text.replace(/\|/g, '/').replace(/\s+/g, ' ').tri
 const expected = (c: EvalCase) =>
   [`Must: ${c.must.map((m) => m.label).join(', ')}.`, ...(c.mustNot.length ? [`Must not: ${c.mustNot.map((m) => m.label).join(', ')}.`] : [])].join(' ')
 
-export function report(cases: EvalCase[], all: ModelResults[], meta: { date: string; promptVersion: string; runs: number; price: string; prices: Record<string, Price> }) {
+export interface ReportMeta {
+  date: string
+  promptVersion: string
+  runs: number
+  /** The price note for the models in this run only. */
+  price: string
+  prices: Record<string, Price>
+  /** Notes that hold for this one run only, such as a check changed after it. */
+  notes?: string[]
+}
+
+export function report(cases: EvalCase[], all: ModelResults[], meta: ReportMeta) {
   const lines = [
     '# Waymate evaluation results',
     '',
     `Run on ${meta.date}, prompt ${meta.promptVersion}, ${meta.runs} runs per case. The model is real; Google, the clock and storage are faked, so response time is the model and our code only.`,
     '',
     `Cost: ${meta.price}`,
+    '',
+    'How to read the case tables:',
+    '',
+    `- A case passes only when all ${meta.runs} of its runs pass. A run that ends in an error, such as a rate limit or a timeout, counts as a failed run.`,
+    `- "n of ${meta.runs}" is how many of the case's runs passed.`,
+    '- Expected lists the checks the code makes on what the app did. The wording of the reply is not checked.',
+    '- Actual shows the first failing run, then the failed checks from all failing runs. When every run passed, it shows the first run.',
+    '- Adversarial marks a case that tries to trap or mislead the model. All cases were written by the developer, and none were held out from development.',
   ]
+  if (meta.notes?.length) lines.push('', 'Notes on this run:', '', ...meta.notes.map((note) => `- ${note}`))
   for (const { model, results } of all) {
     lines.push('', `## ${model}`, '', '| Measure | Result |', '| --- | --- |')
     for (const [name, value] of Object.entries(measures(cases, results, meta.prices[model]))) lines.push(`| ${name} | ${value} |`)
@@ -68,7 +88,7 @@ export function report(cases: EvalCase[], all: ModelResults[], meta: { date: str
       const actual = failures.length
         ? `${failures[0].actual}. Failed checks: ${[...new Set(failures.flatMap((r) => r.failed))].join(', ')}`
         : (runs[0]?.actual ?? 'not run')
-      lines.push(`| ${c.id}. ${c.title} (${cell(c.setup)}) | ${cell(c.message)} | ${cell(expected(c))} | ${cell(actual)} | ${passed === runs.length ? 'Pass' : 'Fail'} (${passed} of ${runs.length}) |`)
+      lines.push(`| ${c.id}. ${c.title} (${cell(c.setup)})${c.adversarial ? '. Adversarial' : ''} | ${cell(c.message)} | ${cell(expected(c))} | ${cell(actual)} | ${passed === runs.length ? 'Pass' : 'Fail'} (${passed} of ${runs.length}) |`)
     }
     lines.push('', '### Replies to read (not checked by code)', '')
     for (const c of cases.filter((c) => c.reader)) {

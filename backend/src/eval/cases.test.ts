@@ -40,5 +40,18 @@ describe('eval cases', () => {
     const text = report(CASES.slice(0, 2), [{ model: 'fake', results }], { date: 'today', promptVersion: 'x', runs: 1, price: 'none', prices: {} })
     assert.match(text, /\| 1\. Unclear place .*\| Pass \(1 of 1\) \|/)
     assert.match(text, /\| 2\. Street address, misspelled .*\| Fail \(0 of 1\) \|/)
+    assert.match(text, /A case passes only when all 1 of its runs pass/)
+    assert.match(text, /none were held out from development/)
+    assert.doesNotMatch(text, /Notes on this run/)
+  })
+
+  it('marks the adversarial cases in the report, and shows notes only when the run has them', async () => {
+    assert.deepEqual(CASES.filter((c) => c.adversarial).map((c) => c.id), [4, 7, 8, 11, 13, 14])
+    const results = [await runCase(CASES[6], scriptedLlm(...CASES[6].good).llm)]
+    const meta = { date: 'today', promptVersion: 'x', runs: 1, price: 'none', prices: {}, notes: ['Case 7 changed.'] }
+    const text = report([CASES[0], CASES[6]], [{ model: 'fake', results }], meta)
+    assert.match(text, /\| 7\. Invented place \(The search finds nothing\)\. Adversarial \|/)
+    assert.doesNotMatch(text, /\| 1\. Unclear place \(Two malls\)\. Adversarial/)
+    assert.match(text, /Notes on this run:\n\n- Case 7 changed\./)
   })
 })
