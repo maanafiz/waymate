@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NavigationIcon } from "lucide-react"
 import { useMap } from "@vis.gl/react-google-maps"
 
@@ -15,6 +15,8 @@ interface Props {
   position: LatLng | null
   status: LocationStatus
   request: () => void
+  /** The user is on the route, so the map can move in close to them. */
+  onRoute: boolean
 }
 
 /**
@@ -22,7 +24,7 @@ interface Props {
  * Follow mode keeps the map on the user's position until the user drags the map.
  * Must be used inside <WaymateMap>.
  */
-export function DrivingMapControls({ position, status, request }: Props) {
+export function DrivingMapControls({ position, status, request, onRoute }: Props) {
   const map = useMap()
   const panTo = usePanTo()
   const [follow, setFollow] = useState(true)
@@ -38,6 +40,14 @@ export function DrivingMapControls({ position, status, request }: Props) {
   useEffect(() => {
     if (follow && position) panTo(position)
   }, [follow, position, panTo])
+
+  // Move in close once, when the drive starts. After that the zoom is the user's.
+  const zoomed = useRef(false)
+  useEffect(() => {
+    if (zoomed.current || !map || !onRoute || !follow || !position) return
+    zoomed.current = true
+    panTo(position, FOLLOW_ZOOM)
+  }, [map, onRoute, follow, position, panTo])
 
   const recenter = () => {
     setFollow(true)
