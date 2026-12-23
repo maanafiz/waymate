@@ -68,16 +68,16 @@ For demos, I added two ways to fake the drive. The "Then ..." button simulates G
 
 ```
 src/
-  api/          The HTTP client and its error type
-  services/     The backend behind interfaces (ChatAgent, TripService); index.ts wires the actual ones
-  domain/       Trip, route and chat types
-  hooks/        Location, trip session, wake lock, online status
-  lib/          Small helpers: geo, address, formatting, reverse geocoding
-  components/
-    chat/       Mate: messages, place choices, the times card, Start over
-    trip/       Add Trip (add/), the trip card (card/) and History (history/)
-    nav/        The driving screen, route tracking and the simulation buttons
-    map/        The map and its layers
-    shared/     Presentational pieces used across features
-    ui/         shadcn/ui primitives
+├── api/            # HTTP client
+├── services/       # backend behind interfaces
+├── domain/         # trip, route and chat types
+├── hooks/          # location, trip session, wake lock
+├── lib/            # small helpers
+└── components/
+    ├── chat/       # Mate
+    ├── trip/       # Add Trip, trip card, History
+    ├── nav/        # driving screen and simulation
+    ├── map/        # map and layers
+    ├── shared/     # shared pieces
+    └── ui/         # shadcn/ui primitives
 ```
