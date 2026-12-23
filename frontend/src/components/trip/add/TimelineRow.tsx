@@ -1,5 +1,7 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode, Ref } from "react"
 import { Plus } from "lucide-react"
+
+import { cn } from "@/lib/utils"
 
 /**
  * One row of the Add Trip timeline: a circle, the line to the next row, and the
@@ -9,14 +11,21 @@ export function TimelineRow({
   add,
   last,
   children,
+  ref,
+  style,
+  className,
 }: {
   /** The "Add stop" row: a dashed circle with a plus. */
   add?: boolean
   last?: boolean
   children: ReactNode
+  /** For dragging a row. */
+  ref?: Ref<HTMLDivElement>
+  style?: CSSProperties
+  className?: string
 }) {
   return (
-    <div className="relative flex items-start gap-3 pb-2 last:pb-0">
+    <div ref={ref} style={style} className={cn("relative flex items-start gap-3 pb-2 last:pb-0", className)}>
       {!last && <span aria-hidden className="absolute top-7 -bottom-3 left-[7px] w-0.5 bg-primary/15" />}
       <span
         aria-hidden

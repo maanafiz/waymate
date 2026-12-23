@@ -1,14 +1,13 @@
 import { useState } from "react"
 import { TripSurface } from "@/components/shared/TripSurface"
 import { Button } from "@/components/ui/button"
-import { Field } from "./Field"
-import { fieldClass, rowFieldClass, rowInputClass } from "./form-style"
+import { ArriveByPill } from "./ArriveByPill"
+import { rowFieldClass, rowInputClass } from "./form-style"
 import { FromField } from "./FromField"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { isPlaceChosen } from "./place-validation"
 import { StopsEditor } from "./StopsEditor"
 import { TimelineRow } from "./TimelineRow"
-import { TimePicker } from "./TimePicker"
 import { usePlaces } from "./use-places"
 import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
 import type { FieldErrors } from "@/api/client"
@@ -55,7 +54,7 @@ export function AddTripForm({
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault()
         setTried(true)
@@ -121,26 +120,23 @@ export function AddTripForm({
               setTo(v)
             }}
             error={pickError(to, "to")}
+            trailing={
+              <ArriveByPill
+                value={arriveBy}
+                onChange={(v) => {
+                  clear((k) => k === "arriveBy")
+                  setArriveBy(v)
+                }}
+              />
+            }
           />
+          {rejected.arriveBy && (
+            <p className="type-meta text-destructive" role="alert">
+              {rejected.arriveBy}
+            </p>
+          )}
         </TimelineRow>
       </TripSurface>
-
-      <Field label="Arrive by">
-        <TimePicker
-          value={arriveBy}
-          onChange={(v) => {
-            clear((k) => k === "arriveBy")
-            setArriveBy(v)
-          }}
-          label="Arrive by"
-          className={fieldClass}
-        />
-        {rejected.arriveBy && (
-          <p className="px-1 type-meta text-destructive" role="alert">
-            {rejected.arriveBy}
-          </p>
-        )}
-      </Field>
 
       {rejected.form && (
         <p className="type-body text-destructive" role="alert">
@@ -148,7 +144,7 @@ export function AddTripForm({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl" disabled={!canSubmit}>
+      <Button type="submit" size="lg" className="w-full rounded-xl" disabled={!canSubmit}>
         Find route
       </Button>
     </form>

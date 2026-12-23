@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactElement } from "react"
 import { Clock } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { WheelPicker, WheelPickerWrapper, type WheelPickerOption } from "@/components/ui/wheel-picker"
@@ -18,18 +18,23 @@ const PERIODS: WheelPickerOption<string>[] = [
   { value: "PM", label: "PM" },
 ]
 
-/** Time-of-day field with a wheel picker. value is "HH:mm" or "". */
-export function TimePicker({
+/** The wheel picker that opens from any trigger. value is "HH:mm" or "". */
+export function TimePopover({
   value,
   onChange,
   label,
-  className,
+  trigger,
+  align = "start",
+  contentClassName,
 }: {
   value: string
   onChange: (v: string) => void
   /** Names the field, e.g. "Arrive by". */
   label: string
-  className?: string
+  /** The button that opens the picker; the picker is placed against it. */
+  trigger: (state: { open: boolean; toggle: () => void }) => ReactElement
+  align?: "start" | "end"
+  contentClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value || "")
@@ -57,26 +62,12 @@ export function TimePicker({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverAnchor asChild>
-        <div className={cn(className, "relative")}>
-          <button
-            type="button"
-            aria-label={label}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            onClick={() => handleOpenChange(!open)}
-            className="flex h-full flex-1 items-center gap-3 text-left type-input font-normal"
-          >
-            <Clock className="size-4 text-primary" />
-            <span className={value ? "" : "text-muted-foreground"}>{value ? fmtClock12(value) : "Set a time"}</span>
-          </button>
-        </div>
-      </PopoverAnchor>
+      <PopoverAnchor asChild>{trigger({ open, toggle: () => handleOpenChange(!open) })}</PopoverAnchor>
       <PopoverContent
-        align="start"
+        align={align}
         role="dialog"
         aria-label={`Choose ${label.toLowerCase()} time`}
-        className="w-(--radix-popover-trigger-width) p-2"
+        className={cn("p-2", contentClassName)}
       >
         <WheelPickerWrapper>
           <WheelPicker options={HOURS} value={cur.hour} onValueChange={(hour) => set({ hour })} infinite />
@@ -97,5 +88,43 @@ export function TimePicker({
         </div>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Time-of-day field with a wheel picker. value is "HH:mm" or "". */
+export function TimePicker({
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  value: string
+  onChange: (v: string) => void
+  /** Names the field, e.g. "Arrive by". */
+  label: string
+  className?: string
+}) {
+  return (
+    <TimePopover
+      value={value}
+      onChange={onChange}
+      label={label}
+      contentClassName="w-(--radix-popover-trigger-width)"
+      trigger={({ open, toggle }) => (
+        <div className={cn(className, "relative")}>
+          <button
+            type="button"
+            aria-label={label}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={toggle}
+            className="flex h-full flex-1 items-center gap-3 text-left type-input font-normal"
+          >
+            <Clock className="size-4 text-primary" />
+            <span className={value ? "" : "text-muted-foreground"}>{value ? fmtClock12(value) : "Set a time"}</span>
+          </button>
+        </div>
+      )}
+    />
   )
 }
