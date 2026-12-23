@@ -41,7 +41,11 @@ flowchart LR
       Trips["Trips"]
       PR["Places and routing"]
     end
-    Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
+    subgraph ADP["Provider adapters"]
+      PlaceA["Place"]
+      RouteA["Route"]
+      LlmA["LLM"]
+    end
   end
 
   subgraph DATA["Data"]
@@ -59,9 +63,10 @@ flowchart LR
   Core --> MOD
   Agent -. "trip drafts, via a shared port" .-> Trips
   MOD --> DB
-  MOD --> Adapters
-  Adapters -- "server key" --> Google
-  Adapters --> LLM
+  MOD --> ADP
+  PlaceA -- "server key" --> Google
+  RouteA -- "server key" --> Google
+  LlmA --> LLM
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -72,12 +77,13 @@ flowchart LR
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
-  class Core,Adapters be
+  class Core,PlaceA,RouteA,LlmA be
   class Agent,Trips,PR mod
   class DB data
   class Google google
   class LLM openai
   style MOD fill:#FFF8E1,stroke:#FB8C00
+  style ADP fill:#F5F7F8,stroke:#546E7A
 ```
 
 | Building block | Responsibility | Technology | Talks to |
@@ -90,7 +96,7 @@ flowchart LR
 | Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop. Owns its chat data, so it also handles Start over | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
 | Trips | Owns trip state: create, list, edit, start, reroute, delete and undo, and deletes a person's trips for good | TypeScript, Kysely | Postgres, route adapter |
 | Places and routing | Place search and route previews over HTTP | TypeScript | Place and route adapters |
-| Provider adapters | Put Google and the LLM vendors behind Place, Route and LLM interfaces, with timeouts and retries | Google REST APIs via `fetch` (no Google SDK), Gemini SDK (`@google/genai`), OpenAI SDK (`openai`) | Google Maps Platform, Gemini or OpenAI |
+| Provider adapters | Place, Route and LLM interfaces (ports), and their Google, Gemini and OpenAI implementations (adapters), with timeouts and retries | Google REST APIs via `fetch` (no Google SDK), Gemini SDK (`@google/genai`), OpenAI SDK (`openai`) | Google Maps Platform, Gemini or OpenAI |
 | **Data** | | | |
 | PostgreSQL | Users, trips and stops, chat history, and a per-turn run log ([schema](backend/README.md#tables)) | PostgreSQL 17 locally, Supabase in production | |
 | **Outside services** | | | |
