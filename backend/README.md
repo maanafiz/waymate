@@ -20,37 +20,30 @@ npm run dev                  # API on http://localhost:3001
 
 ```
 src/
-  app.ts          Vercel entry: default-exports the actual app
-  index.ts        Local entry (npm run dev): loads .env, builds the app, listens
-  createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
-  myData.ts       "Delete my data": runs each module's own delete in one transaction (unit of work)
-  deps.ts         Builds the actual dependencies: the logger, one pg pool, the Google providers and the chat model
-  modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
-                  a repository only if it stores data (no layers added for symmetry).
-                  Entity persistence is <feature>.repository.ts; append-only logs are *Store (conversationStore, runLog)
-    trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
-                  trips.mapper.ts turns records into API shapes and owns the list cursor
-    places/       Place search (routes -> place provider, no service: there are no rules)
-    routing/      Route preview (routes -> mapper -> route provider, no service)
-    agent/        AI trip planner (Mate): routes (SSE) -> service (one turn) -> agent.loop.ts (model + tools,
-                  with limits); agent.prompts.ts holds the system prompt and what the model sees;
-                  tools/ (registry + one file per tool) call the providers; tripPlanning.ts does route
-                  and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts.
-                  chatData.ts deletes its own chat data ("Start over", and its part of "Delete my data")
-    health/
-  providers/      Interfaces at the root (RouteProvider, PlaceProvider, LlmProvider); adapters in google/,
-                  gemini/, openai/; llm/ is shared support for the model adapters (deadline, contract test)
-  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec,
-                  the trip draft Mate plans)
-  core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
-  docs/           The OpenAPI spec, built from the route schemas
-  eval/           The 14 evaluation cases, their runner and the report writer (npm run eval)
-  scripts/        One-off commands: seed, smoke:google, smoke:llm, archGraph (npm run arch)
+├── app.ts          # Vercel entry
+├── index.ts        # local entry (npm run dev)
+├── createApp.ts    # composition root
+├── deps.ts         # builds the real dependencies
+├── myData.ts       # "Delete my data", one transaction
+├── modules/        # one folder per feature
+│   ├── agent/      # Mate: loop, prompts, tools
+│   ├── trips/      # trips and drafts
+│   ├── places/     # place search
+│   ├── routing/    # route preview
+│   └── health/
+├── providers/      # Place, Route and LLM interfaces
+│   ├── google/     # Places, Routes, Geocoding
+│   ├── gemini/
+│   ├── openai/
+│   └── llm/        # shared LLM adapter support
+├── shared/         # contracts used across modules
+├── core/           # config, logger, errors, db, auth, http
+├── docs/           # OpenAPI spec
+├── eval/           # eval cases and runner
+└── scripts/        # seed, smoke tests, archGraph
 ```
 
-I read every setting in one place. Nothing reads `process.env` when a file is imported, and `loadConfig()` runs once at startup, which lets tests build the app with `createApp(fakes)`.
-
-Run `npm run arch` to check the layer rules in `.dependency-cruiser.cjs` and redraw [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
+`npm run arch` checks the import rules and redraws [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
 
 ## Database access
 
