@@ -562,26 +562,208 @@ In an area search for a kind of place or a chain, the server drops anything more
 
 ### B2. reply: words and questions on one card
 
-```mermaid
-flowchart TD
-  A["reply call"] --> B{"Questions valid?"}
-  B -- no --> R["Refused, model may fix"]
-  B -- yes --> C["Order: start, destination, stops, time"]
-  C --> D{"Every place id issued, seen?"}
-  D -- no --> R
-  D -- yes --> E["Add distance, if location known"]
-  E --> F["Build card: tap or type"]
-  F --> G["End the turn, show words and card"]
-  G --> H["Answers arrive with next message"]
+`reply` is how the model talks to the person. It ends the turn: the model sends its words and any questions, and the server turns them into one chat message. Nothing goes back to the model, and the person's answers arrive with their next message.
+
+**Input.** The model sends `text` and, optionally, `questions`:
+
+| Field | Meaning |
+| --- | --- |
+| `text` | What Mate says, 1 to 4000 characters |
+| `questions` | Optional, up to 9. At most one per slot, and one per stop |
+| `questions[].slot` | What it is about: `start`, `destination`, `stop`, or `time` for when they leave or must arrive |
+| `questions[].stopIndex` | Stops only: the stop's position from 0. Not allowed on any other slot |
+| `questions[].question` | The question, 1 to 300 characters |
+| `questions[].placeIds` | Optional, 1 to 5 ids (`p1`, `p2`...) from earlier tool results or CONTEXT. With ids the person taps a place, without they type the answer. Never allowed on a `time` question |
+
+```json
+{
+  "text": "I found two salons.",
+  "questions": [
+    { "slot": "destination", "question": "Which salon is your destination?", "placeIds": ["p3", "p4"] },
+    { "slot": "time", "question": "What time must you arrive?" }
+  ]
+}
 ```
 
-A valid call has some words and up to 9 questions, one per slot and one per stop. A question with 1 to 5 place ids gets tap choices, and a question without any gets a typed answer. A time question never has places. A refused call goes back to the model, and a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
+**Output.** The server returns the chat message: the words, plus a `place-choices` card when there were questions. No questions means no card.
 
-When `reply` or `show_trip` comes with other calls, the server runs the other calls first. If one of them fails, the ending call waits, so the model sees why and can fix it.
+| Field | Meaning |
+| --- | --- |
+| `text` | The words, as sent |
+| `card.type` | `place-choices`, only when there are questions |
+| `card.source` | Where the places come from, for example `google` |
+| `card.questions[].id` | `start`, `destination`, `stop-<n>` or `time` |
+| `card.questions[].slot`, `stopIndex` | Set for a place question (`stopIndex` for a stop). Left out on `time` |
+| `card.questions[].about` | Set only on a typed question: the slot the answer is for |
+| `card.questions[].places` | Each place with `placeId`, `name`, `address`, `lat`, `lng` and `distanceM` (metres from the person, `null` when their location is unknown). Empty on a typed question |
+
+The card goes to the app, not to the model, so it carries coordinates. The example below is the output for the input above.
+
+```json
+{
+  "text": "I found two salons.",
+  "card": {
+    "type": "place-choices",
+    "source": "google",
+    "questions": [
+      {
+        "id": "destination", "slot": "destination", "question": "Which salon is your destination?",
+        "places": [
+          { "placeId": "ChIJ…a", "name": "Salon A", "address": "12 Water St", "lat": 47.56, "lng": -52.71, "distanceM": 1800 },
+          { "placeId": "ChIJ…b", "name": "Salon B", "address": "40 Duckworth St", "lat": 47.57, "lng": -52.72, "distanceM": 2300 }
+        ]
+      },
+      { "id": "time", "about": "time", "question": "What time must you arrive?", "places": [] }
+    ]
+  }
+}
+```
+
+**The reply paths.** What the person sees depends on what the model sends:
+
+| The model sends | The person sees | Example |
+| --- | --- | --- |
+| Words only | A plain message | `{ "text": "About 18 minutes." }` |
+| Words and a question with place ids | A card with tap choices | `{ "slot": "destination", "question": "Which mall?", "placeIds": ["p1", "p2"] }` |
+| Words and a question without ids | A card with a typed answer | `{ "slot": "start", "question": "Where are you starting?" }` |
+| A time question | A typed answer for the time, always placed last | `{ "slot": "time", "question": "What time must you arrive?" }` |
+| Several questions | One card, one question at a time, in trip order | A start, a destination, stop 1 and a time on one card |
+| Something invalid | Nothing yet: the model gets the reason and can fix it | `{ "slot": "time", "placeIds": ["p1"] }` is refused |
+
+```mermaid
+flowchart LR
+  Model["Model<br/>text, questions"]
+  Tool["reply"]
+  Check{"Valid?"}
+  Order["Order<br/>start, destination,<br/>stops, time"]
+  Places{"Each place id<br/>issued and seen?"}
+  Card["Build card<br/>tap or type"]
+  Loop["Agent loop<br/>ends the turn"]
+  Chat["Chat screen<br/>words and card"]
+  Next["Next message<br/>picks or typed words"]
+
+  Model -- "reply call" --> Tool
+  Tool --> Check
+  Check -- "no" --> Model
+  Check -- "yes" --> Order
+  Order --> Places
+  Places -- "no" --> Model
+  Places -- "yes" --> Card
+  Card --> Loop
+  Loop --> Chat
+  Chat --> Next
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef out fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Tool,Check,Order,Places,Card,Loop agent
+  class Model openai
+  class Chat fe
+  class Next out
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Writes the words and chooses the questions and their place ids. It can only use ids it has seen |
+| `reply` | Checks the arguments with the zod schema: at most one question per slot and per stop, `stopIndex` only on a stop, no places on a time question |
+| Valid? | A failed check goes back to the model as an error it can fix. A second round of the same failure is allowed, and a third bad `reply` in a row ends the turn with an error |
+| Order | Sorts the questions: start, destination, stops by position, time last |
+| Place ids | Each id must be one the server issued and the model has already seen. An id from a result in the same round is refused until the model has read it. Duplicate ids on a question are merged, and each place gets `distanceM` when the person's location is known |
+| Build card | A question with ids is a tap question. Without ids it is a typed one, marked with `about`. Words only means no card |
+| Agent loop | Ends the turn as soon as `reply` succeeds. Words the model wrote in earlier rounds are not shown, only `text`. If `reply` or `show_trip` arrives with other calls in the same round, the other calls run first, and if one fails the ending call waits so the model sees why |
+| Chat screen | Shows the words and the card, one question at a time with Back and "Something else" to type a place. The last answer sends everything |
+| Next message | The words, for example `Destination: Salon A · Time: 5:30 pm`, plus `placeChoices` (slot, stop position and place id) for each tapped place. Typed answers go in the words only, and the server's CONTEXT line carries the taps to the model as `chosenPlaces` |
+
+Every place on the card was found by a tool and seen by the model, so nothing on it is made up. A pick must be one of the places the app sends back with the message, so a made-up pick is refused.
 
 ### B3. update_trip: record the trip, then check it
 
 update_trip writes what the person has settled into the trip draft. It shows nothing and doesn't end the turn, so the model reads the result and carries on.
+
+**Input.** Every field is optional and the model sends only what changed:
+
+| Field | Meaning |
+| --- | --- |
+| `start`, `destination` | A place id, or `here` for the person's location. `null` clears it |
+| `stops` | Up to 8 stops, each with `id`, and optionally `purpose` and `minutes`. The list replaces all stops |
+| `leaveAt`, `arriveBy` | A time as the person said it, such as `3:30 pm`. `null` clears it |
+| `leaveInMinutes`, `arriveInMinutes` | For "in 20 minutes". The server works out the clock time |
+| `vagueTime` | `about` (`leave` or `arrive`) and `said`, for a time like "around 4" |
+| `day` | `other` means another day, which is refused: trips are for today only |
+
+```json
+{ "destination": "p3", "stops": [{ "id": "p5", "purpose": "fuel" }], "arriveBy": "5:30 pm" }
+```
+
+**Output.** The model gets the trip as it stands after the changes:
+
+| Field | Meaning |
+| --- | --- |
+| `start`, `destination` | Names, or `null` while not set |
+| `stops` | Each with `name`, `purpose` and `minutes`, plus `isEstimate` when the minutes are our estimate |
+| `leaveAt`, `arriveBy` | The times as 24-hour clock times, when set |
+| `missing` | What must be settled before `show_trip` |
+| `toConfirm` | What the times card will ask: stops with no time, a vague time |
+| `problem` | A set time that has passed |
+| Drive, once the start and destination are set | `driveMinutes`, `km`, `legs`, `stopMinutes`, `totalMinutes`, `leave`, `arrival`, and `spareMinutes` or `lateMinutes` |
+
+```json
+{
+  "start": "here", "destination": "Avalon Mall",
+  "stops": [{ "name": "Esso Topsail", "purpose": "fuel", "minutes": 10, "isEstimate": true }],
+  "arriveBy": "17:30", "missing": [],
+  "toConfirm": ["stop 1 (Esso Topsail) has no time: the fuel estimate of 10 min is used"],
+  "driveMinutes": 18, "km": 14.2, "stopMinutes": 10, "totalMinutes": 28,
+  "leave": "by 17:02", "arrival": "17:30", "spareMinutes": 0
+}
+```
+
+Errors the model can see: another day, a time that has passed, no driving route (the changes are undone), and an unknown place id or a stop listed twice, which it can fix and retry.
+
+```mermaid
+flowchart LR
+  Model["Model<br/>changes only"]
+  Tool["update_trip"]
+  Merge["Merge and read times<br/>on a copy"]
+  Check["Check<br/>missing, toConfirm, problem"]
+  Route["Routes API<br/>once per drive"]
+  Draft["Trip draft<br/>saved at turn end"]
+  Out["Output<br/>trip, drive"]
+
+  Model -- "start, stops, times" --> Tool
+  Tool --> Merge
+  Merge -- "refused" --> Model
+  Merge --> Check
+  Check -- "start and destination set" --> Route
+  Route --> Out
+  Check -- "not yet" --> Out
+  Merge --> Draft
+  Out --> Model
+
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef out fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Tool,Merge,Check agent
+  class Route google
+  class Model openai
+  class Draft data
+  class Out out
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Passes on only what the person settled, with times as they said them |
+| `update_trip` | Validates the arguments, then hands everything to code. It never ends the turn |
+| Merge and read times | Applies the changes to a copy, checks place ids, reads times on the person's clock. Any refusal goes back to the model and nothing changes |
+| Check | Works out what is missing, what the times card will ask, and any time that has passed |
+| Routes API | Gives the drive once the start and destination are set, reused if already worked out this turn. No road route undoes the changes |
+| Trip draft | The merged trip becomes the turn's trip, and is saved only when the turn succeeds |
+| Output | The trip, what is missing, and the drive |
+
+The three charts below show the details: the merge, how a said time is read, and the check.
 
 **Merging the changes**
 
@@ -634,6 +816,71 @@ Anything in `missing` blocks show_trip. `toConfirm` is what the times card will 
 ### B4. show_trip: code picks the card
 
 show_trip shows the trip exactly as update_trip left it. It never saves a trip; the person starts it from the trip card.
+
+**Input.** None. `show_trip` takes no arguments and shows the trip as `update_trip` left it.
+
+**Output.** It ends the turn, and the server turns the result into a card. The model sees nothing back except an error when it cannot show the trip.
+
+| Card | When | Contents |
+| --- | --- | --- |
+| `trip-times` | A stop has no time, or a time is vague | Each stop with `placeId`, `name` and `minutes` (known or estimated), and the `anchor` (`leave` or `arriveBy`) with its time, left `null` where the person must choose |
+| `trip-plan` | Everything is settled | The `request` (start, destination, stops, `arriveBy`), `departAt` when not now, `arrival` (`at`, `stopMinutes`, `spareMinutes` or `lateMinutes`) when the check ran, and `tripId`, added by the server when the draft is saved |
+
+```json
+{ "type": "trip-times", "stops": [{ "placeId": "ChIJ…c", "name": "Esso Topsail", "minutes": 10 }], "anchor": { "type": "arriveBy", "time": "17:30" } }
+```
+
+```json
+{ "type": "trip-plan", "request": { "…": "start, destination, stops" }, "arrival": { "at": "2026-12-23T17:30:00-03:30", "stopMinutes": 10, "spareMinutes": 4 }, "tripId": "…" }
+```
+
+Errors the model sees: the start or destination is missing, a time has passed, or there is no driving route. It says so and asks what to change.
+
+```mermaid
+flowchart LR
+  Model["Model<br/>no arguments"]
+  Tool["show_trip"]
+  Pick{"Which card?<br/>chosen by code"}
+  Times["Trip times card"]
+  Route["Routes API<br/>arrival check"]
+  Plan["Trip card<br/>with Start"]
+  Err["Error<br/>to the model"]
+  Screen["Chat screen"]
+
+  Model --> Tool
+  Tool --> Pick
+  Pick -- "not ready, time passed" --> Err
+  Err --> Model
+  Pick -- "time missing or vague" --> Times
+  Pick -- "all settled" --> Route
+  Route --> Plan
+  Times --> Screen
+  Plan --> Screen
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef out fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Tool,Pick agent
+  class Route google
+  class Model openai
+  class Times,Plan,Screen fe
+  class Err out
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Calls `show_trip` once `update_trip` shows nothing missing. It never chooses the card |
+| `show_trip` | Reads the trip from the turn. It never saves it |
+| Which card? | Code decides: an error if the start or destination is missing or a time has passed, the times card while a stop has no time or a time is vague, otherwise the trip card |
+| Routes API | Only for the trip card, and only when the person's local time is known. One route for the arrival check. A failed lookup or used-up call budget leaves the card without it |
+| Trip times card | Lists every stop with its minutes and leaves a vague time empty |
+| Trip card | Shows the departure when not now, and the arrival with the minutes to spare or how late. A late plan still shows |
+| Error | Goes back to the model, which says so and asks. No road route at all is also an error |
+| Chat screen | Shows the card with the model's words from that round. Confirmed times come back with the next message |
+
+The flow chart below shows the same choice step by step.
 
 ```mermaid
 flowchart TD
