@@ -24,8 +24,12 @@ const TRANSIT_TYPES = new Set([
   'ferry_terminal',
   'park_and_ride',
 ])
-/** A place that is shut, for good or for now, is no use as a stop or a destination. A place with no status is kept. */
-const CLOSED = new Set(['CLOSED_PERMANENTLY', 'CLOSED_TEMPORARILY'])
+/**
+ * A place that is shut for good is no use as a stop or a destination, so it is dropped. A place that is shut for now
+ * (often seasonal, like Cape Spear in winter) is still somewhere to drive to, so it is kept and marked. No status: kept.
+ */
+const CLOSED_FOR_GOOD = 'CLOSED_PERMANENTLY'
+const CLOSED_FOR_NOW = 'CLOSED_TEMPORARILY'
 
 const ASKS_FOR_TRANSIT = /\b(bus|buses|stops?|stations?|terminals?|transit|trains?|ferry|ferries|taxis?|metrobus|subway)\b/i
 
@@ -43,7 +47,7 @@ export const googleSearchResponse = z.object({ places: z.array(googlePlace).defa
 
 /**
  * Google's places in Google's order, at most MAX_RESULTS, dropping any without an id, a name or a location,
- * closed places, and transit stops unless `text` asks for transit.
+ * places closed for good, and transit stops unless `text` asks for transit. Places closed for now are marked.
  */
 export function mapSearchResults(
   raw: z.infer<typeof googleSearchResponse>,
@@ -54,7 +58,7 @@ export function mapSearchResults(
   return raw.places.flatMap((p): PlaceCandidate[] => {
     if (!p.id || !p.displayName?.text || !p.location) return []
     if (!keepTransit && p.primaryType && TRANSIT_TYPES.has(p.primaryType)) return []
-    if (p.businessStatus && CLOSED.has(p.businessStatus)) return []
+    if (p.businessStatus === CLOSED_FOR_GOOD) return []
     const point = { lat: p.location.latitude, lng: p.location.longitude }
     return [
       {
@@ -65,6 +69,7 @@ export function mapSearchResults(
         distanceM: near ? Math.round(distanceM(near, point)) : null,
         wheelchairParking: p.accessibilityOptions?.wheelchairAccessibleParking ?? null,
         type: p.primaryType ?? null,
+        ...(p.businessStatus === CLOSED_FOR_NOW && { temporarilyClosed: true }),
       },
     ]
   }).slice(0, MAX_RESULTS)

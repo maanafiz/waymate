@@ -7,6 +7,8 @@ export type PlaceCandidate = PlaceResult & {
   wheelchairParking: boolean | null
   /** The provider's main type for the place, such as "gas_station". Null when it does not say. */
   type: string | null
+  /** Set when the provider says the place is closed for now (often seasonal). Left out otherwise. */
+  temporarilyClosed?: true
 }
 
 /** Turns typed text into real places with coordinates. Every provider adapter returns this shape. */

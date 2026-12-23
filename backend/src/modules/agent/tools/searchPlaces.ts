@@ -34,6 +34,7 @@ function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
     ...(p.distanceM === null ? {} : { straightLineKm: Math.round(p.distanceM / 100) / 10 }),
     purpose: purposeOf(p.type),
     ...(p.wheelchairParking === null ? {} : { wheelchairParking: p.wheelchairParking }),
+    ...(p.temporarilyClosed && { temporarilyClosed: true }),
   }))
 }
 
