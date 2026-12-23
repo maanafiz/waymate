@@ -113,51 +113,58 @@ Architectural rules that hold across the system:
 Mate is one feature module with one rule: the model can act on the outside world only through four tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service.
 
 ```mermaid
-flowchart TD
+flowchart LR
   subgraph AgentModule["Agent module"]
-    direction LR
-    Service["agent.routes + agent.service<br/>POST /api/chat (SSE)<br/>one turn: load, run, save, log"]
-    Loop["agent.loop + agent.prompts<br/>agent-6, 6 rounds max, 2 repairs"]
-    subgraph ToolSet["Tool registry: allow-list, schema check"]
+    Turn["Turn"]
+    Loop["Loop"]
+    subgraph Tools["Tool registry"]
       direction TB
-      Search["search_places<br/>finds places; code picks where to look"]
-      Update["update_trip<br/>records the trip, then checks it"]
-      Reply["reply<br/>words and questions on one card<br/>ends the turn"]
-      Show["show_trip<br/>code picks the card<br/>ends the turn"]
+      Search["search_places"] ~~~ Update["update_trip"] ~~~ Reply["reply"] ~~~ Show["show_trip"]
     end
-    Planning["Place registry + trip planning<br/>short ids (p1, p2), merge,<br/>times, route once"]
+    Planning["Place registry<br/>and planning"]
   end
-  subgraph PortsStores["Ports and stores"]
-    Drafts["Trip draft store<br/>trips row (status: draft)"]
-    Chat["Conversation store<br/>chat_messages"]
-    Runs["Run log<br/>agent_runs"]
+  subgraph Stores["Stores"]
+    direction TB
+    Drafts["Trip drafts"] ~~~ Chat["Chat"] ~~~ Runs["Run log"]
   end
-  subgraph ProviderPorts["Providers"]
-    LLM["LlmProvider<br/>Gemini or OpenAI, with deadlines"]
-    PlaceP["PlaceProvider<br/>Google Places and Geocoding"]
-    RouteP["RouteProvider<br/>Google Routes"]
+  subgraph Providers["Providers"]
+    direction TB
+    LlmP["LLM"] ~~~ PlaceP["Place"] ~~~ RouteP["Route"]
   end
 
-  Service --> Loop
-  Service -- "ids, drive up front" --> Planning
-  Service -- "load, save" --> Drafts
-  Service -- "last 10, append" --> Chat
-  Service -- "counts only" --> Runs
-  Service -- "address" --> PlaceP
-  Loop --> LLM
-  Loop --> ToolSet
-  Search -- "short ids" --> Planning
-  Update -- "merge, route" --> Planning
-  Show -- "times" --> Planning
-  Search -- "search" --> PlaceP
+  Turn --> Loop
+  Turn -- "load, save, log" --> Stores
+  Loop --> LlmP
+  Loop --> Tools
+  Tools --> Planning
+  Search --> PlaceP
   Planning --> RouteP
+
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  class Turn,Loop,Search,Update,Reply,Show,Planning agent
+  class Drafts,Chat,Runs data
+  class PlaceP,RouteP google
+  class LlmP openai
+  style AgentModule fill:#FDFBF2,stroke:#0B5E48
+  style Tools fill:#F3F8F6,stroke:#0B5E48
 ```
 
-The tool registry enforces the four-tool rule, as section 7 shows. It keeps the list of allowed tools and checks every call against that tool's schema.
-
-Around the registry, the service owns the turn, which is one message from the person and Mate's answer to it. The service loads the chat and the trip draft, builds the prompt, runs the loop, then saves and logs. Tools change the trip only in memory, and the service saves it once Mate has answered. The loop owns the rounds: in each round it calls the model and hands each tool call to the registry, within the limits in sections 7 and 8.
-
-Code owns the facts. The place registry maps short place ids to actual places, and it starts fresh each turn. The trip draft and planning code merges changes, reads times and routes each drive once per turn. Everything outside the module sits behind an interface. The interface for the trip draft store (the "shared port" in the section 3 diagram) lives in `shared/`, and the trips module implements it, so the agent never imports another feature.
+| Block | What it does | Code |
+| --- | --- | --- |
+| **Agent module** | | |
+| Turn | Handles `POST /api/chat` (SSE): loads the last 10 messages and the draft, looks up the street address of the start, runs the loop, then saves the draft and the chat and logs the run. Only answered turns are saved | `agent.routes`, `agent.service` |
+| Loop | Calls the model round by round with the agent-6 prompt, at most 6 rounds and 2 argument repairs per tool, and hands each tool call to the registry | `agent.loop`, `agent.prompts` |
+| Tool registry | The allow-list of four tools; checks every call against its schema. The tools are in the table below | `tools/` |
+| Place registry and planning | Gives places short ids (p1, p2) for one turn, merges trip changes, works out times and routes each drive once per turn | `placeRegistry`, `tripDraft`, `tripPlanning` |
+| **Stores** | | |
+| Trip drafts | The draft is a `trips` row with status `draft`. Its interface lives in `shared/` and the trips module implements it, so the agent never imports another feature | `shared/tripDraft`, trips module |
+| Chat | `chat_messages`: the conversation Mate remembers | `conversationStore` |
+| Run log | `agent_runs`: counts for each turn, never text | `runLog` |
+| **Providers** | | |
+| LLM, Place, Route | The adapters from section 3; the LLM adapter enforces the model deadlines | `providers/` |
 
 ### Model, prompt and tools
 
