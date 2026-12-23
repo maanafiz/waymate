@@ -86,7 +86,6 @@ flowchart LR
 | React+Vite Web App | The driver's interface: plan by chat or form, review past trips, drive with live GPS | React, Vite, Google Maps JavaScript API | Express API (REST and SSE); Google, for the map and address lookups |
 | **Backend** (Express API) | | | |
 | Shared core | Demo login, rate limits, errors, logging, API docs | Express middleware, zod, OpenAPI | Every feature module |
-| Delete my data | Runs each module's own delete in one transaction, so either everything goes or nothing does | TypeScript, Kysely transaction | Trips, Mate agent |
 | *Feature modules* | | | |
 | Mate agent | Turns a chat message into a validated trip plan through a bounded tool loop. Owns its chat data, so it also handles Start over | TypeScript, zod | Trips (through a shared port), adapters, Postgres |
 | Trips | Owns trip state: create, list, edit, start, reroute, delete and undo, and deletes a person's trips for good | TypeScript, Kysely | Postgres, route adapter |
