@@ -39,7 +39,7 @@ The run log stores counts and codes only: no message text, place names or positi
 What leaves our server:
 - **Google** gets coordinates and search text, to find places, look up the street address and route.
 - **The model** gets your message, the last 10 messages, your start's street address, and found places as names and addresses. It never gets coordinates.
-- OpenAI calls set `store: false`, so the Responses API is not asked to store the response; we resend the history each call. OpenAI's own data terms still apply. TODO(Mirza): confirm the data-use terms of the Gemini API tier we use.
+- OpenAI calls set `store: false`, so the Responses API is not asked to store the response; we resend the history each call. We use OpenAI's paid API, whose terms say API data is not used for training by default. The demo uses Gemini's free tier, where Google may use prompts and replies to improve its products. Real users would need Gemini's paid tier.
 
 ## 3. Retention
 
@@ -49,7 +49,7 @@ Data stays until a person deletes it; no job expires anything. This is a known g
 - Deleting a trip from History hides it (`deleted_at`) so Undo can restore it. The row stays until "Delete my data".
 - "Delete my data" keeps the account row.
 
-TODO(Mirza): choose retention periods (for example for chats and run logs) before real users.
+Before real users, we would expire chats after 30 days and run log rows after 90 days.
 
 ## 4. Secrets handling
 
@@ -58,7 +58,7 @@ All paid keys live on the server and are read once at startup. A missing or malf
 - Server secrets: `DATABASE_URL`, `GOOGLE_MAPS_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`. None has the `VITE_` prefix, so none reaches the browser.
 - Locally they sit in `backend/.env`. Git ignores `.env` in both apps; only `.env.example` files are committed. On Vercel, the environment supplies them.
 - The browser holds one key, `VITE_GOOGLE_MAPS_API_KEY`, for the map, Add Trip's place suggestions and the street address of your position. Any browser key is public. The frontend README says to restrict it to the site's address and to Maps JavaScript, Places (New) and Geocoding.
-- TODO(Mirza): confirm the production key's website and API restrictions on Vercel.
+- The production browser key is restricted that way: only our site's address, and only those three APIs.
 
 ## 5. Prompt-injection controls
 
@@ -74,7 +74,7 @@ The model can only ask; code checks every request before anything runs.
 
 No tool runs SQL, fetches a URL, sends a message or starts a trip. Tools search and route with Google, update the plan in memory, or pick a card to show. Queries go through Kysely, a query builder, with bound parameters, and every query filters by user id.
 
-The app and its migrations use the same `DATABASE_URL`. The repo has no separate least-privilege role and no row-level security. TODO(Mirza): name the role the Vercel app uses on Supabase, and whether it is limited to the `waymate` schema.
+On Supabase the app connects as its own role, `waymate_api`. It is not a superuser, can't create roles or databases, and has table rights only in the `waymate` schema. It can also create tables there, because migrations run with the same login. There is no row-level security; user isolation rests on the code.
 
 ## 7. Rate limits
 
@@ -103,5 +103,5 @@ Logs say what happened, not what was said or where. Each request logs one line: 
 - **Auth is stubbed.** Every request acts as one seeded demo user. Demo visitors share trips, chats and rate limits.
 - **"Delete my data" is off on the demo** until real login lands, since anyone could wipe the shared user.
 - **Nothing expires.** There is no retention job.
-- **No least-privilege database role** or row-level security. Isolation rests on code filtering by user id.
+- **No row-level security**, and the app's database role also runs migrations. Isolation rests on code filtering by user id.
 - **Full-precision location** is stored for GPS starts and reroutes.

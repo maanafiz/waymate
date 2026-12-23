@@ -25,11 +25,9 @@ Each feature names the brief's acceptance scenario it covers. The eval cases are
 - **Built: I, evaluation and observability.** `npm run eval` runs 14 cases, 5 times each, on two real models. Each turn that reaches the model logs one row of counts, never text or places.
 - **Partly built: J, security and prompt injection.** Code treats app data as data and checks place ids and tool calls. [`docs/security-privacy.md`](docs/security-privacy.md) lists what is missing.
 
-TODO(Mirza): list any other capability you describe but did not build.
-
 ## Quick start
 
-You need Node.js and npm, Docker for the local database, and a Google Cloud project with two keys. The server key covers Routes, Places (New) and Geocoding; the browser key covers Maps JavaScript, Places (New) and Geocoding. For chat, add a Gemini or OpenAI key. TODO(Mirza): state the Node.js version you use.
+You need Node.js and npm, Docker for the local database, and a Google Cloud project with two keys. The server key covers Routes, Places (New) and Geocoding; the browser key covers Maps JavaScript, Places (New) and Geocoding. For chat, add a Gemini or OpenAI key. We build and test with Node.js 24 (v24.11.0).
 
 Run the backend in one terminal:
 
@@ -73,11 +71,11 @@ Key setup, every setting and the endpoints are in [`backend/README.md`](backend/
 - **Implemented:** the Express API with six modules, the Gemini, OpenAI and Google adapters, and the React app: map, Mate chat, Add Trip, history, live and simulated driving.
 - **Verified:** 398 automated tests (261 backend, 137 frontend), the eval on two real models, 9 import rules checked by dependency-cruiser, and smoke scripts against real Google and model APIs.
 
-Mirza planned and approved each function before any code was written. TODO(Mirza): confirm this wording.
+Mirza planned and approved each design, and many of the functions, before any code was written.
 
 ## AI coding tools
 
-Built with Claude (Anthropic) in Claude's desktop app, using agentic coding with git worktrees and subagents. TODO(Mirza): add any other AI tools you used.
+Built with Claude (Anthropic) in Claude's desktop app, using agentic coding with git worktrees and subagents. Claude was also the sounding board for project planning. No other AI tools were used.
 
 ## Documents
 
