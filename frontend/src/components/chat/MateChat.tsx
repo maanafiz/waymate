@@ -10,6 +10,7 @@ import { TwinklingW } from "@/components/shared/TwinklingW";
 import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
+import { ChatTurn } from "./ChatTurn";
 import { PlaceChoices } from "./PlaceChoices";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
@@ -61,6 +62,11 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     }
   }
 
+  const last = messages.at(-1);
+  // Once part of the answer is showing, later steps belong to that same turn.
+  const replying = last?.role === "mate";
+  const progress = <ToolProgress steps={steps} streaming={streaming} />;
+
   return (
     <Panel
       title="Mate"
@@ -98,7 +104,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask Mate…"
+              placeholder="Message Mate…"
               aria-label="Message Mate"
               className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -125,19 +131,16 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
     >
       <div className="space-y-3 p-4" aria-live="polite">
         {messages.map((m) => (
-          <div
-            key={m.id}
-            className={cn("flex flex-col gap-2", m.role === "user" && "items-end")}
-          >
+          <ChatTurn key={m.id} role={m.role}>
             {m.parts.map((part, i) =>
               part.type === "text" ? (
                 <p
                   key={i}
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-3 py-2 type-body whitespace-pre-wrap",
+                    "rounded-2xl px-3 py-2 type-body whitespace-pre-wrap",
                     m.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-background ring-1 ring-border",
+                      ? "max-w-[85%] rounded-tr-sm bg-primary text-primary-foreground"
+                      : "max-w-full rounded-tl-sm bg-primary/10",
                   )}
                 >
                   {part.text}
@@ -167,11 +170,12 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                 </div>
               ),
             )}
-          </div>
+            {pending && replying && m === last && progress}
+          </ChatTurn>
         ))}
-        {pending && <ToolProgress steps={steps} streaming={streaming} />}
+        {pending && !replying && <ChatTurn role="mate">{progress}</ChatTurn>}
         {error && (
-          <div className="flex flex-col items-start gap-2">
+          <ChatTurn role="mate">
             <p role="alert" className="type-body text-destructive">
               Mate couldn't answer.{" "}
               <button type="button" onClick={retry} className="font-medium underline">
@@ -181,7 +185,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
             <Button variant="outline" size="lg" className="rounded-xl" onClick={() => onFallback?.(error)}>
               <RouteIcon /> Open Add Trip
             </Button>
-          </div>
+          </ChatTurn>
         )}
         <div ref={bottomRef} />
       </div>
