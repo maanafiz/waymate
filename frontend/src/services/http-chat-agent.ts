@@ -9,8 +9,13 @@ import type { ChatAgent } from "./chat-agent"
  */
 export const httpChatAgent: ChatAgent = {
   greeting: "Where are we going today?",
-  suggestions: [
-    "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
+  examples: [
+    { about: "fuel", text: "Take me to the nearest gas station" },
+    { about: "time", text: "Get me to the airport in 45 minutes" },
+    {
+      about: "trip",
+      text: "Take me to the Avalon Mall, stop for fuel, find a quiet coffee shop with accessible parking, and make sure I arrive before 4:30 pm.",
+    },
   ],
   async send({ conversationId, message, location, places, tripTimes, placeChoices, signal, onText, onStatus }) {
     let reply: AgentReply | undefined
