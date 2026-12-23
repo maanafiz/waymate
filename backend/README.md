@@ -18,10 +18,10 @@ npm run dev                  # API on http://localhost:3001
 
 ```
 src/
-  app.ts          Vercel entry: default-exports the real app
+  app.ts          Vercel entry: default-exports the actual app
   index.ts        Local entry (npm run dev): loads .env, builds the app, listens
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
-  deps.ts         Builds the real dependencies: the logger, one pg pool, the Google providers and the chat model
+  deps.ts         Builds the actual dependencies: the logger, one pg pool, the Google providers and the chat model
   modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
                   a repository only if it stores data (no layers added for symmetry).
                   Entity persistence is <feature>.repository.ts; append-only logs are *Store (conversationStore, runLog)
@@ -52,7 +52,7 @@ Nothing reads `process.env` on import. `loadConfig()` runs once at startup, so t
 
 ## Database access
 
-Queries use [Kysely](https://kysely.dev), a typed SQL builder, on the same `pg` pool. It isn't an ORM. Each repository method is one SQL statement you can read, and the compiler checks every table, column and type against the real schema. Columns are `snake_case` in Postgres and `camelCase` in TypeScript.
+Queries use [Kysely](https://kysely.dev), a typed SQL builder, on the same `pg` pool. It isn't an ORM. Each repository method is one SQL statement you can read, and the compiler checks every table, column and type against the actual schema. Columns are `snake_case` in Postgres and `camelCase` in TypeScript.
 
 The database types in `src/core/db/schema.ts` are generated from the migrated database, so don't hand-edit them. After changing a migration:
 
@@ -66,11 +66,11 @@ Postgres stores `trips.status`, `trip_stops.kind` and `trip_stops.steps` as `tex
 
 Schema changes are plain SQL migrations in `migrations/` (node-pg-migrate).
 
-The `*.db.test.ts` files check the `live_trips` view and the permanent deletes against a real Postgres. They only run when `TEST_DATABASE_URL` points at an empty, migrated database. Otherwise `npm test` skips them.
+The `*.db.test.ts` files check the `live_trips` view and the permanent deletes against an actual Postgres. They only run when `TEST_DATABASE_URL` points at an empty, migrated database. Otherwise `npm test` skips them.
 
 ## Auth assumption
 
-Auth is stubbed. Every request under `/api` (except `/api/health` and `/api/docs`) acts as one seeded fake user, `Demo User`, whose id is in `src/core/auth/demoUser.ts`. Routes only read `req.user.id`, so real login later replaces only `src/core/auth/currentUser.ts`.
+Auth is stubbed. Every request under `/api` (except `/api/health` and `/api/docs`) acts as one seeded fake user, `Demo User`, whose id is in `src/core/auth/demoUser.ts`. Routes only read `req.user.id`, so actual login later replaces only `src/core/auth/currentUser.ts`.
 
 ## Endpoints
 
@@ -80,7 +80,7 @@ Auth is stubbed. Every request under `/api` (except `/api/health` and `/api/docs
 | GET | `/api/docs` | Scalar API reference: every endpoint with request and response examples, open without auth |
 | GET | `/api/docs/openapi.json` | The OpenAPI 3.1 spec the reference page reads |
 | POST | `/api/chat` | Send Mate a message (see "Chat: Gemini or OpenAI") |
-| POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
+| POST | `/api/places/search` | Actual places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
 | POST | `/api/trips/:id/start` | Start the trip Mate planned: same body as a new trip, saved onto its draft |
@@ -125,7 +125,7 @@ Provider failures use the standard shape with `details.retryable`. `503 PROVIDER
 
 `POST /api/chat` takes `{ conversationId, message, location?, now?, places? }` and streams the reply as Server-Sent Events: `status` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message, destination? }` if it fails halfway. `places` in `done` is for the client to send back with its next message.
 
-Mate finds real places by name, address or kind with `search_places`. The code picks where to look from what the place is and which slot it fills. A name, or a kind of start, is searched around the person; a kind of destination around the start; and a kind of stop along the route. Without the person's location, "around the person" means the default area, St. John's, NL, or `DEFAULT_AREA=lat,lng`. A search can ask for wheelchair-accessible parking only, and closed places and transit stops are left out.
+Mate finds actual places by name, address or kind with `search_places`. The code picks where to look from what the place is and which slot it fills. A name, or a kind of start, is searched around the person; a kind of destination around the start; and a kind of stop along the route. Without the person's location, "around the person" means the default area, St. John's, NL, or `DEFAULT_AREA=lat,lng`. A search can ask for wheelchair-accessible parking only, and closed places and transit stops are left out.
 
 `reply` says something and asks questions on one card, with places to tap or answers to type, and ends the turn. `update_trip` records what was settled and checks the route and its times. `show_trip` shows the times card or the trip to start, and the code picks the card.
 
@@ -137,20 +137,20 @@ Stop estimates come from a fixed table in code, and arrival times are worked out
 
 For Gemini, set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`). For OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` to create the `chat_messages` and `agent_runs` tables.
 
-`npm run smoke:llm` checks the real models. For each vendor whose key is set, the model asks for a tool, gets a made-up result and answers.
+`npm run smoke:llm` checks the actual models. For each vendor whose key is set, the model asks for a tool, gets a made-up result and answers.
 
 Each turn that reaches the model adds a row to `agent_runs`: model, prompt version, model calls, tool names with their success and time, tokens, latency and outcome. It holds no message text and no places, and a failed write doesn't fail the chat.
 
 The model sees the last 10 messages and gets 10 seconds to start answering and 30 to finish. A reply that fails or gets stopped isn't saved.
 
-Messages stay in Postgres until the person deletes them ("Start over" or "Delete my data"); nothing expires them yet. OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier, Google uses what's sent to improve its products, so keep real personal data off it.
+Messages stay in Postgres until the person deletes them ("Start over" or "Delete my data"); nothing expires them yet. OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier, Google uses what's sent to improve its products, so keep actual personal data off it.
 
 ## Evaluation
 
 The 14 single-message cases in `src/eval/` check what the agent does (the card, the saved trip and the tool calls), not the wording.
 
 - `npm test` runs them against a fake model: a right answer passes and a wrong one fails.
-- `npm run eval` runs them against real models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. A 5-second pause between runs (`EVAL_PAUSE_MS`) makes a rate limit less likely to count against a model.
+- `npm run eval` runs them against actual models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. A 5-second pause between runs (`EVAL_PAUSE_MS`) makes a rate limit less likely to count against a model.
 - `npm run eval -- --fake` checks the wiring without calling a model.
 - `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` (for example `1,2`) narrow a run. That run is written to `docs/evaluation/partial.md`, never over the full report.
 
@@ -166,7 +166,7 @@ Request and response bodies are never logged, since they hold places and positio
 
 ## Route provider: Google
 
-Routes are real roads, steps and minutes from the Google Routes API (`computeRoutes`). I didn't build a mock provider. The server won't start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
+Routes are actual roads, steps and minutes from the Google Routes API (`computeRoutes`). I didn't build a mock provider. The server won't start without `GOOGLE_MAPS_API_KEY`, and a Google failure is reported (`502`/`503`/`504`), never faked.
 
 To get the server key, create an API key in Google Cloud Console **separate from the browser key**, restrict it to the **Routes API**, **Places API (New)** and **Geocoding API** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY` (no `VITE_` prefix; never commit `.env`). `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call (off by default).
 

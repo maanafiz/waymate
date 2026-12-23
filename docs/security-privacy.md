@@ -38,7 +38,7 @@ The run log holds counts and codes only, with no message text, place names or po
 
 Two outside services see data. Google gets coordinates and search text so it can find places, look up the street address and route. The model gets your message, the last 10 messages, your start's street address, and the places found as names and addresses, but never coordinates.
 
-OpenAI calls set `store: false`, so the Responses API isn't asked to store the response, and the app resends the history each call. I use OpenAI's paid API, whose terms say API data isn't used for training by default. The demo runs on Gemini's free tier, where Google may use prompts and replies to improve its products, so real users would need Gemini's paid tier.
+OpenAI calls set `store: false`, so the Responses API isn't asked to store the response, and the app resends the history each call. I use OpenAI's paid API, whose terms say API data isn't used for training by default. The demo runs on Gemini's free tier, where Google may use prompts and replies to improve its products, so actual users would need Gemini's paid tier.
 
 ## 3. Retention
 
@@ -46,7 +46,7 @@ Data stays until a person deletes it, because no job expires anything yet. That'
 
 Chats, drafts and run log rows have no expiry. Deleting a trip from History only hides it (`deleted_at`) so Undo can restore it. The row stays until "Delete my data", which keeps the account row.
 
-Before real users, I'd expire chats after 30 days and run log rows after 90 days.
+Before actual users, I'd expire chats after 30 days and run log rows after 90 days.
 
 ## 4. Secrets handling
 
@@ -99,7 +99,7 @@ Auth, cookie and Google key headers are redacted as a second line of defence. Un
 ## 10. Known gaps
 
 - Auth is stubbed. Every request acts as one seeded demo user, so demo visitors share trips, chats and rate limits.
-- "Delete my data" stays off on the demo until real login lands, since anyone could wipe the shared user.
+- "Delete my data" stays off on the demo until actual login lands, since anyone could wipe the shared user.
 - There's no retention job yet, so nothing expires.
 - There's no row-level security, and the app's database role also runs migrations. Isolation rests on code filtering by user id.
 - I store full-precision location for GPS starts and reroutes.

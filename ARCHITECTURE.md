@@ -4,7 +4,7 @@
 
 ## 1. Summary
 
-Mate is Waymate's trip planner. A driver says where they want to go, and Mate turns that into a real trip: real places, drive times and an on-time check. Only the driver can press Start, so the last word is theirs.
+Mate is Waymate's trip planner. A driver says where they want to go, and Mate turns that into an actual trip: actual places, drive times and an on-time check. Only the driver can press Start, so the last word is theirs.
 
 After Start, the app guides the drive turn by turn with live GPS and reroutes when the driver leaves the route.
 
@@ -72,7 +72,7 @@ flowchart LR
 
 The frontend is one React page over a full-screen Google map, where the driver plans with Mate or the Add Trip form and then drives turn by turn. During a drive, the browser's GPS moves the driver along the route, ignoring readings less accurate than 50 m. Three readings in a row more than 50 m off the route trigger a reroute from where the driver is, at most once every 30 s. For demos, a "Then" button jumps to the next step and switches to simulated GPS, which the screen labels. A Simulation menu forces each alert: off route, rerouting, reroute failed, GPS weak and GPS lost.
 
-`createApp(deps)` is the backend's composition root. It wires six modules: trips, places, routing, the agent (Mate), privacy and health. `deps.ts` builds the real dependencies, and tests pass fakes. The shared core gives each request an id and one log line. Login is a stubbed demo user and rate limits count per user. Errors share one shape, and the API docs come from the routes' validation schemas. dependency-cruiser checks 9 import rules: features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
+`createApp(deps)` is the backend's composition root. It wires six modules: trips, places, routing, the agent (Mate), privacy and health. `deps.ts` builds the actual dependencies, and tests pass fakes. The shared core gives each request an id and one log line. Login is a stubbed demo user and rate limits count per user. Errors share one shape, and the API docs come from the routes' validation schemas. dependency-cruiser checks 9 import rules: features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
 
 `trips` holds started trips and Mate's trip drafts, which the trip list hides. `trip_stops` holds stops and legs, `chat_messages` the chat, and `agent_runs` per-turn counts, never text. Google provides places, addresses and routes, and Gemini or OpenAI runs Mate. The server keys never reach the browser, which has its own browser key. Vercel serves the API from `src/app.ts`, and production builds migrate the database into its own `waymate` schema.
 
@@ -123,7 +123,7 @@ flowchart TD
 
 The tool registry enforces the four-tool rule, as section 7 shows. Around it, the service owns the turn: it loads the chat and trip draft, builds the prompt, runs the loop, then saves and logs. Tools change the trip only in memory, and the service saves it after an answer. The loop owns the rounds, calling the model and handing each tool call to the registry within the limits in sections 7 and 8.
 
-Code owns the facts. The place registry maps place ids to real places, fresh each turn, and the trip draft and planning code merges changes, reads times and routes each drive once per turn. Everything outside the module is an interface. The trip draft store's interface lives in `shared/` and the trips module implements it, so the agent never imports another feature.
+Code owns the facts. The place registry maps place ids to actual places, fresh each turn, and the trip draft and planning code merges changes, reads times and routes each drive once per turn. Everything outside the module is an interface. The trip draft store's interface lives in `shared/` and the trips module implements it, so the agent never imports another feature.
 
 ### Model, prompt and tools
 
@@ -222,7 +222,7 @@ Each turn has hard limits: 6 model rounds, 8 Google searches or routes, and 25 s
 
 Logging is private by default. The run log never stores what was said or where. Model errors are logged by status code and error name only, because their text can echo what the person typed. For other unexpected errors, the server logs only the type, code and stack frames.
 
-Start over deletes one chat's messages, draft and run rows, while started trips stay in History. Delete my data removes every trip, draft, message and run row in one transaction. Until real login lands, it stays off on the public demo, where anyone could wipe the shared demo user.
+Start over deletes one chat's messages, draft and run rows, while started trips stay in History. Delete my data removes every trip, draft, message and run row in one transaction. Until actual login lands, it stays off on the public demo, where anyone could wipe the shared demo user.
 
 ## 8. Reliability and cost
 
@@ -251,11 +251,11 @@ GPT was faster and cheaper. It answered about 2.5 times faster, at about a third
 
 Most of the cost is input. Each round resends the prompt, tool definitions and conversation, so input outweighs output by more than 50 to 1.
 
-The costs are estimates from list prices I looked up on 2026-12-22, and the gemini-3.5-flash-lite price comes from third-party lists, not Google's page. Real turns also add Google Places and Routes calls, which the eval fakes.
+The costs are estimates from list prices I looked up on 2026-12-22, and the gemini-3.5-flash-lite price comes from third-party lists, not Google's page. Actual turns also add Google Places and Routes calls, which the eval fakes.
 
 ## 9. How I know it works
 
-I test what the code does with the model's choices, then score the real model's choices. In tests, fake model and Google services make every run repeatable and free.
+I test what the code does with the model's choices, then score the actual model's choices. In tests, fake model and Google services make every run repeatable and free.
 
 There are 398 automated tests, all passing: 261 backend and 137 frontend. Of the backend tests, 106 cover the agent and 31 the eval.
 
@@ -267,7 +267,7 @@ For live behaviour, each `agent_runs` row records how the turn ended (answered, 
 
 The eval's 14 one-message cases, from an unclear place to a planted instruction, check what Mate did: the card, the saved trip and the tool calls, never the wording. In `npm test`, each case gets a right and a wrong fake answer, showing its checks can both pass and fail.
 
-`npm run eval` runs each case 5 times on two real models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
+`npm run eval` runs each case 5 times on two actual models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
 
 In the first results, GPT passed 55 of 70 runs (79%) and Gemini 48 of 70 (69%). Without its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
 
@@ -291,7 +291,7 @@ The eval found these weaknesses:
 The risks I know about:
 
 - Vendor drift. A model update can change behaviour without warning. The eval shows it, but it calls paid models, so I run it by hand, not in `npm test`.
-- Login is stubbed. Every request acts as one demo user today. Data and rate limits are keyed by user, but real login must land before real users.
+- Login is stubbed. Every request acts as one demo user today. Data and rate limits are keyed by user, but actual login must land before actual users.
 - Google cost grows with use. One turn can make up to 8 Places or Routes calls, plus one address lookup. The turn budget and chat rate limit cap the worst case.
 - No live traffic by default. Drive times ignore traffic unless `ROUTE_TRAFFIC` is on, because traffic-aware routes cost more.
 - Some driving is simulated. GPS weak and GPS lost alerts come only from the Simulation menu, not live detection.

@@ -58,18 +58,18 @@ Positions use the shared `LatLng` type from `src/lib/geo.ts`.
 
 ## Driving: live and simulated GPS
 
-The driving screen follows the device's real GPS (`watchPosition`, high accuracy) and keeps the screen awake.
+The driving screen follows the device's actual GPS (`watchPosition`, high accuracy) and keeps the screen awake.
 
 It ignores readings less accurate than 50 m, and a stop counts as reached within 40 m. Three readings in a row more than 50 m from the route mean you're off route. After a 2-second notice, the app asks the backend for a new route from where you are, at most once every 30 seconds.
 
-The demo-only "Then ..." button simulates GPS by jumping to where the next step starts, and from then on the app ignores the real GPS and shows a "Simulated GPS" badge. The demo-only simulation menu has buttons that force the alert states: off route, rerouting, reroute failed, GPS weak and GPS lost. GPS weak and GPS lost only exist there; nothing detects them from real readings yet.
+The demo-only "Then ..." button simulates GPS by jumping to where the next step starts, and from then on the app ignores the actual GPS and shows a "Simulated GPS" badge. The demo-only simulation menu has buttons that force the alert states: off route, rerouting, reroute failed, GPS weak and GPS lost. GPS weak and GPS lost only exist there; nothing detects them from actual readings yet.
 
 ## Code layout
 
 ```
 src/
   api/          The HTTP client and its error type
-  services/     The backend behind interfaces (ChatAgent, TripService); index.ts wires the real ones
+  services/     The backend behind interfaces (ChatAgent, TripService); index.ts wires the actual ones
   domain/       Trip, route and chat types
   hooks/        Location, trip session, wake lock, online status
   lib/          Small helpers: geo, address, formatting, reverse geocoding
