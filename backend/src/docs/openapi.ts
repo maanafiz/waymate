@@ -393,9 +393,10 @@ export function buildOpenApiDocument() {
     tags: ['Privacy'],
     summary: 'Delete all my data for good',
     description:
-      'Removes every trip (soft-deleted ones too), trip draft, chat message and run record of the current user. The account itself stays. Cannot be undone. Safe to repeat.',
+      'Removes every trip (soft-deleted ones too), trip draft, chat message and run record of the current user. The account itself stays. Cannot be undone. Safe to repeat. Switched off on the public deployment while login is stubbed.',
     responses: {
       200: { description: 'How many rows were removed.', content: json(deletedData, { deleted: { trips: 4, drafts: 1, chatMessages: 12, runs: 6 } }) },
+      403: err('Switched off on this server.', 'DELETE_ALL_DISABLED', 'Deleting all data is switched off on this public demo'),
       429: rateLimited,
     },
   })

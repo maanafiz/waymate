@@ -29,10 +29,12 @@ export type AppDeps = Providers & {
   config: Pick<Config, 'FRONTEND_ORIGIN'> & Partial<Pick<Config, 'DEFAULT_AREA'>>
   pool: Pool
   logger: Logger
+  /** Whether "delete all my data" works. Off unless the entry point turns it on: only local development does. */
+  allowDeleteAll?: boolean
 }
 
 /** The composition root: wires modules to their dependencies. Builds nothing from the environment itself. */
-export function createApp({ config, pool, logger, routeProvider, placeProvider, llmProvider }: AppDeps) {
+export function createApp({ config, pool, logger, routeProvider, placeProvider, llmProvider, allowDeleteAll = false }: AppDeps) {
   const limits = createRateLimits()
   const openApiDocument = buildOpenApiDocument()
   const db = createDatabase(pool)
@@ -58,7 +60,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   app.use('/api/trips', createTripsRouter({ trips, createLimit: limits.createTrip }))
 
   app.use('/api/chat', createChatRouter({ agent, chatLimit: limits.chat }))
-  app.use('/api', createPrivacyRouter({ privacy: createPrivacyRepository(db) }))
+  app.use('/api', createPrivacyRouter({ privacy: createPrivacyRepository(db), allowDeleteAll }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)
