@@ -1,8 +1,8 @@
 # Waymate frontend
 
-React + TypeScript + Vite, styled with Tailwind CSS v4 and shadcn/ui.
+The frontend is a React app written in TypeScript, built with Vite and styled with Tailwind CSS v4 and shadcn/ui.
 
-## Setup
+## How to run it
 
 ```bash
 npm install
@@ -10,7 +10,7 @@ cp .env.example .env   # then fill in your keys
 npm run dev
 ```
 
-Start the backend first (see [`backend/README.md`](../backend/README.md)). In dev, Vite proxies `/api` to `http://localhost:3001`, so leave `VITE_API_URL` empty and set it only when the API lives on another origin.
+Start the backend first (see [`backend/README.md`](../backend/README.md)). In dev, Vite forwards `/api` requests to `http://localhost:3001`, so you can leave `VITE_API_URL` empty. Set it only when the API lives on another origin, meaning a different domain or port.
 
 ## Scripts
 
@@ -22,11 +22,11 @@ Start the backend first (see [`backend/README.md`](../backend/README.md)). In de
 
 ## Google Maps setup
 
-The map needs a browser API key and a Map ID that carries the Waymate style. Both go in `frontend/.env`, which git ignores. Don't commit them.
+The map needs two things: a browser API key, and a Map ID that carries the Waymate style. Both go in `frontend/.env`, which git ignores. Don't commit them.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project (for example "Waymate").
-2. Link a billing account. Google Maps Platform requires one even for free-tier use.
-   Set a budget alert under Billing → Budgets & alerts so you're told before any charge.
+2. Link a billing account, because Google Maps Platform requires one even for free-tier use.
+   Set a budget alert under Billing → Budgets & alerts so Google warns you before any charge.
 3. Under **APIs & Services → Library**, enable **Maps JavaScript API**, **Places API (New)** (place
    suggestions in Add Trip) and **Geocoding API** (the street address of your position).
    The backend computes routes with its own key, so the browser key doesn't need Routes API.
@@ -41,14 +41,14 @@ The map needs a browser API key and a Map ID that carries the Waymate style. Bot
 7. Copy `.env.example` to `.env` and fill in `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_MAP_ID`,
    then restart `npm run dev`.
 
-Style changes in Cloud Console can take a few minutes to show. Without a Map ID, the map still works, with Google's default look.
+Style changes in Cloud Console can take a few minutes to show up. If you skip the Map ID, the map still works but has Google's default look.
 
 ## Map component
 
-`src/components/map/` exports:
+`src/components/map/` exports these pieces:
 
 - `<WaymateMap>`: the full-screen map with the Waymate badge, loading and error states.
-  `children` are drawn on the map; `overlay` is laid over it (buttons, panels).
+  Its `children` are drawn on the map, and `overlay` sits on top of it (for buttons and panels).
 - `<UserLocationMarker position accuracyMeters? simulated? />`: the "you are here" dot.
 - `<RouteLayer route padding? fit? />`: draws a route and, by default, fits the map to it.
 - `usePanTo()`: returns `(position, zoom?) => void`, usable in `children` or `overlay`.
@@ -58,18 +58,18 @@ Positions use the shared `LatLng` type from `src/lib/geo.ts`.
 
 ## Driving: live and simulated GPS
 
-The driving screen follows the device's real GPS (`watchPosition`, high accuracy) and keeps the screen awake.
+The driving screen follows the device's actual GPS (`watchPosition`, high accuracy) and keeps the screen awake while you drive.
 
-It ignores readings less accurate than 50 m, and a stop counts as reached within 40 m. Three readings in a row more than 50 m from the route mean you're off route. After a 2-second notice, the app asks the backend for a new route from where you are, at most once every 30 seconds.
+The app ignores GPS readings less accurate than 50 m, and a stop counts as reached when you're within 40 m of it. If three readings in a row are more than 50 m from the route, you're off route. The app then shows a notice for 2 seconds. After that, it asks the backend for a new route from where you are, at most once every 30 seconds.
 
-The demo-only "Then ..." button simulates GPS by jumping to where the next step starts, and from then on the app ignores the real GPS and shows a "Simulated GPS" badge. The demo-only simulation menu has buttons that force the alert states: off route, rerouting, reroute failed, GPS weak and GPS lost. GPS weak and GPS lost only exist there; nothing detects them from real readings yet.
+For demos, I added two ways to fake the drive. The "Then ..." button simulates GPS by jumping to where the next step starts. From then on, the app ignores the actual GPS and shows a "Simulated GPS" badge. The simulation menu, also demo-only, has buttons that force the alert states: off route, rerouting, reroute failed, GPS weak and GPS lost. GPS weak and GPS lost exist only in that menu, because nothing detects them from actual readings yet.
 
 ## Code layout
 
 ```
 src/
   api/          The HTTP client and its error type
-  services/     The backend behind interfaces (ChatAgent, TripService); index.ts wires the real ones
+  services/     The backend behind interfaces (ChatAgent, TripService); index.ts wires the actual ones
   domain/       Trip, route and chat types
   hooks/        Location, trip session, wake lock, online status
   lib/          Small helpers: geo, address, formatting, reverse geocoding
