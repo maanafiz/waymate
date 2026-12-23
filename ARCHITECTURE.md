@@ -197,22 +197,23 @@ sequenceDiagram
 
 ## 6. Design principles
 
-I follow five rules, and each one moves a decision out of the model and into code that tests can check.
+Mate is a single tool-calling agent. The model reads the situation, calls a tool, reads the result and repeats until it calls a tool that ends the turn. I built this loop myself on the vendor SDKs, without an agent framework. Everything is deterministic except the model's choice of the next action, and five principles keep it that way.
 
-1. **The model proposes, code decides.** The model says what it wants, and code checks it, applies it and does the maths. That is why `update_trip` takes only the changes: a field the model leaves out stays as it was, and a null clears it. Code merges the changes, works out the drive and the arrival time, and lists what is still missing. The model repeats those numbers and never uses its own.
-2. **Facts come only from tools.** Mate can't make up a place, address, time or distance. Places travel as short ids (p1, p2), never as coordinates, and code checks every id.
-3. **The trip lives outside the model.** The plan is saved data, so the model doesn't have to remember it. Each conversation has one draft, a `trips` row with status `draft`, and the server rereads it every turn. If the model loses track, the trip doesn't.
-4. **A rule with one right answer lives in code, not the prompt.** Code applies these rules the same way every time, and tests pin them down:
+1. **The LLM picks the action; the tools do the work.** The model is the policy, and the tools are typed, deterministic functions that check, apply and compute. `update_trip` takes a partial update: a field the model leaves out stays as it was, and a null clears it. Code merges that patch into the trip, works out the drive and the arrival time, and returns what is still missing. The model repeats those numbers and never computes its own.
+2. **Ground every entity through tool output, by reference.** Mate can't make up a place, address, time or distance. Tool results return places as opaque ids (p1, p2) that point into a server-side place registry, never as coordinates, and code checks every id the model sends back. A new id only works from the next round, so the model can't guess an id before it has seen the result.
+3. **Keep state outside the context window.** The trip is persisted state, much like a checkpointer persists graph state, so the model never has to remember it. Each conversation has one draft, a `trips` row with status `draft`, and the server reloads it every turn. Short-term memory is the last 10 messages, and old tool results are never replayed, so stale observations can't steer a new decision. If the model loses track, the trip doesn't.
+4. **Put deterministic logic in tools, not in the prompt.** If a decision has one right answer, it is code with a test, and the prompt keeps only judgement calls:
    - If no start is named, the trip starts "here" when the app knows the location.
    - If no time is given, the driver leaves now.
    - "By 3" means the next 3:00 today, and "in 20 minutes" becomes a clock time.
    - In an area search for a kind of place or a chain, code drops anything more than 50 km from where it looked. A named place, like the Gander Mall, stays.
    - `show_trip` takes no arguments, so code picks the card. A stop with no time, or with a vague time, gets the times card. Otherwise the driver sees the trip card.
    - When a tool fails with an error that may clear up on its own, the loop retries it once.
-   - Before `reply` or `show_trip` ends a turn, code runs the other calls from that round, so no change is lost (Appendix B2).
+   - `reply` and `show_trip` are terminal tools, like a final-answer tool. When one arrives in the same round as other calls, code runs the other calls first, so no state change is lost (Appendix B2).
+   - Tool choice is forced every round. If the model answers with plain text anyway, the loop asks once more, and a second time ends the turn with an error that falls back to the Add Trip form.
 
    Earlier, I moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". My latest change, agent-6, replaced the `ask_user` tool with `reply`. Now one card holds Mate's words, places to tap and questions to answer by typing, like the time.
-5. **The person always confirms.** Mate plans, but it has no tool to save or start a trip, so only the person can do that. Start on the trip card calls `POST /api/trips/:id/start`, which turns the draft into the started trip.
+5. **Keep a human in the loop for anything that commits.** The agent has no tool that saves or starts a trip. It plans, and only the person commits: Start on the trip card calls `POST /api/trips/:id/start`, which promotes the draft to a started trip.
 
 ## 7. Safety and trust
 
