@@ -70,31 +70,97 @@ Schema changes are plain SQL migrations in `migrations/`, run by node-pg-migrate
 
 ### Tables
 
-The migrations create five tables and one view. `trips`, `chat_messages` and `agent_runs` each have a `user_id` that references `users (id)` with `ON DELETE CASCADE`. There is no conversations table: `conversation_id` is a uuid the client picks for each chat, and nothing references it as a foreign key.
+Five tables and one view. Every table hangs off `users`, and deleting a user cascades to all of it.
 
-**`users`**: `id` (uuid, primary key), `name`, `email` (unique), `created_at`.
+```mermaid
+erDiagram
+  USERS ||--o{ TRIPS : owns
+  USERS ||--o{ CHAT_MESSAGES : owns
+  USERS ||--o{ AGENT_RUNS : owns
+  TRIPS ||--o{ TRIP_STOPS : "has, in order"
 
-**`trips`**: one row per trip, and one row per draft that Mate is planning.
+  USERS {
+    uuid id PK
+    text name
+    text email UK
+    timestamptz created_at
+  }
+  TRIPS {
+    uuid id PK
+    uuid user_id FK
+    text status "draft, in_progress, completed, cancelled"
+    uuid client_request_id "unique per user"
+    text name
+    date trip_date
+    time departed_at
+    time arrive_by
+    text origin_label
+    float origin_lat
+    float origin_lng
+    boolean origin_gps
+    float total_km
+    int total_minutes
+    text path_encoded "route polyline"
+    text route_source
+    timestamptz ended_at
+    timestamptz deleted_at "soft delete"
+    uuid conversation_id "drafts only"
+    jsonb draft "drafts only"
+  }
+  TRIP_STOPS {
+    uuid id PK
+    uuid trip_id FK
+    int position "unique per trip"
+    text kind "stop or destination"
+    text label
+    float lat
+    float lng
+    float leg_km
+    int leg_minutes
+    jsonb steps "turn by turn"
+    int planned_minutes "0 to 240"
+    timestamptz arrived_at
+  }
+  CHAT_MESSAGES {
+    bigint id PK
+    uuid user_id FK
+    uuid conversation_id
+    text role "user or assistant"
+    text content
+    timestamptz created_at
+  }
+  AGENT_RUNS {
+    bigint id PK
+    uuid user_id FK
+    uuid conversation_id
+    text prompt_version
+    text model
+    int rounds
+    jsonb tool_calls "name, ok, ms only"
+    int input_tokens
+    int output_tokens
+    int latency_ms
+    text outcome
+    text error_code
+    timestamptz created_at
+  }
+```
 
-- Keys: `id` (uuid, primary key) and `user_id`. `UNIQUE (user_id, client_request_id)` makes a retried "add trip" return the trip it already saved.
-- `status` is `draft`, `in_progress` (the default), `completed` or `cancelled`.
-- Trip columns: `client_request_id`, `name`, `trip_date`, `departed_at`, `arrive_by`, `origin_label`, `origin_lat`, `origin_lng`, `origin_gps`, `total_km`, `total_minutes`, `path_encoded` (the route as an encoded polyline), `route_source` and `ended_at`. The origin columns hold the start, and the label, lat and lng are all set or all null.
-- `deleted_at` marks a soft delete, and restore clears it. There are also `created_at` and `updated_at`.
-- Draft columns: `conversation_id` and `draft` (`jsonb`, holding the start, stops, destination and times Mate has settled so far). A check makes both set on a draft and null on every other trip. Another check (`trips_live_complete`) makes every trip that isn't a draft have `client_request_id`, `name`, `trip_date`, `departed_at`, `total_km`, `total_minutes`, `path_encoded` and `route_source`.
-- Unique index `trips_draft_per_conversation` on `(user_id, conversation_id) WHERE status = 'draft'`: one draft per conversation.
-- Index `trips_history_idx` on `(user_id, trip_date DESC, departed_at DESC, id DESC)`, leaving out deleted trips and drafts, for the history list.
+The database itself enforces these rules:
 
-**`live_trips`** (view): `SELECT * FROM trips WHERE status <> 'draft'` with `LOCAL CHECK OPTION`, so an update through it can't turn a trip into a draft. The trips repository reads and updates trips through this view.
-
-**`trip_stops`**: stops have their own table. Each row is one place after the start, in order, and the last row is the destination. A draft has no rows here, because its stops stay inside `trips.draft` until the person starts it.
-
-- Keys: `id` (uuid, primary key), `trip_id` (references `trips (id)` with `ON DELETE CASCADE`) and `UNIQUE (trip_id, position)`.
-- Columns: `position` (0 or more), `kind` (`stop` or `destination`), `label`, `lat`, `lng`, `leg_km` and `leg_minutes` (the drive from the previous point), `steps` (`jsonb`, the turn-by-turn steps, with no default), `arrived_at`, and `planned_minutes` (0 to 240, always null for the destination).
-- Unique index `trip_stops_one_destination_idx`: at most one destination per trip.
-
-**`chat_messages`**: what was said in each chat, which is Mate's short-term memory. `id` (`bigint` identity, primary key), `user_id`, `conversation_id`, `role` (`user` or `assistant`), `content` and `created_at`, with an index on `(user_id, conversation_id, id)`.
-
-**`agent_runs`**: one row per chat turn that reached the model. `id` (`bigint` identity, primary key), `user_id`, `conversation_id`, `prompt_version`, `model`, `rounds` (model calls), `tool_calls` (`jsonb`, `[{ name, ok, ms }]` in order, with no arguments and no results), `input_tokens`, `output_tokens`, `latency_ms`, `outcome` and `error_code`, plus `created_at`, with an index on `(user_id, created_at)`. `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `bad_args`, `model_error` or `error`.
+| Rule | How |
+| --- | --- |
+| A retried "add trip" returns the trip already saved | `UNIQUE (user_id, client_request_id)` on `trips` |
+| One draft per conversation | Unique index `trips_draft_per_conversation` on `(user_id, conversation_id) WHERE status = 'draft'` |
+| Drafts and started trips fill different columns | Checks `trips_draft_content` (a draft has `conversation_id` and `draft`, nothing else does) and `trips_live_complete` (a started trip has its route, times and totals) |
+| The app reads started trips only | View `live_trips`: `trips WHERE status <> 'draft'`, `WITH LOCAL CHECK OPTION` |
+| A draft's stops live in its `draft` json | `trip_stops` rows exist only once a trip starts |
+| Stops are ordered, with one destination | `UNIQUE (trip_id, position)` and unique index `trip_stops_one_destination_idx`; the destination has no `planned_minutes` |
+| The start is all set or all null | A check on `origin_label`, `origin_lat` and `origin_lng` |
+| Fast history list | Index `trips_history_idx` on `(user_id, trip_date DESC, departed_at DESC, id DESC)`, without drafts and deleted trips |
+| Fast chat and run-log lookups | Indexes on `chat_messages (user_id, conversation_id, id)` and `agent_runs (user_id, created_at)` |
+| Chats and run logs are per conversation | `conversation_id` is a uuid the client picks; there is no conversations table |
+| The run log keeps no text | `tool_calls` holds only `name`, `ok` and `ms`; `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `bad_args`, `model_error`, `error` |
 
 The brief asks for a schema for users/sessions, trips, stops, preferences and evaluation events. This is where each one lives:
 
