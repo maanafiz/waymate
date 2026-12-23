@@ -91,11 +91,11 @@ Each server instance keeps its counters in its own memory, so Vercel instances d
 
 ## 8. User deletion controls
 
-People can delete one chat, one trip or everything, from inside the app.
+People can delete one chat, one trip or everything, from inside the app. Each module deletes only its own data.
 
-- Start over (`DELETE /api/chat/:conversationId`) permanently deletes the chat's messages, its draft and its run rows. Trips you already started stay in History.
+- Start over (`DELETE /api/chat/:conversationId`) is handled by the agent module. It permanently deletes the chat's messages, its draft and its run rows, in one transaction. Trips you already started stay in History.
 - Deleting a trip in History hides it, and Undo brings it back (`POST /api/trips/:id/restore`). The row is only removed for good by Delete my data.
-- Delete my data (`DELETE /api/me/data`) removes every trip (hidden ones too), draft, message and run row in one transaction. It's off on the public demo, where it returns 403, and only local development turns it on.
+- Delete my data (`DELETE /api/me/data`) removes every trip (hidden ones too), draft, message and run row. A small coordinator at the composition root opens one transaction and runs the trips module's delete and the agent's delete inside it, so a failure in either keeps everything. It's off on the public demo, where it returns 403, and only local development turns it on.
 
 Every delete only touches the current user's data, and it's safe to repeat.
 

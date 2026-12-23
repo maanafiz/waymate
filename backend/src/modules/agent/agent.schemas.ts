@@ -46,6 +46,9 @@ const confirmedTimes = z.object({
 })
 export type ConfirmedTimes = z.infer<typeof confirmedTimes>
 
+/** The conversation a "Start over" deletes. */
+export const conversationParam = z.object({ conversationId: z.uuid() })
+
 export const chatRequest = z.object({
   conversationId: z.uuid(),
   message: z.string().trim().min(1).max(MAX_MESSAGE),

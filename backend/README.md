@@ -23,6 +23,7 @@ src/
   app.ts          Vercel entry: default-exports the actual app
   index.ts        Local entry (npm run dev): loads .env, builds the app, listens
   createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
+  myData.ts       "Delete my data": runs each module's own delete in one transaction (unit of work)
   deps.ts         Builds the actual dependencies: the logger, one pg pool, the Google providers and the chat model
   modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
                   a repository only if it stores data (no layers added for symmetry).
@@ -34,9 +35,8 @@ src/
     agent/        AI trip planner (Mate): routes (SSE) -> service (one turn) -> agent.loop.ts (model + tools,
                   with limits); agent.prompts.ts holds the system prompt and what the model sees;
                   tools/ (registry + one file per tool) call the providers; tripPlanning.ts does route
-                  and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts
-    privacy/      "Start over" and "Delete my data": permanent deletes across the trips and chat tables, in one
-                  transaction per request (routes -> repository, no service)
+                  and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts.
+                  chatData.ts deletes its own chat data ("Start over", and its part of "Delete my data")
     health/
   providers/      Interfaces at the root (RouteProvider, PlaceProvider, LlmProvider); adapters in google/,
                   gemini/, openai/; llm/ is shared support for the model adapters (deadline, contract test)
@@ -132,8 +132,8 @@ There is no actual login yet. Every request under `/api`, except `/api/health` a
 | POST | `/api/trips/:id/stops/:stopId/arrive` | Mark a stop reached |
 | DELETE | `/api/trips/:id` | Soft delete |
 | POST | `/api/trips/:id/restore` | Undo a delete |
-| DELETE | `/api/chat/:conversationId` | "Start over": permanently deletes one chat's messages, draft and run records. A trip started from it stays |
-| DELETE | `/api/me/data` | "Delete my data": permanently deletes every trip, draft, message and run record, and returns the counts. Local dev only: the public demo answers `403 DELETE_ALL_DISABLED`, because login is stubbed |
+| DELETE | `/api/chat/:conversationId` | "Start over", in the agent module: permanently deletes one chat's messages, draft and run records, in one transaction. A trip started from it stays |
+| DELETE | `/api/me/data` | "Delete my data" (`myData.ts`): runs the trips delete and the agent's delete in one transaction, permanently deleting every trip, draft, message and run record, and returns the counts. Local dev only: the public demo answers `403 DELETE_ALL_DISABLED`, because login is stubbed |
 
 I build the API docs from the same zod schemas the routes use to validate requests (`src/docs/openapi.ts`), so the docs match the code. When you add or change a route, register it there too and add it to the operation list in `src/docs/openapi.test.ts`.
 

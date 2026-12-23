@@ -10,13 +10,21 @@ import type { AgentService } from './agent.service.js'
 
 // The router alone, with a fake service: no database and no model.
 let chat: AgentService['chat']
+const forgotten: string[][] = []
 const app = express()
 app.use(express.json())
 app.use((req, _res, next) => {
   req.user = { id: 'u1' }
   next()
 })
-app.use('/api/chat', createChatRouter({ agent: { chat: (...args) => chat(...args) }, chatLimit: (_q, _s, next) => next() }))
+app.use(
+  '/api/chat',
+  createChatRouter({
+    agent: { chat: (...args) => chat(...args) },
+    chats: { forgetConversation: async (userId, conversationId) => void forgotten.push([userId, conversationId]) },
+    chatLimit: (_q, _s, next) => next(),
+  }),
+)
 app.use(errorHandler)
 
 let base = ''
@@ -133,5 +141,22 @@ describe('POST /api/chat stream', () => {
     chat = async () => reply
     assert.equal(await (await send()).text(), `event: done\ndata: ${JSON.stringify(reply)}\n\n`)
     assert.ok(!chatReply.safeParse({ parts: [choices(6)] }).success)
+  })
+})
+
+describe('DELETE /api/chat/:conversationId (Start over)', () => {
+  const CHAT = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
+  const remove = (id: string) => fetch(`${base}/api/chat/${id}`, { method: 'DELETE' })
+
+  it('forgets one chat of the current user and answers 204, every time', async () => {
+    forgotten.length = 0
+    for (let i = 0; i < 2; i++) assert.equal((await remove(CHAT)).status, 204)
+    assert.deepEqual(forgotten, [['u1', CHAT], ['u1', CHAT]])
+  })
+
+  it('refuses a conversation id that is not a uuid, and deletes nothing', async () => {
+    forgotten.length = 0
+    assert.equal((await remove('all')).status, 400)
+    assert.deepEqual(forgotten, [])
   })
 })

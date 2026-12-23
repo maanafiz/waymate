@@ -6,7 +6,7 @@ One box per layer in `.dependency-cruiser.cjs`; an arrow means "imports". Every 
 ```mermaid
 flowchart TD
   root["Composition root<br/>createApp, deps, index, app, docs"]
-  modules["modules<br/>agent, health, places, privacy, routing, trips"]
+  modules["modules<br/>agent, health, places, routing, trips"]
   adapters["provider adapters<br/>google, gemini, openai, llm support"]
   providers["providers<br/>interfaces only"]
   root --> modules

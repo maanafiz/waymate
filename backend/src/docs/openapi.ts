@@ -1,7 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
-import { chatReply, chatRequest } from '../modules/agent/agent.schemas.js'
-import { conversationParam, deletedData } from '../modules/privacy/privacy.schemas.js'
+import { chatReply, chatRequest, conversationParam } from '../modules/agent/agent.schemas.js'
+import { deletedData } from '../myData.js'
 import { placeSearchRequest, placeSearchResponse } from '../modules/places/places.schemas.js'
 import { routePreview, routePreviewRequest } from '../modules/routing/routing.schemas.js'
 import {
