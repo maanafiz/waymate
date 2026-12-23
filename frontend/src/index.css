@@ -233,42 +233,40 @@
   }
 }
 
-/* Mate's W in the chat title. Waiting: the line draws itself, then rests. */
+/* Mate's W in the chat title, one 7s loop in turn: the line draws itself (w-draw), then it hops and sways (w-hop-sway). */
 @keyframes w-draw {
   0% {
     stroke-dashoffset: 100;
   }
-  28%,
+  20%,
   100% {
     stroke-dashoffset: 0;
   }
 }
-/* Thinking: a hop, a smaller one, then a rest. */
-@keyframes w-hop {
+@keyframes w-hop-sway {
   0%,
-  55%,
-  80%,
+  30%,
+  43%,
+  52%,
+  62%,
+  90%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(0deg);
   }
-  68% {
-    transform: translateY(-20%);
+  37% {
+    transform: translateY(-20%) rotate(0deg);
   }
-  88% {
-    transform: translateY(-9%);
+  47% {
+    transform: translateY(-9%) rotate(0deg);
   }
-}
-/* A reply arrives: a slow rock from side to side. */
-@keyframes w-sway {
-  0%,
-  100% {
-    transform: rotate(0deg);
+  69% {
+    transform: translateY(0) rotate(-10deg);
   }
-  25% {
-    transform: rotate(-9deg);
+  76% {
+    transform: translateY(0) rotate(10deg);
   }
-  75% {
-    transform: rotate(9deg);
+  83% {
+    transform: translateY(0) rotate(-6deg);
   }
 }
 
