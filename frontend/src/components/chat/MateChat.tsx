@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
 import { toast } from "sonner";
@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Panel } from "@/components/shared/Panel";
-import { TwinklingW } from "@/components/shared/TwinklingW";
 import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { ChatTurn } from "./ChatTurn";
+import { MateIcon, type MateMood } from "./MateIcon";
 import { PlaceChoices } from "./PlaceChoices";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
@@ -65,12 +65,16 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
   const last = messages.at(-1);
   // Once part of the answer is showing, later steps belong to that same turn.
   const replying = last?.role === "mate";
+  // A reply that was already here when the panel opened is not news.
+  const [seenId] = useState(last?.id);
+  const working = pending && (!streaming || steps.length > 0);
+  const mood: MateMood = working ? "thinking" : replying && last.id !== seenId ? "replied" : "waiting";
   const progress = <ToolProgress steps={steps} streaming={streaming} />;
 
   return (
     <Panel
       title="Mate"
-      icon={<TwinklingW />}
+      icon={<MateIcon mood={mood} />}
       onClose={onClose}
       footer={
         <div className="space-y-2">
