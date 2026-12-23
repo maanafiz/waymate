@@ -81,15 +81,14 @@ flowchart LR
   style MOD fill:#FFF8E1,stroke:#FB8C00
 ```
 
-The frontend is one React page laid over a full-screen Google map. The driver plans there with Mate or with the Add Trip form, then drives turn by turn. During a drive, the browser's GPS moves the driver along the route, and the app ignores any reading less accurate than 50 m. When three readings in a row are more than 50 m off the route, the app asks for a new route from where the driver is, but never more than once every 30 s.
-
-For demos, a "Then" button jumps to the next step and switches to simulated GPS, which the screen labels. A Simulation menu can force each alert: off route, rerouting, reroute failed, GPS weak and GPS lost.
-
-On the backend, `createApp(deps)` is the composition root, the one place where all the parts are connected. It wires up six modules: trips, places, routing, the agent (Mate), privacy and health. `deps.ts` builds the actual dependencies, and tests pass in fakes instead.
-
-The shared core handles what every request needs. It gives each request an id and writes one log line for it. Login is a stubbed demo user, and rate limits count per user. Every error has the same shape, and the API docs are generated from the validation schemas the routes use to check their input. A tool called dependency-cruiser checks 9 import rules. Features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
-
-In the database, `trips` holds started trips and also Mate's trip drafts, which the trip list hides. `trip_stops` holds the stops and the legs of the drive, and `chat_messages` holds the chat. `agent_runs` holds counts for each turn, but never any text. The "Tables" section of [`backend/README.md`](backend/README.md#tables) lists the whole schema: there are no sessions or preferences tables, and `agent_runs` holds the events I use to evaluate live turns, one row per turn that reached the model. Google provides places, addresses and routes, and Gemini or OpenAI runs Mate. The server keys never reach the browser, which has its own browser key. Vercel serves the API from `src/app.ts`, and each production build migrates the database into its own `waymate` schema.
+- **Frontend:** one React page over a full-screen Google map. Plan with Mate or the Add Trip form, then drive turn by turn on live GPS. Readings less accurate than 50 m are ignored; 3 readings in a row over 50 m off the route trigger a reroute, at most once every 30 s.
+- **Demo aids (simulated, labelled on screen):** the "Then" button switches to simulated GPS, and the Simulation menu forces each alert (off route, rerouting, reroute failed, GPS weak, GPS lost).
+- **Backend:** `createApp(deps)` is the composition root that wires six modules: trips, places, routing, the agent (Mate), privacy and health. `deps.ts` builds the actual dependencies; tests pass in fakes.
+- **Shared core:** a request id and one log line per request, a stubbed demo login, per-user rate limits, one error shape, and API docs generated from the routes' validation schemas.
+- **Import rules:** dependency-cruiser checks 9 rules. Features never import each other, and only `deps.ts` builds the Google, Gemini and OpenAI adapters.
+- **Data:** `trips` (started trips and Mate's drafts, which the list hides), `trip_stops` (stops and legs), `chat_messages`, and `agent_runs` (counts per turn that reached the model, no text). No sessions or preferences tables. Full schema: [`backend/README.md`](backend/README.md#tables).
+- **Outside services:** Google for places, addresses and routes; Gemini or OpenAI runs Mate. Server keys never reach the browser, which has its own key.
+- **Hosting:** Vercel serves the API from `src/app.ts`, and each production build migrates the database into its own `waymate` schema.
 
 ## 4. Agent architecture
 
