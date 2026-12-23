@@ -23,15 +23,9 @@ export interface ChatFailure {
 const destinationOf = (e: unknown) =>
   e instanceof ApiError ? parseChatPlace((e.details as { destination?: unknown } | undefined)?.destination) : null
 
-const greetingOf = (agent: ChatAgent): ChatMessage => ({
-  id: "greeting",
-  role: "mate",
-  parts: [{ type: "text", text: agent.greeting }],
-})
-
 /** The Mate conversation. App owns it so the chat survives closing the panel. */
 export function useChat(agent: ChatAgent, position: LatLng | null = null) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [greetingOf(agent)])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
   // True once the reply has started to appear.
@@ -139,7 +133,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     cancel()
     conversationId.current = crypto.randomUUID()
     places.current = []
-    setMessages([greetingOf(agent)])
+    setMessages([])
     setDraft("")
     setError(null)
   }
@@ -154,7 +148,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
   function submit(e: FormEvent) {
     e.preventDefault()
     if (pending) return
-    // Only sending the draft clears it: a tapped suggestion or place leaves typed text alone.
+    // Only sending the draft clears it: a tapped example or place leaves typed text alone.
     setDraft("")
     void send(draft)
   }

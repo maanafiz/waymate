@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { Route, RoutePoint } from "@/domain/route";
 import type { TripService } from "@/services";
 import { ChatTurn } from "./ChatTurn";
+import { ChatWelcome } from "./ChatWelcome";
 import { PlaceChoices } from "./PlaceChoices";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
@@ -48,11 +49,12 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, pending, error]);
+  const talked = messages.length > 0;
 
-  const talked = messages.some((m) => m.role === "user");
+  useEffect(() => {
+    // An empty chat stays at the top, so the greeting is seen first.
+    if (talked) bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [talked, messages, pending, error]);
 
   async function clearChat() {
     try {
@@ -85,21 +87,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
               />
             </div>
           )}
-          {!talked && (
-            <div className="flex flex-wrap gap-1.5">
-              {agent.suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={pending}
-                  onClick={() => void send(s)}
-                  className="rounded-2xl bg-background px-3 py-1.5 text-left type-meta font-medium text-primary ring-1 ring-border hover:bg-muted disabled:opacity-50"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
               value={draft}
@@ -130,6 +117,9 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
       }
     >
       <div className="space-y-3 p-4" aria-live="polite">
+        {!talked && (
+          <ChatWelcome greeting={agent.greeting} examples={agent.examples} onPick={(text) => void send(text)} />
+        )}
         {messages.map((m) => (
           <ChatTurn key={m.id} role={m.role}>
             {m.parts.map((part, i) =>

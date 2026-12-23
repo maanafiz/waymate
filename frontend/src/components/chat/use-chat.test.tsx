@@ -7,17 +7,17 @@ import { useChat } from "./use-chat"
 const reply = { parts: [{ type: "text" as const, text: "hi there" }] }
 
 function agentWith(send: ChatAgent["send"]): ChatAgent {
-  return { greeting: "Hello", suggestions: [], send, forget: vi.fn().mockResolvedValue(undefined) }
+  return { greeting: "Hello", examples: [], send, forget: vi.fn().mockResolvedValue(undefined) }
 }
 
 describe("useChat", () => {
-  it("starts with the greeting and adds the user message and the reply", async () => {
+  it("starts empty and adds the user message and the reply", async () => {
     const send = vi.fn().mockResolvedValue(reply)
     const { result } = renderHook(() => useChat(agentWith(send)))
-    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages).toHaveLength(0)
 
     await act(() => result.current.send("  take me home  "))
-    expect(result.current.messages.map((m) => m.role)).toEqual(["mate", "user", "mate"])
+    expect(result.current.messages.map((m) => m.role)).toEqual(["user", "mate"])
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: "take me home" }))
     expect(result.current.pending).toBe(false)
   })
@@ -28,7 +28,7 @@ describe("useChat", () => {
     const { result } = renderHook(() => useChat(agent))
     await act(() => result.current.send("one"))
     await act(() => result.current.clear())
-    expect(result.current.messages).toHaveLength(1)
+    expect(result.current.messages).toHaveLength(0)
     await act(() => result.current.send("two"))
     const [first, second] = send.mock.calls.map(([input]) => input.conversationId)
     expect(agent.forget).toHaveBeenCalledWith(first)
@@ -40,7 +40,7 @@ describe("useChat", () => {
     const { result } = renderHook(() => useChat(agent))
     await act(() => result.current.send("one"))
     await act(() => expect(result.current.clear()).rejects.toThrow("down"))
-    expect(result.current.messages).toHaveLength(3)
+    expect(result.current.messages).toHaveLength(2)
   })
 
   it("uses one conversation id for the whole conversation", async () => {
@@ -83,11 +83,11 @@ describe("useChat", () => {
     act(() => onText("hi "))
     act(() => onText("th"))
     expect(result.current.streaming).toBe(true)
-    expect(result.current.messages).toHaveLength(3)
+    expect(result.current.messages).toHaveLength(2)
     expect(result.current.messages.at(-1)?.parts[0]).toEqual({ type: "text", text: "hi th" })
 
     await act(async () => resolve(reply))
-    expect(result.current.messages).toHaveLength(3)
+    expect(result.current.messages).toHaveLength(2)
     expect(result.current.messages.at(-1)?.parts[0]).toEqual({ type: "text", text: "hi there" })
     expect(result.current.streaming).toBe(false)
   })
@@ -100,7 +100,7 @@ describe("useChat", () => {
     const { result } = renderHook(() => useChat(agentWith(send)))
 
     await act(() => result.current.send("hello"))
-    expect(result.current.messages.map((m) => m.role)).toEqual(["mate", "user"])
+    expect(result.current.messages.map((m) => m.role)).toEqual(["user"])
     expect(result.current.error).toBeTruthy()
   })
 
