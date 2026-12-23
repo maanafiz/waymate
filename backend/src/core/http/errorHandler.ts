@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 import { z, ZodError } from 'zod'
 import { AppError } from '../errors.js'
+import { safeError } from '../logger.js'
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } })
@@ -43,7 +44,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Body too large' } })
     return
   }
-  // A bug: log it with its stack and the request id, but never show internals to the client.
-  req.log.error({ err }, 'Unhandled error')
+  // A bug: log where it happened and the request id, but never show internals to the client.
+  req.log.error(safeError(err), 'Unhandled error')
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } })
 }

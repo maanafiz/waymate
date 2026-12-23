@@ -67,7 +67,7 @@ npm run db:types:check     # fails if the committed types no longer match the da
 
 Schema changes stay plain SQL migrations in `migrations/` (node-pg-migrate).
 
-`trips.repository.db.test.ts` checks the `live_trips` view against a real Postgres. It runs only with
+The `*.db.test.ts` files check the `live_trips` view and the permanent deletes against a real Postgres. They run only with
 `TEST_DATABASE_URL` set to an empty, migrated database; `npm test` skips it otherwise.
 
 ## Auth assumption

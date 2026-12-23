@@ -23,11 +23,15 @@ export interface ChatFailure {
 const destinationOf = (e: unknown) =>
   e instanceof ApiError ? parseChatPlace((e.details as { destination?: unknown } | undefined)?.destination) : null
 
+const greetingOf = (agent: ChatAgent): ChatMessage => ({
+  id: "greeting",
+  role: "mate",
+  parts: [{ type: "text", text: agent.greeting }],
+})
+
 /** The Mate conversation. App owns it so the chat survives closing the panel. */
 export function useChat(agent: ChatAgent, position: LatLng | null = null) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    { id: "greeting", role: "mate", parts: [{ type: "text", text: agent.greeting }] },
-  ])
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [greetingOf(agent)])
   const [draft, setDraft] = useState("")
   const [pending, setPending] = useState(false)
   // True once the reply has started to appear.
@@ -97,6 +101,8 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
           show(parseMessageParts([{ type: "text", text: soFar }]))
         },
       })
+      // The chat may have been cleared while the answer was on its way.
+      if (ctl.signal.aborted) return
       show(parseMessageParts(reply.parts))
       const found = parseChatPlaces(reply.places)
       if (found.length > 0) places.current = found
@@ -128,6 +134,23 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     controller.current?.abort()
   }
 
+  /** A new, empty conversation. Nothing is deleted on the server. */
+  function reset() {
+    cancel()
+    conversationId.current = crypto.randomUUID()
+    places.current = []
+    setMessages([greetingOf(agent)])
+    setDraft("")
+    setError(null)
+  }
+
+  /** Deletes this conversation on the server, then starts a new one. If that fails it rejects and the chat stays. */
+  async function clear() {
+    cancel()
+    await agent.forget(conversationId.current)
+    reset()
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (pending) return
@@ -136,7 +159,7 @@ export function useChat(agent: ChatAgent, position: LatLng | null = null) {
     void send(draft)
   }
 
-  return { agent, messages, draft, setDraft, pending, streaming, steps, error, send, retry, cancel, submit }
+  return { agent, messages, draft, setDraft, pending, streaming, steps, error, send, retry, cancel, submit, clear, reset }
 }
 
 export type Chat = ReturnType<typeof useChat>

@@ -45,4 +45,6 @@ export interface TripService {
   deleteTrip(id: string): Promise<void>
   /** Used by Undo after a delete. */
   restoreTrip(id: string): Promise<void>
+  /** Deletes every trip and chat of this person for good. */
+  deleteMyData(): Promise<void>
 }

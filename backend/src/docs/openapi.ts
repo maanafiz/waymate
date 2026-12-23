@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
 import { chatReply, chatRequest } from '../modules/agent/agent.schemas.js'
+import { conversationParam, deletedData } from '../modules/privacy/privacy.schemas.js'
 import { placeSearchRequest, placeSearchResponse } from '../modules/places/places.schemas.js'
 import { routePreview, routePreviewRequest } from '../modules/routing/routing.schemas.js'
 import {
@@ -371,6 +372,34 @@ export function buildOpenApiDocument() {
     },
   })
 
+  registry.registerPath({
+    method: 'delete',
+    path: '/api/chat/{conversationId}',
+    tags: ['Privacy'],
+    summary: 'Delete one chat for good',
+    description:
+      "Removes the chat's messages, its trip draft and its run records. A trip already started from it stays in history. Cannot be undone. Safe to repeat: an unknown id also answers 204.",
+    request: { params: conversationParam },
+    responses: {
+      204: { description: 'Deleted. No body.' },
+      400: validation,
+      429: rateLimited,
+    },
+  })
+
+  registry.registerPath({
+    method: 'delete',
+    path: '/api/me/data',
+    tags: ['Privacy'],
+    summary: 'Delete all my data for good',
+    description:
+      'Removes every trip (soft-deleted ones too), trip draft, chat message and run record of the current user. The account itself stays. Cannot be undone. Safe to repeat.',
+    responses: {
+      200: { description: 'How many rows were removed.', content: json(deletedData, { deleted: { trips: 4, drafts: 1, chatMessages: 12, runs: 6 } }) },
+      429: rateLimited,
+    },
+  })
+
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: {
@@ -387,6 +416,6 @@ export function buildOpenApiDocument() {
       ].join('\n'),
     },
     servers: [{ url: '/' }],
-    tags: [{ name: 'Health' }, { name: 'Chat' }, { name: 'Places' }, { name: 'Routes' }, { name: 'Trips' }],
+    tags: [{ name: 'Health' }, { name: 'Chat' }, { name: 'Places' }, { name: 'Routes' }, { name: 'Trips' }, { name: 'Privacy' }],
   })
 }
