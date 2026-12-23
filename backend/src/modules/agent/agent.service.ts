@@ -12,7 +12,7 @@ import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import { offsetMinutes } from './localTime.js'
 import { createPlaceRegistry } from './placeRegistry.js'
 import type { AgentRun, RunLogStore, RunOutcome } from './runLog.js'
-import { askUser, pendingChoicesCard } from './tools/askUser.js'
+import { askUser } from './tools/askUser.js'
 import { CallBudgetError, createToolRegistry, type RunContext } from './tools/registry.js'
 import { searchPlaces } from './tools/searchPlaces.js'
 import { showTrip } from './tools/showTrip.js'
@@ -126,7 +126,6 @@ export function createAgentService({
         status: (text) => onStatus?.(text),
         ...(request.now && { localNow: { at: clock(), offset: offsetMinutes(request.now) } }),
         trip,
-        pending: new Map(),
         routes: new Map(),
         routed: (destination) => onRoute?.(destination),
       }
@@ -150,7 +149,7 @@ export function createAgentService({
       let outcome: RunOutcome = 'error'
       let errorCode: string | null = null
       try {
-        const { text, card: toolCard } = await runToolLoop(
+        const { text, card } = await runToolLoop(
           {
             llm,
             instructions: SYSTEM_PROMPT,
@@ -161,10 +160,6 @@ export function createAgentService({
           },
           stats,
         )
-        // Choices the model left open still reach the person: code shows them, below the model's words.
-        const codeCard = toolCard ? undefined : pendingChoicesCard(ctx, placeProvider.source)
-        if (codeCard) stats.toolCalls.push({ name: 'code_card', ok: true, ms: 0 })
-        const card = toolCard ?? codeCard
         if (!text && !card) throw new UpstreamError(502, 'PROVIDER_BAD_RESPONSE', false, "Mate couldn't answer that")
         // Saved only once there is an answer: the trip first, then the messages. Sending a failed message again
         // changes nothing, and a turn that fails between the two is safe to send again, as the changes apply the same.

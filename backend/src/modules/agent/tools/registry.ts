@@ -3,7 +3,7 @@ import { NoRouteError, UpstreamError } from '../../../core/errors.js'
 import type { ToolCall, ToolDefinition } from '../../../providers/llmProvider.js'
 import type { ComputedRoute } from '../../../providers/routeProvider.js'
 import type { TripDraft } from '../../../shared/tripDraft.js'
-import type { ChatReply, KnownPlace, PlaceSlot } from '../agent.schemas.js'
+import type { ChatReply, KnownPlace } from '../agent.schemas.js'
 import type { PlaceRegistry } from '../placeRegistry.js'
 
 /** What a tool gets besides its arguments: the state of this turn. */
@@ -22,20 +22,7 @@ export interface RunContext {
   spend(): void
   /** Tells the person what Mate is doing. */
   status(text: string): void
-  /** Searches this turn that found several places and are not settled yet, by pendingKey. */
-  pending: Map<string, PendingChoice>
 }
-
-/** A choice between places that the model has not put to the person or settled yet. */
-export interface PendingChoice {
-  slot: PlaceSlot
-  /** As the person said it, e.g. "Avalon Mall": the card asks "Which Avalon Mall?". */
-  query: string
-  placeIds: string[]
-}
-
-/** One open choice per slot; stops have no index until they are settled, so each stop search is its own. */
-export const pendingKey = (slot: PlaceSlot, query: string) => (slot === 'stop' ? `stop:${query.trim().toLowerCase()}` : slot)
 
 export type ToolOutcome =
   /** What the model gets back, and what the run log may keep of it: counts and codes, never places or words. */

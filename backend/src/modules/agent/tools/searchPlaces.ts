@@ -5,12 +5,12 @@ import { z } from 'zod'
 import type { PlaceCandidate, PlaceProvider } from '../../../providers/placeProvider.js'
 import type { RouteProvider } from '../../../providers/routeProvider.js'
 import { distanceM, type LatLng } from '../../../shared/geo.js'
-import { placeSlot, type PlaceSlot } from '../agent.schemas.js'
+import { placeSlot } from '../agent.schemas.js'
 import { HERE, type PlaceRegistry } from '../placeRegistry.js'
 import { ST_JOHNS, type DefaultArea } from '../searchArea.js'
 import { purposeOf } from '../stopEstimates.js'
 import { findRoute, resolveDraft } from '../tripPlanning.js'
-import { defineTool, pendingKey, type RunContext, type ToolOutcome } from './registry.js'
+import { defineTool, type RunContext, type ToolOutcome } from './registry.js'
 
 /** Further than this from where an area search looked, a place is in another area. */
 const OUTSIDE_AREA_KM = 50
@@ -47,15 +47,10 @@ export function matchOf(query: string, names: string[]): 'one' | 'several' | 'no
   return holds[0] && !holds.slice(1).some(Boolean) ? 'one' : 'several'
 }
 
-/**
- * What the model gets back. Several matches are also kept for the turn, so a choice the model leaves open still
- * reaches the person as a card (see pendingChoicesCard).
- */
-function answer(query: string, slot: PlaceSlot, found: PlaceCandidate[], note: NoteCode | undefined, ctx: RunContext, extra = {}): ToolOutcome {
+/** What the model gets back, and what the run log keeps of it: counts and a note code, never places or words. */
+function answer(query: string, found: PlaceCandidate[], note: NoteCode | undefined, ctx: RunContext, extra = {}): ToolOutcome {
   const described = describePlaces(found, ctx.places)
   const match = matchOf(query, described.map((p) => p.name))
-  if (match === 'several') ctx.pending.set(pendingKey(slot, query), { slot, query, placeIds: described.map((p) => p.id) })
-  else ctx.pending.delete(pendingKey(slot, query))
   return {
     output: { ...extra, ...(note && { note: NOTES[note] }), match, places: described },
     log: { match, results: described.length, note: note ?? null },
@@ -107,7 +102,7 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       if (placeIs === 'type' && slot === 'stop') {
         // A kind of stop is on the way, so it is searched along the route, and waits until there is one.
         const trip = resolveDraft(ctx.trip, ctx)
-        if ('missing' in trip) return answer(query, slot, [], 'no_route', ctx)
+        if ('missing' in trip) return answer(query, [], 'no_route', ctx)
         const route = await findRoute(routes, trip.request, trip.destination, ctx)
         ctx.spend()
         found = await places.searchAlongRoute({ text: query, path: route.path, near: trip.request.from }, ctx.signal)
@@ -129,7 +124,7 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       // A named place can be anywhere ("the Gander Mall" from St. John's), so a name search keeps far places.
       const near = area && placeIs === 'type' ? shown.filter((p) => distanceM(area, p) <= OUTSIDE_AREA_KM * 1000) : shown
       if (shown.length && !near.length) note = 'far_only'
-      return answer(query, slot, near, note, ctx, {
+      return answer(query, near, note, ctx, {
         // straightLineKm is measured from here: the start of the route for an along-the-route search.
         searchedNear,
         ...(wheelchairParking && { leftOutWithoutConfirmedWheelchairParking: found.length - shown.length }),

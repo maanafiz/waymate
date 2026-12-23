@@ -1,8 +1,8 @@
 // ask_user: a card of real places to pick from, one question per part of the trip. Ends the turn.
 import { z } from 'zod'
 import { distanceM } from '../../../shared/geo.js'
-import { MAX_CHOICES, MAX_QUESTIONS, MAX_STOP_INDEX, placeSlot, stopIndex, type PlaceSlot } from '../agent.schemas.js'
-import { defineTool, type RunContext, type ToolOutcome } from './registry.js'
+import { MAX_CHOICES, MAX_QUESTIONS, placeSlot, stopIndex, type PlaceSlot } from '../agent.schemas.js'
+import { defineTool } from './registry.js'
 
 const question = z.object({
   slot: placeSlot.describe('Which part of the trip the place is for: "start", "destination" or "stop"'),
@@ -40,49 +40,24 @@ export const askUser = (source: string) =>
     description:
       "Let the person choose places by tapping, all on one card. Use it whenever they must choose between places: an unclear name, or several options. Ask one question per slot. Pass, for each question, the slot (and stopIndex for a stop), a short question that names the slot, and 1 to 5 ids of places you have seen. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces. They may reply in words instead.",
     args,
-    run: async ({ questions }, ctx) => choicesCard(questions, ctx, source),
+    async run({ questions }, ctx) {
+      const { location } = ctx.places
+      const card = []
+      for (const q of [...questions].sort((a, b) => rank(a) - rank(b))) {
+        const places = []
+        for (const id of new Set(q.placeIds)) {
+          const place = ctx.places.get(id)
+          if (!place) return ctx.places.refuse(id)
+          places.push({ ...place, distanceM: location ? Math.round(distanceM(location, place)) : null })
+        }
+        card.push({
+          id: key(q.slot, q.stopIndex),
+          slot: q.slot,
+          ...(q.slot === 'stop' && { stopIndex: q.stopIndex ?? 0 }),
+          question: q.question,
+          places,
+        })
+      }
+      return { end: { type: 'place-choices', questions: card, source } }
+    },
   })
-
-/** The place choices card: one question per slot, in trip order, with each place's distance from the person. Shared with the card code adds itself. */
-export function choicesCard(questions: Question[], ctx: RunContext, source: string): ToolOutcome {
-  const { location } = ctx.places
-  const card = []
-  for (const q of [...questions].sort((a, b) => rank(a) - rank(b))) {
-    const places = []
-    for (const id of new Set(q.placeIds)) {
-      const place = ctx.places.get(id)
-      if (!place) return ctx.places.refuse(id)
-      places.push({ ...place, distanceM: location ? Math.round(distanceM(location, place)) : null })
-    }
-    card.push({
-      id: key(q.slot, q.stopIndex),
-      slot: q.slot,
-      ...(q.slot === 'stop' && { stopIndex: q.stopIndex ?? 0 }),
-      question: q.question,
-      places,
-    })
-  }
-  return { end: { type: 'place-choices', questions: card, source } }
-}
-
-/**
- * The card for choices the model left open: searches that found several places this turn, with no ask_user card and
- * no update_trip for that slot since. The model's text stays above it. Undefined when nothing is open.
- */
-export function pendingChoicesCard(ctx: RunContext, source: string) {
-  const open = [...ctx.pending.values()]
-  if (!open.length) return undefined
-  let nextStop = ctx.trip.stops.length
-  const questions = open
-    .map((c) => ({
-      slot: c.slot,
-      ...(c.slot === 'stop' && { stopIndex: nextStop++ }),
-      question: `Which ${c.query}?`,
-      placeIds: c.placeIds.slice(0, MAX_CHOICES),
-    }))
-    // A trip holds at most so many stops.
-    .filter((q) => (q.stopIndex ?? 0) <= MAX_STOP_INDEX)
-    .slice(0, MAX_QUESTIONS)
-  const made = choicesCard(questions, ctx, source)
-  return 'end' in made ? made.end : undefined
-}

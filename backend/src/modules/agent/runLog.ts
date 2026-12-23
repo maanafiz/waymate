@@ -21,7 +21,7 @@ export interface AgentRun {
   rounds: number
   /**
    * Names of our tools only, with no arguments. A search adds what it found as counts and codes (match, results,
-   * note), never places or words. A `code_card` entry means code showed the choices the model left open.
+   * note), never places or words.
    */
   toolCalls: ({ name: string; ok: boolean; ms: number } & Record<string, string | number | boolean | null>)[]
   inputTokens: number
