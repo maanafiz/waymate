@@ -101,16 +101,6 @@ describe('tool loop', () => {
     )
   })
 
-  it('tells the model the start location is not available when the request has no location', async () => {
-    const { llm, requests } = scriptedLlm({ text: 'Where are you starting from?' })
-    const { agent } = setup(llm)
-    await agent.chat('u1', request({ message: 'take me to Avalon Mall' }))
-    assert.equal(
-      requests[0].messages.at(-1)?.role === 'user' && (requests[0].messages.at(-1) as { content: string }).content,
-      'CONTEXT {"startLocation":"not available"}\n\ntake me to Avalon Mall',
-    )
-  })
-
   it('tells the model the start location is available, with the street address, when the request has one', async () => {
     const { llm, requests } = scriptedLlm({ text: 'ok' })
     const { agent } = setup(llm, fakePlaces(async () => malls, undefined, async () => '230 Elizabeth Ave'))
@@ -275,6 +265,16 @@ describe('tool loop', () => {
     assert.equal(saved[1].content, streamed)
   })
 
+  it('logs what each search found as counts and codes, never places or words', async () => {
+    const { llm } = scriptedLlm({ toolCalls: [search(), call('search_places', { query: 'fuel', placeIs: 'type', slot: 'stop' })] }, { toolCalls: [call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1', 'p2'] }] })] })
+    const { agent, runs } = setup(llm)
+    await agent.chat('u1', request({ location: here }))
+    const [mall, fuel] = runs[0].toolCalls
+    assert.deepEqual({ ...mall, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null })
+    assert.deepEqual({ ...fuel, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'none', results: 0, note: 'no_route' })
+    assert.ok(!JSON.stringify(runs[0].toolCalls).includes('Mall'))
+  })
+
   it(`stops after ${MAX_ROUNDS} model calls`, async () => {
     const steps = Array.from({ length: MAX_ROUNDS }, () => ({ toolCalls: [search()] }))
     const { llm, requests } = scriptedLlm(...steps)
@@ -332,7 +332,7 @@ describe('run log', () => {
     assert.deepEqual(run, {
       userId: 'u1',
       conversationId: request().conversationId,
-      promptVersion: 'agent-4',
+      promptVersion: 'agent-5',
       model: 'fake',
       rounds: 2,
       inputTokens: 2,

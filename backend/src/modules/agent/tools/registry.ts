@@ -25,8 +25,8 @@ export interface RunContext {
 }
 
 export type ToolOutcome =
-  /** What the model gets back. */
-  | { output: unknown }
+  /** What the model gets back, and what the run log may keep of it: counts and codes, never places or words. */
+  | { output: unknown; log?: Record<string, string | number | null> }
   /** The tool could not do it. The model is told, and may try again or say so. */
   | { error: string; retryable: boolean }
   /** The arguments were wrong. The model may repair them, but not for ever. */

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { coordinates, hhmm, placeName, placeResult, stopMinutes, tripRequestSchema } from '../../shared/schemas.js'
 import { draftPlace } from '../../shared/tripDraft.js'
 
-export const MAX_MESSAGE = 1000
+const MAX_MESSAGE = 1000
 /** The chat screen cuts longer text anyway. */
 export const MAX_REPLY = 4000
 
@@ -22,22 +22,22 @@ export type PlaceSlot = z.infer<typeof placeSlot>
 export const stopIndex = z.number().int().min(0).max(MAX_STOP_INDEX)
 
 /** A place the person picked on the place choices card, sent with the next message. */
-export const placeChoice = z.object({ slot: placeSlot, stopIndex: stopIndex.optional(), placeId: z.string().min(1).max(500) })
+const placeChoice = z.object({ slot: placeSlot, stopIndex: stopIndex.optional(), placeId: z.string().min(1).max(500) })
 export type PlaceChoice = z.infer<typeof placeChoice>
 
 /** A place Mate found earlier in this conversation. The client keeps it and sends it back, so it can be used again without searching. */
-export const knownPlace = draftPlace
+const knownPlace = draftPlace
 export type KnownPlace = z.infer<typeof knownPlace>
 
 /** When the trip runs: leaving now or at a time, or arriving by a time. */
-export const timeAnchor = z.discriminatedUnion('type', [
+const timeAnchor = z.discriminatedUnion('type', [
   z.object({ type: z.literal('leave'), at: z.union([z.literal('now'), hhmm]) }),
   z.object({ type: z.literal('arriveBy'), time: hhmm }),
 ])
 export type TimeAnchor = z.infer<typeof timeAnchor>
 
 /** Times the person set on the trip times card, sent with the message that confirms them. */
-export const confirmedTimes = z.object({
+const confirmedTimes = z.object({
   stops: z.array(z.object({ placeId: z.string().min(1).max(500), minutes: stopMinutes })).max(8).default([]),
   anchor: timeAnchor.optional(),
 })
@@ -91,7 +91,7 @@ const tripTimesPart = z.object({
 })
 
 /** Worked out in code from the route, the stop times and the person's clock. */
-export const arrivalCheck = z.object({
+const arrivalCheck = z.object({
   /** When the trip arrives, leaving at the planned time. */
   at: z.iso.datetime({ offset: true }),
   /** The planned departure, when it is not now. */

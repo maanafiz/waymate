@@ -47,7 +47,7 @@ export const tripChanges = z.object({
     .describe('A time they mentioned vaguely ("this afternoon", "around 4")'),
   day: z.enum(['today', 'other']).optional().describe('"other" if they mean another day; trips are for today only'),
 })
-export type TripChanges = z.infer<typeof tripChanges>
+type TripChanges = z.infer<typeof tripChanges>
 
 type Refusal = Extract<ToolOutcome, { invalid: string } | { error: string }>
 

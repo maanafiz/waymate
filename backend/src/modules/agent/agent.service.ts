@@ -30,7 +30,7 @@ export const HISTORY_LIMIT = 10
 
 // Limits on one turn, so a confused model cannot run up time or cost. The round limit is in agent.loop.ts.
 export const MAX_PROVIDER_CALLS = 8
-export const RUN_MS = 25_000
+const RUN_MS = 25_000
 
 /** One chat turn: history, the trip and context in, the tool loop, then the trip and the reply saved and the run logged. */
 export function createAgentService({

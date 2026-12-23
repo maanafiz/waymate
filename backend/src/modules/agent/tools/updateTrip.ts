@@ -13,7 +13,7 @@ export const updateTrip = (provider: RouteProvider) =>
   defineTool({
     name: 'update_trip',
     description:
-      "Record what the person settled in the trip, then check it: the start, the destination, the stops and the times they said. Use it for each place once it is settled and for every time they say. Pass only what changes: a field you leave out is kept, null clears it, and stops replaces the whole list. It shows the person nothing and does not end your turn. Returns the trip, missing (what must be set before show_trip), toConfirm (what the trip times card will ask: stops whose time is an estimate, and a vague time), and once the start and destination are set: driveMinutes, km, legs, stopMinutes, totalMinutes, leave, arrival, and spareMinutes or lateMinutes. problem says what to ask them. If there is no driving route, it returns an error. Do not assume: repeat these numbers and never work out your own. Arrival is unknown without the person's local time.",
+      "Record what the person settled in the trip, then check it: the start, the destination, the stops and the times they said. Use it for each place once it is settled and for every time they say. Pass only what changes: a field you leave out is kept, null clears it, and stops replaces the whole list. It shows the person nothing and does not end your turn. Returns the trip, what is missing before show_trip, what the trip times card will ask, and the drive once the start and destination are set. If there is no driving route, it returns an error. Arrival is unknown without the person's local time.",
     status: 'Working out the trip…',
     args: tripChanges,
     async run(changes, ctx) {

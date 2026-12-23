@@ -34,7 +34,7 @@ export function resolveDraft(trip: TripDraft, ctx: RunContext): { request: TripR
 }
 
 /** When the trip runs, from the draft. */
-export interface TripTimes {
+interface TripTimes {
   /** Unset when the time they mentioned is not exact. */
   anchor?: TimeAnchor
   /** With a leave time: an arrive-by time the trip is checked against. */

@@ -32,17 +32,13 @@ const args = z
     const keys = questions.map((q) => key(q.slot, q.stopIndex))
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', message: 'Ask at most one question per slot (one per stop)' })
     if (questions.some((q) => q.slot !== 'stop' && q.stopIndex !== undefined)) ctx.addIssue({ code: 'custom', message: 'stopIndex is only for a stop' })
-    // Stop choices are searched along the route to the destination, so they cannot be offered before it is settled.
-    if (questions.some((q) => q.slot === 'destination') && questions.some((q) => q.slot === 'stop')) {
-      ctx.addIssue({ code: 'custom', message: 'Ask the destination first; ask about stops in the next turn' })
-    }
   })
 
 export const askUser = (source: string) =>
   defineTool({
     name: 'ask_user',
     description:
-      "Let the person choose places by tapping, all on one card. Use it whenever they must choose between places: an unclear name, or several options. Ask every question you can now, one per slot. Never list places in your text for them to pick from. Pass, for each question, the slot (and stopIndex for a stop), a short question that names the slot, and 1 to 5 ids of places you have seen. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces. Do not assume they pick: they may reply in words.",
+      "Let the person choose places by tapping, all on one card. Use it whenever they must choose between places: an unclear name, or several options. Ask one question per slot. Pass, for each question, the slot (and stopIndex for a stop), a short question that names the slot, and 1 to 5 ids of places you have seen. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces. They may reply in words instead.",
     args,
     async run({ questions }, ctx) {
       const { location } = ctx.places

@@ -13,7 +13,7 @@ const MAX_REPAIRS = 2
 export type Part = ChatReply['parts'][number]
 
 /** Counted as the loop goes, so they are there for the run log even when it throws. */
-export interface LoopStats {
+interface LoopStats {
   rounds: number
   inputTokens: number
   outputTokens: number
@@ -75,7 +75,7 @@ export async function runToolLoop(
     const wrong = new Set<string>()
     for (const call of reply.toolCalls) {
       // A name we do not know is the model's own words, so it is not logged.
-      const entry = { name: tools.has(call.name) ? call.name : 'unknown', ok: false, ms: 0 }
+      const entry: AgentRun['toolCalls'][number] = { name: tools.has(call.name) ? call.name : 'unknown', ok: false, ms: 0 }
       stats.toolCalls.push(entry)
       const calledAt = performance.now()
       let outcome
@@ -87,6 +87,7 @@ export async function runToolLoop(
           outcome = await tools.run(call, ctx)
         }
         entry.ok = 'output' in outcome || 'end' in outcome
+        if ('output' in outcome && outcome.log) Object.assign(entry, outcome.log)
       } finally {
         entry.ms = Math.round(performance.now() - calledAt)
       }
