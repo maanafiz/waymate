@@ -41,7 +41,6 @@ flowchart LR
       Trips["Trips"]
       PR["Places and routing"]
     end
-    MyData["Delete my data<br/>one transaction"]
     Adapters["Provider adapters<br/>Place, Route and LLM interfaces"]
   end
 
@@ -58,8 +57,6 @@ flowchart LR
   Web -- "REST and SSE" --> Core
   Web -- "map, addresses (browser key)" --> Google
   Core --> MOD
-  Core --> MyData
-  MyData -- "each module's own delete" --> MOD
   Agent -. "trip drafts, via a shared port" .-> Trips
   MOD --> DB
   MOD --> Adapters
@@ -75,7 +72,7 @@ flowchart LR
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   class Driver person
   class Web fe
-  class Core,MyData,Adapters be
+  class Core,Adapters be
   class Agent,Trips,PR mod
   class DB data
   class Google google
