@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of develop @ 0a211fd with the prompt-pass change (agent-5), December 2026.*
+*Architecture overview, presented by Mirza. Code as of main @ 46325a4, the go-live merge of develop 944ef36 (prompt agent-5), December 2026.*
 
 ## 1. Summary
 
@@ -175,7 +175,7 @@ We follow five rules. Each moves a decision out of the model into testable code.
    - No start named: the trip starts "here" when the app knows the location.
    - No time given: leave now.
    - "By 3": the next 3:00 today. "In 20 minutes" becomes a clock time.
-   - Far matches: in an area search, places over 50 km from where we looked never reach the model.
+   - Far matches: in an area search for a kind of place or a chain, we drop places over 50 km from where we looked. A named place, like the Gander Mall, stays.
    - Which card: `show_trip` takes no arguments. A stop with no time, or a vague time, gets the times card; otherwise the trip card.
    - A failure that may pass: the loop retries the tool once by itself.
 
@@ -206,10 +206,10 @@ Every turn has a time limit and a spending limit. Hitting one ends the turn with
 
 We test what code does with the model's choices. Fake model and Google services make every run repeatable and free.
 
-- **338 automated tests, all passing.** 227 are backend and 111 frontend; 107 cover the agent.
+- **342 automated tests, all passing.** 226 are backend and 116 frontend; 106 cover the agent.
 - **Scripted conversations.** The fake model plays back fixed replies. Tests check which card shows, what is saved, which ids are refused and which limit stops the turn. One test walks a whole conversation, from places to the trip card.
 - **A versioned prompt.** Tests pin the prompt and all four tool descriptions word for word, so every change is deliberate. Every turn records the prompt version, now agent-5.
-- **A run log for live behaviour.** Each `agent_runs` row records how the turn ended: answered, asked, proposed, timeout, limit and others. So we can compare prompt versions on cost, speed and failure rate.
+- **A run log for live behaviour.** Each `agent_runs` row records how the turn ended: answered, asked, proposed, timeout, limit and others. Each search adds its match, result count and note code, but never names or places. So we can compare prompt versions on cost, speed and failure rate.
 - **Architecture checks.** dependency-cruiser (an import-rule checker) enforces 9 rules and finds no violations today. For example, features never import each other.
 
 ## 10. What's next
@@ -331,23 +331,29 @@ The drive is worked out before the model starts, and tools reuse that route for 
 
 ```mermaid
 flowchart TD
-  A["search_places call"] --> B{"Type of stop?"}
-  B -- yes --> C{"Start and destination set?"}
-  C -- yes --> D["Search along the route"]
-  C -- "no, add note" --> G["Search the person's area"]
-  B -- no --> E{"Type of destination?"}
-  E -- yes --> F{"Start set?"}
-  F -- yes --> H["Search around the start"]
-  F -- "no, add note" --> G
-  E -- "no: a name, or start" --> G
-  G --> J["Drop places over 50 km"]
-  H --> J
-  D --> K["Give place ids, match, purpose"]
-  J --> K
-  K --> L["Return up to 5 places"]
+  A["search_places call"] --> B{"What is it?"}
+  B -- "type of stop" --> C{"Start and destination set?"}
+  C -- "no" --> N["No search, note no_route"]
+  C -- "yes" --> D["Search along the route"]
+  B -- "type of destination" --> F{"Start set?"}
+  F -- "yes" --> H["Search around the start"]
+  F -- "no, note no_start" --> G["Search the person's area"]
+  B -- "anything else" --> G
+  G --> T{"A type of place?"}
+  T -- "yes" --> X["Drop places over 50 km"]
+  T -- "no, a name" --> K["Return up to 5 place ids, match, note"]
+  H --> X
+  X --> K
+  D --> K
+  N --> K
+  K --> L["Log match, count, note code"]
 ```
 
-The model names what it wants and for which part of the trip; code picks where to look, using a default area (St. John's) when the location is unknown. Each place returns as a short place id with name, address, straight-line distance and suggested purpose, never coordinates. A new place id works only from the next round, so the model cannot guess ids ahead of a result. Closed places and transit stops (unless asked for) are dropped before the model sees them, and each search spends one of the turn's 8 Google calls.
+The model names what it wants and for which part of the trip; code picks where to look, using a default area (St. John's) when the location is unknown. A search for a type of stop waits for the route. Until the start and destination are set, it returns no places, only a note, and makes no Google call.
+
+Each place returns as a short place id with name, address, straight-line distance and suggested purpose, never coordinates. A new place id works only from the next round, so the model cannot guess ids ahead of a result. Closed places and transit stops (unless asked for) are dropped before the model sees them. Each search that calls Google spends one of the turn's 8 calls.
+
+In an area search for a kind of place or a chain, we drop places over 50 km from where we looked; if all were far, the note says so. A named place, like the Gander Mall from St. John's, stays however far it is; route searches drop nothing. The run log keeps each search's match, result count and note code, but never names or places.
 
 ### B2. ask_user: a card of places to tap
 
@@ -364,7 +370,7 @@ flowchart TD
   G --> H["Picks arrive with next message"]
 ```
 
-Valid means 1 to 9 questions, one per slot, 1 to 5 place ids each, and never the destination and a stop together, since stops are searched along the route. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
+Valid means 1 to 9 questions, one per slot, and 1 to 5 place ids each. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
 
 ### B3. update_trip: record the trip, then check it
 
