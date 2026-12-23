@@ -33,12 +33,17 @@ src/
                   with limits); agent.prompts.ts holds the system prompt and what the model sees;
                   tools/ (registry + one file per tool) call the providers; tripPlanning.ts does route
                   and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts
+    privacy/      "Start over" and "Delete my data": permanent deletes across the trips and chat tables, in one
+                  transaction per request (routes -> repository, no service)
     health/
   providers/      Interfaces at the root (RouteProvider, PlaceProvider, LlmProvider); adapters in google/,
                   gemini/, openai/; llm/ is shared support for the model adapters (deadline, contract test)
-  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec)
+  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec,
+                  the trip draft Mate plans)
   core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
-  scripts/        One-off commands: seed, smoke:google, smoke:llm
+  docs/           The OpenAPI spec, built from the route schemas
+  eval/           The 14 evaluation cases, their runner and the report writer (npm run eval)
+  scripts/        One-off commands: seed, smoke:google, smoke:llm, archGraph (npm run arch)
 ```
 
 Nothing reads `process.env` on import: `loadConfig()` runs once at startup, so tests build the app with `createApp(fakes)`.
@@ -87,6 +92,7 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | POST | `/api/places/search` | Real places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
+| POST | `/api/trips/:id/start` | Start the trip Mate planned: same body as a new trip, saved onto its draft |
 | GET | `/api/trips?limit=&cursor=&include=legs` | History, newest first, no paths. `include=legs` adds each trip's `origin` and `legs` (no steps) |
 | GET | `/api/trips/:id` | Full trip: legs, steps, path |
 | PUT | `/api/trips/:id` | Replace the plan (stops, start, destination, arrive time). Only `in_progress` trips |
@@ -94,6 +100,8 @@ replaces `src/core/auth/currentUser.ts` only; routes read `req.user.id`.
 | POST | `/api/trips/:id/stops/:stopId/arrive` | Mark a stop reached |
 | DELETE | `/api/trips/:id` | Soft delete |
 | POST | `/api/trips/:id/restore` | Undo a delete |
+| DELETE | `/api/chat/:conversationId` | "Start over": permanently deletes one chat's messages, draft and run records. A trip started from it stays |
+| DELETE | `/api/me/data` | "Delete my data": permanently deletes every trip, draft, message and run record, and returns the counts. Local dev only: the public demo answers `403 DELETE_ALL_DISABLED`, because login is stubbed |
 
 The docs are built from the same zod schemas the routes validate with (`src/docs/openapi.ts`), so they match the code. When you add or change a route, register it there too and add it to the operation list in `src/docs/openapi.test.ts`.
 
@@ -118,7 +126,7 @@ leaves them out, the server fills both from its own clock in **UTC**, so the pai
 
 `label` is 1 to 200 characters, `lat` -90..90, `lng` -180..180, `stops` 0 to 8. A missing or out-of-range value is a `400 VALIDATION_ERROR` whose `details.issues` names each field (for example `from.lat`).
 
-A reroute is the same preview call with the current position as `from` and only the stops not yet reached. Save a trip when the drive starts (`POST /api/trips`), call `arrive` per stop, and `PATCH` the status at the end.
+A reroute sends the current position as `from` and only the stops not yet reached. A saved trip gets its plan replaced (`PUT /api/trips/:id`); an unsaved one uses the preview call. Save a trip when the drive starts (`POST /api/trips`), call `arrive` per stop, and `PATCH` the status at the end.
 
 Provider failures use the standard shape with `details.retryable`: `503 PROVIDER_UNAVAILABLE` and `504 PROVIDER_TIMEOUT` are retryable, `502 PROVIDER_BAD_RESPONSE` is not, and `422 NO_ROUTE` means no driving route exists. Responses carry `X-Request-Id`, and each request writes one JSON log line.
 
@@ -126,22 +134,26 @@ Provider failures use the standard shape with `details.retryable`: `503 PROVIDER
 
 `POST /api/chat` `{ conversationId, message, location?, now?, places? }` streams the reply as Server-Sent Events: `status` events `{ text }`, then `done` with `{ parts, places? }`, or `error` with `{ code, message, destination? }` if it fails halfway. Mate can find real places by name, address or kind (`search_places`; the code picks where to look from what the place is and which slot it fills: a name, or a kind of start, around the person; a kind of destination around the start; a kind of stop along the route. Without the person's location, "around the person" is the default area, St. John's, NL, or `DEFAULT_AREA=lat,lng`. Optionally only with wheelchair-accessible parking; closed places and transit stops are left out), say something and ask questions on one card, places to tap or answers to type (`reply`, which ends the turn), record what was settled and check the route and its times (`update_trip`), and show the times card or the trip to start (`show_trip`, which picks the card in code). The trip being planned is kept per conversation as a draft (a `trips` row with status `draft`, never in the trips API); the `trip-plan` part's `tripId` is started with `POST /api/trips/{id}/start`. "here" can be the start, a stop or the destination. Stop estimates come from a fixed table in code. Mate never starts a trip. Arrival times are worked out in code, from the server's clock and the offset in `now`. `places` in `done` is for the client to send back with its next message. The model passes place ids, never coordinates, and a turn is limited to 25 seconds, 6 model calls and 8 provider calls (`modules/agent`). Every model call must end in a tool call; a model that answers in words alone is asked once more, then the turn fails.
 
-Set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`). To use OpenAI instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` for the `chat_messages` and `agent_runs` tables. Without a key the app runs and chat answers `503 CHAT_UNAVAILABLE`.
+`AI_PROVIDER` picks the vendor: `gemini` (the default) or `openai`. Only that vendor's key is used. Without it, the app still runs and chat answers `503 CHAT_UNAVAILABLE`.
+
+For Gemini, set `GEMINI_API_KEY` in `backend/.env` (optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`). For OpenAI, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default `gpt-6-luna`). Then run `npm run migrate` to create the `chat_messages` and `agent_runs` tables.
 
 Check the real models with `npm run smoke:llm`: for each vendor whose key is set, the model asks for a tool, gets a made-up result and answers.
 
 Each turn that reaches the model adds a row to `agent_runs`: model, prompt version, model calls, tool names with their success and time, tokens, latency and outcome. It holds no message text and no places, and a failed write does not fail the chat.
 
-The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved. Messages are stored in Postgres and are not yet deletable through the API; OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
+The model gets the last 10 messages, 10 seconds to start answering and 30 to finish. A reply that fails or is stopped is not saved.
+
+Messages stay in Postgres until the person deletes them ("Start over" or "Delete my data"); nothing expires them yet. OpenAI is asked not to store them as responses (`store: false`). On Gemini's free tier Google uses what is sent to improve its products, so keep real personal data off it.
 
 ## Evaluation
 
-10 single-message cases check what the agent does: the card, the saved trip and the tool calls, not the wording (`src/eval/`).
+14 single-message cases check what the agent does: the card, the saved trip and the tool calls, not the wording (`src/eval/`).
 
 - `npm test` runs them against a fake model: a right answer passes and a wrong one fails.
-- `npm run eval` runs them against real models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money and writes `docs/evaluation/results.md` and `results.json`.
+- `npm run eval` runs them against real models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. A 5-second pause between runs (`EVAL_PAUSE_MS`) makes a rate limit less likely to count against a model.
 - `npm run eval -- --fake` checks the wiring without calling a model.
-- `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` narrow a run; it is then written to `partial.md`.
+- `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` (for example `1,2`) narrow a run; it is then written to `docs/evaluation/partial.md`, never over the full report.
 
 ## Logging
 
@@ -166,4 +178,4 @@ Getting the server key: in Google Cloud Console create an API key **separate fro
 
 Check it end to end with `npm run smoke:google`: it routes one St. John's trip with a stop, prints legs and steps with `source: google`, and checks every step's `pathIndex` lies inside the path and never goes backwards.
 
-Preview is limited to 30 requests a minute per user (on top of the general 100).
+Preview is limited to 30 requests a minute per user (on top of the general 100). Chat messages and new trips (including starts) are limited to 20 a minute each.
