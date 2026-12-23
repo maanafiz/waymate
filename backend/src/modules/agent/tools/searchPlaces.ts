@@ -10,12 +10,20 @@ import { HERE, type PlaceRegistry } from '../placeRegistry.js'
 import { ST_JOHNS, type DefaultArea } from '../searchArea.js'
 import { purposeOf } from '../stopEstimates.js'
 import { findRoute, resolveDraft } from '../tripPlanning.js'
-import { defineTool, type RunContext } from './registry.js'
+import { defineTool, type RunContext, type ToolOutcome } from './registry.js'
 
 /** Further than this from where an area search looked, a place is in another area. */
 const OUTSIDE_AREA_KM = 50
 /** The note when every match was in another area. */
 export const FAR_ONLY = `Only far matches, more than ${OUTSIDE_AREA_KM} km away, so they are left out: ask which area.`
+
+/** Why a search could not look where it should, as the run log records it; the model gets the sentence. */
+type NoteCode = 'no_route' | 'no_start' | 'far_only'
+export const NOTES: Record<NoteCode, string> = {
+  no_route: 'Not searched: a stop is searched along the route, and the start and destination are not both set yet.',
+  no_start: "Not around the start: it is not set, so this searched the person's area.",
+  far_only: FAR_ONLY,
+}
 
 /** Registers found places and describes them to the model. No coordinates: the model works with ids. */
 function describePlaces(found: PlaceCandidate[], places: PlaceRegistry) {
@@ -37,6 +45,16 @@ export function matchOf(query: string, names: string[]): 'one' | 'several' | 'no
   const q = words(query)
   const holds = names.map((n) => words(n).includes(q))
   return holds[0] && !holds.slice(1).some(Boolean) ? 'one' : 'several'
+}
+
+/** What the model gets back, and what the run log keeps of it: counts and a note code, never places or words. */
+function answer(query: string, found: PlaceCandidate[], note: NoteCode | undefined, ctx: RunContext, extra = {}): ToolOutcome {
+  const described = describePlaces(found, ctx.places)
+  const match = matchOf(query, described.map((p) => p.name))
+  return {
+    output: { ...extra, ...(note && { note: NOTES[note] }), match, places: described },
+    log: { match, results: described.length, note: note ?? null },
+  }
 }
 
 const args = z.object({
@@ -79,26 +97,22 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       let found: PlaceCandidate[]
       let searchedNear: string
       let area: LatLng | undefined
-      let note: string | undefined
-      const trip = resolveDraft(ctx.trip, ctx)
+      let note: NoteCode | undefined
 
-      if (placeIs === 'type' && slot === 'stop' && !('missing' in trip)) {
-        // A kind of stop: along the drive, so it is on the way.
+      if (placeIs === 'type' && slot === 'stop') {
+        // A kind of stop is on the way, so it is searched along the route, and waits until there is one.
+        const trip = resolveDraft(ctx.trip, ctx)
+        if ('missing' in trip) return answer(query, [], 'no_route', ctx)
         const route = await findRoute(routes, trip.request, trip.destination, ctx)
         ctx.spend()
         found = await places.searchAlongRoute({ text: query, path: route.path, near: trip.request.from }, ctx.signal)
         searchedNear = `along the route from ${trip.request.from.label} to ${trip.destination.name}`
       } else {
-        let at = personArea(ctx, defaultArea)
-        if (placeIs === 'type' && slot === 'stop') {
-          note = 'Not along a route: the start and destination are not both set. Set them with update_trip, then search again for stops on the way.'
-        } else if (placeIs === 'type' && slot === 'destination') {
-          // A kind of destination: around where the trip starts.
-          const start = tripStart(ctx)
-          if (start) at = start
-          else note = "Not around the start: it is not set, so this searched the person's area."
-        }
-        // Otherwise a name in any slot, or a kind of start: the person's area. A named place is a fixed place.
+        // A kind of destination: around the start. Anything else, a name in any slot or a kind of start: the
+        // person's area. A named place is a fixed place.
+        const start = placeIs === 'type' && slot === 'destination' ? tripStart(ctx) : undefined
+        if (placeIs === 'type' && slot === 'destination' && !start) note = 'no_start'
+        const at = start ?? personArea(ctx, defaultArea)
         ctx.spend()
         found = await places.searchPlaces({ text: query, near: at.point }, ctx.signal)
         searchedNear = at.label
@@ -109,17 +123,11 @@ export const searchPlaces = (places: PlaceProvider, routes: RouteProvider, defau
       // A kind of place far from where an area search looked is in another area: left out, so the model never offers it.
       // A named place can be anywhere ("the Gander Mall" from St. John's), so a name search keeps far places.
       const near = area && placeIs === 'type' ? shown.filter((p) => distanceM(area, p) <= OUTSIDE_AREA_KM * 1000) : shown
-      if (shown.length && !near.length) note = `${FAR_ONLY} ${note ?? ''}`.trim()
-      const described = describePlaces(near, ctx.places)
-      return {
-        output: {
-          // straightLineKm is measured from here: the start of the route for an along-the-route search.
-          searchedNear,
-          ...(note && { note }),
-          match: matchOf(query, described.map((p) => p.name)),
-          places: described,
-          ...(wheelchairParking && { leftOutWithoutConfirmedWheelchairParking: found.length - shown.length }),
-        },
-      }
+      if (shown.length && !near.length) note = 'far_only'
+      return answer(query, near, note, ctx, {
+        // straightLineKm is measured from here: the start of the route for an along-the-route search.
+        searchedNear,
+        ...(wheelchairParking && { leftOutWithoutConfirmedWheelchairParking: found.length - shown.length }),
+      })
     },
   })

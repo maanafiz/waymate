@@ -265,6 +265,16 @@ describe('tool loop', () => {
     assert.equal(saved[1].content, streamed)
   })
 
+  it('logs what each search found as counts and codes, never places or words', async () => {
+    const { llm } = scriptedLlm({ toolCalls: [search(), call('search_places', { query: 'fuel', placeIs: 'type', slot: 'stop' })] }, { toolCalls: [call('ask_user', { questions: [{ slot: 'destination', question: 'Which?', placeIds: ['p1', 'p2'] }] })] })
+    const { agent, runs } = setup(llm)
+    await agent.chat('u1', request({ location: here }))
+    const [mall, fuel] = runs[0].toolCalls
+    assert.deepEqual({ ...mall, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'several', results: 2, note: null })
+    assert.deepEqual({ ...fuel, ms: 0 }, { name: 'search_places', ok: true, ms: 0, match: 'none', results: 0, note: 'no_route' })
+    assert.ok(!JSON.stringify(runs[0].toolCalls).includes('Mall'))
+  })
+
   it(`stops after ${MAX_ROUNDS} model calls`, async () => {
     const steps = Array.from({ length: MAX_ROUNDS }, () => ({ toolCalls: [search()] }))
     const { llm, requests } = scriptedLlm(...steps)

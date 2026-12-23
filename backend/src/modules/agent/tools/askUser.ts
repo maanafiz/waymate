@@ -32,10 +32,6 @@ const args = z
     const keys = questions.map((q) => key(q.slot, q.stopIndex))
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', message: 'Ask at most one question per slot (one per stop)' })
     if (questions.some((q) => q.slot !== 'stop' && q.stopIndex !== undefined)) ctx.addIssue({ code: 'custom', message: 'stopIndex is only for a stop' })
-    // Stop choices are searched along the route to the destination, so they cannot be offered before it is settled.
-    if (questions.some((q) => q.slot === 'destination') && questions.some((q) => q.slot === 'stop')) {
-      ctx.addIssue({ code: 'custom', message: 'Ask the destination first; ask about stops in the next turn' })
-    }
   })
 
 export const askUser = (source: string) =>

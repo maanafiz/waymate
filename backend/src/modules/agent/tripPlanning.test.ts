@@ -381,11 +381,13 @@ describe('search_places', () => {
     }
   })
 
-  it('looks for a type of stop in the person’s area, with a note, while the destination is not set', async () => {
+  it('waits for the route before looking for a type of stop: no search, and a note saying why', async () => {
     const { output, asked, routes } = await search({ placeIs: 'type', slot: 'stop' })
     assert.equal(routes.requests.length, 0)
-    assert.deepEqual(asked.near, [{ text: 'fuel', near: here }])
-    assert.match(output.note, /Not along a route: the start and destination are not both set/)
+    assert.deepEqual(asked.near, [])
+    assert.deepEqual(output.places, [])
+    assert.equal(output.match, 'none')
+    assert.match(output.note, /a stop is searched along the route, and the start and destination are not both set yet/)
   })
 
   it('gives each place an id and a suggested purpose, leaves out far places of a type, and says whether one matches', async () => {

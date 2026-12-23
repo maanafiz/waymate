@@ -19,8 +19,11 @@ export interface AgentRun {
   promptVersion: string
   model: string
   rounds: number
-  /** Names of our tools only, with no arguments or results. */
-  toolCalls: { name: string; ok: boolean; ms: number }[]
+  /**
+   * Names of our tools only, with no arguments. A search adds what it found as counts and codes (match, results,
+   * note), never places or words.
+   */
+  toolCalls: ({ name: string; ok: boolean; ms: number } & Record<string, string | number | boolean | null>)[]
   inputTokens: number
   outputTokens: number
   latencyMs: number
