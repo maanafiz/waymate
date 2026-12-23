@@ -1,6 +1,6 @@
 # Waymate security and privacy note
 
-*Presented by Mirza. Code as of December 23, 2026 (prompt agent-6).*
+*Presented by Mirza. Code as of December 23, 2026 (prompt agent-7).*
 
 ## 1. Summary
 

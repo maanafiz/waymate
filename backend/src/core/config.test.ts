@@ -12,16 +12,6 @@ describe('loadConfig', () => {
     assert.equal(loadConfig({ DATABASE_URL: 'postgres://x', GOOGLE_MAPS_API_KEY: 'k', ROUTE_TRAFFIC: 'true' }).ROUTE_TRAFFIC, true)
   })
 
-  it('reads DEFAULT_AREA as "lat,lng", leaves it out when empty, and rejects anything else', () => {
-    const base = { DATABASE_URL: 'postgres://x', GOOGLE_MAPS_API_KEY: 'k' }
-    assert.equal(loadConfig(base).DEFAULT_AREA, undefined)
-    assert.equal(loadConfig({ ...base, DEFAULT_AREA: '' }).DEFAULT_AREA, undefined)
-    assert.deepEqual(loadConfig({ ...base, DEFAULT_AREA: ' 47.5, -52.7 ' }).DEFAULT_AREA, { lat: 47.5, lng: -52.7 })
-    for (const bad of ['47.5', '91,0', '0,181', 'a,b', '1,2,3']) {
-      assert.throws(() => loadConfig({ ...base, DEFAULT_AREA: bad }), (e: unknown) => e instanceof ConfigError && 'DEFAULT_AREA' in e.fieldErrors, bad)
-    }
-  })
-
   it('throws a ConfigError naming each missing field, instead of exiting', () => {
     assert.throws(
       () => loadConfig({}),

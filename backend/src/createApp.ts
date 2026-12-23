@@ -14,7 +14,6 @@ import { createAgentService } from './modules/agent/agent.service.js'
 import { createChatData } from './modules/agent/chatData.js'
 import { createConversationStore } from './modules/agent/conversationStore.js'
 import { createRunLogStore } from './modules/agent/runLog.js'
-import { defaultAreaAt } from './modules/agent/searchArea.js'
 import { createHealthRouter } from './modules/health/health.routes.js'
 import { createPlacesRouter } from './modules/places/places.routes.js'
 import { createRoutingRouter } from './modules/routing/routing.routes.js'
@@ -26,7 +25,7 @@ import type { Providers } from './providers/index.js'
 
 /** Everything the app needs from outside. Production builds these in deps.ts; tests pass fakes. */
 export type AppDeps = Providers & {
-  config: Pick<Config, 'FRONTEND_ORIGIN'> & Partial<Pick<Config, 'DEFAULT_AREA'>>
+  config: Pick<Config, 'FRONTEND_ORIGIN'>
   pool: Pool
   logger: Logger
   /** Whether "delete all my data" works. Off unless the entry point turns it on: only local development does. */
@@ -40,7 +39,7 @@ export function createApp({ config, pool, logger, routeProvider, placeProvider, 
   const db = createDatabase(pool)
   const trips = createTripsService({ repo: createTripsRepository(db), routeProvider })
   const chats = createChatData({ db, draftsOn: createTripDraftStore })
-  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), drafts: createTripDraftStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db), defaultArea: defaultAreaAt(config.DEFAULT_AREA) })
+  const agent = createAgentService({ llm: llmProvider, store: createConversationStore(db), drafts: createTripDraftStore(db), log: logger, placeProvider, routeProvider, runLog: createRunLogStore(db) })
 
   const app = express()
   app.disable('x-powered-by')
