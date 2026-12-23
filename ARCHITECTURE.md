@@ -31,7 +31,7 @@ flowchart LR
   Driver(["Driver"])
 
   subgraph FE["Frontend"]
-    Web["React+Vite Web App<br/>map, Mate chat, Add Trip,<br/>history, live GPS driving"]
+    Web["React+Vite Web App"]
   end
 
   subgraph BE["Backend: Express API, built in createApp(deps)"]
