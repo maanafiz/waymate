@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of develop @ 1a7a679 (prompt agent-6), December 2026.*
+*Architecture overview, presented by Mirza. Code as of develop @ 9c92477 (prompt agent-6), December 2026.*
 
 ## 1. Summary
 
@@ -160,8 +160,8 @@ sequenceDiagram
 1. **Context.** We load the last 10 messages and the trip draft. Times set on the times card override earlier chat.
 2. **The drive, up front.** If the trip has a start and destination, code routes it once now. So "how long?" or "will I make it?" needs no tool call.
 3. **One line of facts.** Ahead of the message we add one JSON line: local time, start location, known places, new picks, and the trip with its drive.
-4. **The loop.** The model must call a tool every round. Code validates each call, runs it and returns the result, within the hard limits in section 7.
-5. **The end.** Status lines like "Searching for places…" show live. Two tools end a turn: `reply` shows words and any questions on one card; `show_trip` shows the times card or the trip card.
+4. **The loop.** The model must call a tool every round (section 8). Code validates each call, runs it and returns the result, within the hard limits in section 7.
+5. **The end.** Status lines like "Searching for places…" show live. Two tools end a turn: `reply` shows words and any questions on one card; `show_trip` shows the times card or the trip card. The person sees only the words that came with that last call, never the model's in-between text.
 6. **Save and log.** We save only answered turns: draft first, then chat. A failed turn saves nothing, so resending is safe. Every turn that reached the model, failures included, logs one `agent_runs` row of counts.
 
 ## 6. Design principles
@@ -181,9 +181,9 @@ We follow five rules. Each moves a decision out of the model into testable code.
    - Far matches: in an area search for a kind of place or a chain, we drop places over 50 km from where we looked. A named place, like the Gander Mall, stays.
    - Which card: `show_trip` takes no arguments. A stop with no time, or a vague time, gets the times card; otherwise the trip card.
    - A failure that may pass: the loop retries the tool once by itself.
-   - The end of a turn: only `reply` or `show_trip` ends it. Code runs the round's other calls first, so no change is lost.
+   - The end of a turn: code runs the round's other calls before `reply` or `show_trip` ends it, so no change is lost (Appendix B2).
 
-   Earlier we moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". Our latest change, agent-6, replaced `ask_user` with `reply`. One card now holds Mate's words, places to tap and questions to type, like the time.
+   Earlier we moved four rules from the prompt into code: the default start, leave now, retry once, and answering "how long?". Our latest change, agent-6, replaced `ask_user` with `reply`. One card now holds Mate's words, places to tap and questions to answer by typing, like the time.
 5. **The person always confirms.** Mate plans; only the person starts a trip.
    Mate has no tool to save or start one. Start on the trip card calls `POST /api/trips/:id/start`, turning the draft into the started trip.
 
@@ -205,8 +205,8 @@ Every turn has a time limit and a spending limit. Hitting one ends the turn with
 - **Deadlines.** A model call must start answering within 10 s and finish within 30 s. The turn's 25 s limit wins if it comes first. Each Google call gets 5 s.
 - **Retry once, only when it helps.** Model calls retry once; vendor SDKs would try up to five times. Google calls retry once on a network, rate-limit or server error, never on a bad request. A tool that still fails that way gets one more run from the loop, not the model.
 - **Pay only for what we need.** We route a trip only once the start and destination are both set, and the same drive once per turn, however often tools ask. Routing up front uses one Routes call on such turns, which the tools then reuse. It saves a model round whenever someone asks about the drive.
-- **Always a tool, never loose text.** The model must call a tool every round. If it answers with text alone, we log it and ask once more; a second time ends the turn with an error. So every turn ends on a tool that code checks.
-- **No vendor lock-in.** One setting switches between Gemini and OpenAI, with no other code changes. Both adapters pass the same contract test.
+- **Always a tool, never loose text.** The model must call a tool every round. If it answers with text alone, we log it and ask once more, within the 6 rounds; a second time ends the turn with an error. So every answer comes from a tool that code checks.
+- **No vendor lock-in.** One setting switches between Gemini, the default (gemini-3.5-flash-lite), and OpenAI, with no other code changes. Both adapters pass the same contract test.
 
 ## 9. How we know it works
 
@@ -270,7 +270,7 @@ flowchart TD
   Show --> Person
 ```
 
-The model settles places in order: start, destination, then stops. All questions go on one reply card, as places to tap or answers to type. The model cannot save or start a trip; only the person can.
+The model settles places in order: start, destination, then stops. It asks about every choice it can on one reply card, where the person taps a place or types an answer. The model cannot save or start a trip; only the person can.
 
 ### A2. Questions, changes and failures
 
@@ -378,9 +378,9 @@ flowchart TD
   G --> H["Answers arrive with next message"]
 ```
 
-Valid means up to 9 questions, one per slot and one per stop. A question with 1 to 5 place ids gets a tap; one without gets a typed answer. A time question never has places. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
+Valid means some words, and up to 9 questions, one per slot and one per stop. A question with 1 to 5 place ids gets a tap; one without gets a typed answer. A time question never has places. A refused call goes back to the model; a third bad call in a row ends the turn. Every place on the card was found by a tool and seen by the model, so nothing on it is made up.
 
-Only `reply` and `show_trip` end a turn. If the model calls one alongside other tools, code runs the others first. If one of those fails, the ending call waits, so the model can see why and fix it.
+When `reply` or `show_trip` comes with other calls, code runs those first. If one fails, the ending call waits, so the model sees why and can fix it.
 
 ### B3. update_trip: record the trip, then check it
 
