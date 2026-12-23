@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { stepStopMinutes, stopsFromLegs, type RouteLeg } from "./trip"
+import { leaveTimeFor, stepStopMinutes, stopsFromLegs, type RouteLeg } from "./trip"
 
 describe("stepStopMinutes", () => {
   it("+ from unset starts at 5; − from unset stays unset", () => {
@@ -38,5 +38,13 @@ describe("stopsFromLegs", () => {
 
   it("is null when a leg has no coordinates", () => {
     expect(stopsFromLegs([{ ...leg("Irving"), stop: undefined }, leg("Mall")])).toBeNull()
+  })
+})
+
+describe("leaveTimeFor", () => {
+  it("leaves earlier by the drive and every stay", () => {
+    const leg = (plannedMinutes?: number) => ({ plannedMinutes }) as RouteLeg
+    const route = { totalMinutes: 27, legs: [leg(15), leg(30), leg()] }
+    expect(leaveTimeFor(new Date(2026, 11, 22, 9, 0), route)).toEqual(new Date(2026, 11, 22, 7, 48))
   })
 })

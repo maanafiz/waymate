@@ -1,13 +1,13 @@
 import { useState } from "react"
-import { MapPin } from "lucide-react"
+import { TripSurface } from "@/components/shared/TripSurface"
 import { Button } from "@/components/ui/button"
-import { Field } from "./Field"
-import { fieldClass, placeInputClass } from "./form-style"
+import { ArriveByPill } from "./ArriveByPill"
+import { rowFieldClass, rowInputClass } from "./form-style"
 import { FromField } from "./FromField"
 import { PlaceInput, type PlaceValue } from "./PlaceInput"
 import { isPlaceChosen } from "./place-validation"
 import { StopsEditor } from "./StopsEditor"
-import { TimePicker } from "./TimePicker"
+import { TimelineRow } from "./TimelineRow"
 import { usePlaces } from "./use-places"
 import { CURRENT_LOCATION, type TripRequest } from "@/domain/trip"
 import type { FieldErrors } from "@/api/client"
@@ -54,7 +54,7 @@ export function AddTripForm({
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault()
         setTried(true)
@@ -71,71 +71,72 @@ export function AddTripForm({
         })
       }}
     >
-      <FromField
-        places={places}
-        value={from}
-        onChange={(v) => {
-          clear((k) => k === "from")
-          setFrom(v)
-        }}
-        error={pickError(from, "from")}
-        useGps={useGps}
-        locating={!position}
-        address={gpsAddress}
-        addressStatus={gpsAddressStatus}
-        gpsBlocked={gpsBlocked}
-        startFocused={focusFrom}
-        onType={() => setTypedFrom(true)}
-        onUseGps={() => {
-          setTypedFrom(false)
-          setFrom({ text: "" })
-        }}
-      />
+      <TripSurface>
+        <TimelineRow>
+          <FromField
+            places={places}
+            value={from}
+            onChange={(v) => {
+              clear((k) => k === "from")
+              setFrom(v)
+            }}
+            error={pickError(from, "from")}
+            useGps={useGps}
+            locating={!position}
+            address={gpsAddress}
+            addressStatus={gpsAddressStatus}
+            gpsBlocked={gpsBlocked}
+            startFocused={focusFrom}
+            onType={() => setTypedFrom(true)}
+            onUseGps={() => {
+              setTypedFrom(false)
+              setFrom({ text: "" })
+            }}
+          />
+        </TimelineRow>
 
-      <Field label="To">
-        <PlaceInput
-          className={fieldClass}
-          inputClassName={placeInputClass}
-          icon={<MapPin className="size-4 text-primary" />}
-          placeholder="Enter destination"
-          ariaLabel="To"
+        <StopsEditor
           places={places}
-          value={to}
-          onChange={(v) => {
-            clear((k) => k === "to")
-            setTo(v)
+          stops={stops}
+          onChange={(next) => {
+            clear((k) => k.startsWith("stops."))
+            setStops(next)
           }}
-          error={pickError(to, "to")}
+          newStopId={newStopId}
+          pickError={pickError}
         />
-      </Field>
 
-      <StopsEditor
-        places={places}
-        stops={stops}
-        onChange={(next) => {
-          clear((k) => k.startsWith("stops."))
-          setStops(next)
-        }}
-        newStopId={newStopId}
-        pickError={pickError}
-      />
-
-      <Field label="Arrive by">
-        <TimePicker
-          value={arriveBy}
-          onChange={(v) => {
-            clear((k) => k === "arriveBy")
-            setArriveBy(v)
-          }}
-          label="Arrive by"
-          className={fieldClass}
-        />
-        {rejected.arriveBy && (
-          <p className="px-1 type-meta text-destructive" role="alert">
-            {rejected.arriveBy}
-          </p>
-        )}
-      </Field>
+        <TimelineRow last>
+          <PlaceInput
+            className={rowFieldClass}
+            inputClassName={rowInputClass}
+            icon={null}
+            placeholder="Where to?"
+            ariaLabel="To"
+            places={places}
+            value={to}
+            onChange={(v) => {
+              clear((k) => k === "to")
+              setTo(v)
+            }}
+            error={pickError(to, "to")}
+            trailing={
+              <ArriveByPill
+                value={arriveBy}
+                onChange={(v) => {
+                  clear((k) => k === "arriveBy")
+                  setArriveBy(v)
+                }}
+              />
+            }
+          />
+          {rejected.arriveBy && (
+            <p className="type-meta text-destructive" role="alert">
+              {rejected.arriveBy}
+            </p>
+          )}
+        </TimelineRow>
+      </TripSurface>
 
       {rejected.form && (
         <p className="type-body text-destructive" role="alert">
@@ -143,7 +144,7 @@ export function AddTripForm({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="mt-2 h-14 rounded-2xl" disabled={!canSubmit}>
+      <Button type="submit" size="lg" className="w-full rounded-xl" disabled={!canSubmit}>
         Find route
       </Button>
     </form>
