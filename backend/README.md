@@ -32,7 +32,7 @@ src/
 │   ├── routing/    # route preview
 │   └── health/
 ├── providers/      # Place, Route and LLM interfaces
-│   ├── google/     # Places, Routes, Geocoding
+│   ├── google/     # Places, Routes
 │   ├── gemini/
 │   ├── openai/
 │   └── llm/        # shared LLM adapter support
@@ -229,7 +229,7 @@ event: status
 data: {"text":"Searching for places…"}
 
 event: done
-data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"id":"destination","slot":"destination","question":"Which mall?","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
+data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"slot":"destination","question":"Which mall?","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
 ```
 
 ## What a request looks like
@@ -256,15 +256,17 @@ When an outside provider fails, the error has the standard shape plus `details.r
 
 ## Chat: Gemini or OpenAI
 
-`POST /api/chat` takes `{ conversationId, message, location?, now?, places? }`. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places? }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
+`POST /api/chat` takes `{ conversationId, message, now, location?, places?, placeChoices? }`. `now` is the person's local time with its offset, and `placeChoices` is what they tapped on the last card. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
 
-Mate finds actual places by name, address or kind with the `search_places` tool. The code decides where to search, based on the slot the place fills. A stop is searched along the route once the start and destination are set. Anything else is searched around the trip's start (for a destination or a stop) or around the person (for a start, or when no start is set). It keeps places within 50 km and says `ring: "within 50 km"`, or `ring: "anywhere"` when there are none. When the app has neither the person's location nor a start, Mate asks where they are starting from. A search can ask for places with wheelchair-accessible parking only, and it leaves out closed places and transit stops.
+Mate has three tools, one file each in `modules/agent/tools/`:
 
-The `reply` tool puts Mate's message and its questions on one card, with places to tap or answers to type, and ends the turn. `update_trip` records what has been settled and checks the route and its times. `show_trip` shows either the times card or the trip to start, and the code picks which card.
+- `search_places` finds actual places by name, address or kind. Code decides where to look: a stop along the route, anything else around the start or the person. The result says `one`, `several`, `far` (nothing within 50 km) or `none`. It can ask for confirmed wheelchair-accessible parking only, and it leaves out closed places and transit stops.
+- `update_trip` saves what the person settled, checks the whole trip, and returns its times and what it still needs. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A passed time is asked again.
+- `reply` sends Mate's words and its questions, with places to tap or answers to type, and ends the turn. When the trip is ready and nothing is asked, code adds the trip card.
 
-While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`. The word "here" can stand for the start, a stop or the destination.
+While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`.
 
-I keep the numbers in code, not in the model. Stop estimates come from a fixed table in code, and the code works out arrival times from the server's clock and the offset in `now`. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 8 provider calls (set in `modules/agent`). Every model call must end in a tool call. If the model answers in words alone, the server asks it once more, and then the turn fails.
+I keep the numbers in code, not in the model. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 12 map calls. Every model call must end in a tool call. If the model answers in words alone twice, or repeats a call that already failed, the turn ends.
 
 `AI_PROVIDER` picks the AI vendor: `gemini` (the default) or `openai`. The server uses only that vendor's key. Without that key, the app still runs, but chat answers `503 CHAT_UNAVAILABLE`.
 
@@ -280,9 +282,9 @@ Messages stay in Postgres until the person deletes them with "Start over" or "De
 
 ## Evaluation
 
-The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording.
+The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording, except that every clock time Mate says must be one it was given. The committed results are from 2026-12-23 and prompt agent-6, an older version of the agent.
 
-- `npm test` runs them against a fake model, where a right answer passes and a wrong one fails.
+- `npm test` plays the right answer to each case with a fake model, which tests the agent's code.
 - `npm run eval` runs them against the actual models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money, and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. It waits 5 seconds between runs (`EVAL_PAUSE_MS`), so a rate limit is less likely to count against a model.
 - `npm run eval -- --fake` checks the wiring without calling a model.
 - Use `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` (for example `1,2`) to narrow a run. A narrowed run is written to `docs/evaluation/partial.md` and never overwrites the full report.
@@ -301,7 +303,7 @@ The server never logs request or response bodies, because they hold places and p
 
 Every route comes from the Google Routes API (`computeRoutes`), with actual roads, steps and minutes. I didn't build a mock provider for the running server, though the tests and the eval use fake providers. The server won't start without `GOOGLE_MAPS_API_KEY`, and when Google fails, the server reports it (`502`/`503`/`504`) and never fakes a route.
 
-To get the server key, create an API key in Google Cloud Console **separate from the browser key**. Restrict it to the **Routes API**, **Places API (New)** and **Geocoding API** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY`, with no `VITE_` prefix, and never commit `.env`. `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call. It's off by default.
+To get the server key, create an API key in Google Cloud Console **separate from the browser key**. Restrict it to the **Routes API** and **Places API (New)** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY`, with no `VITE_` prefix, and never commit `.env`. `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call. It's off by default.
 
 To test it end to end, run `npm run smoke:google`. It routes one St. John's trip with a stop and prints legs and steps with `source: google`. It also checks that every step's `pathIndex` lies inside the path and never goes backwards.
 
