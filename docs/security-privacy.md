@@ -4,7 +4,7 @@
 
 ## 1. Summary
 
-I keep little data and keep every paid key on the server. Code decides what happens, not the model, and the model only sees words, place names and addresses, never coordinates or keys.
+I keep little data and keep every paid key on the server. Code decides what happens, not the model, and the model sees words, place names, addresses, distances and times, never coordinates or keys.
 
 People can delete a chat or a trip themselves. Section 10 lists the gaps I know about.
 
@@ -36,7 +36,7 @@ I don't reduce location precision. The browser tracks your position with high ac
 
 The run log holds counts and codes only, with no message text, place names or positions. Saved chat history leaves out the app's CONTEXT line (see section 5).
 
-Two outside services see data. Google gets coordinates and search text, so it can find places, look up street addresses and plan routes. The model gets your message, the last 10 messages, and the places found as names and addresses. It never gets coordinates, and it is only told whether your location is on, not where you are.
+Two outside services see data. Google gets coordinates and search text, so it can find places, look up street addresses and plan routes. The model gets your message, the last 10 messages, and the places found as names and addresses. It also gets the distance to each place and the drive time. It never gets coordinates or the street address of your location, only whether your location is on. But nearby addresses and distances still show it roughly where you are, and so can anything you type.
 
 OpenAI calls set `store: false`, so the app doesn't ask the Responses API to store the response. Instead, the app resends the history with each call. I use OpenAI's paid API, and its terms say API data isn't used for training by default. `store: false` doesn't stop OpenAI from keeping API data for a limited time for abuse monitoring, under its own terms.
 

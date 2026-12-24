@@ -322,8 +322,10 @@ flowchart LR
 | From outside | What the server checks | What it never gets |
 | --- | --- | --- |
 | Browser | Shape, size and how often it asks | The server's keys |
-| LLM | The tool, its input and every place id | Coordinates, or where the person is |
+| LLM | The tool, its input and every place id | Coordinates, or the address of the person's location |
 | Google Maps | The shape of its answer | The chat, or who is asking |
+
+The LLM can still tell roughly where the person is, because it sees nearby places with their addresses and distances.
 
 **What could go wrong**
 
