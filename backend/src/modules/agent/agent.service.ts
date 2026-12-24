@@ -74,6 +74,7 @@ export function createAgentService({
         status: (text) => onStatus?.(text),
         trip,
         unclearTimes: {},
+        mustAsk: new Set(),
         searches: new Map(),
         sentBack: false,
       }

@@ -30,7 +30,7 @@ export async function planTrip(turn: Turn): Promise<TripPlan> {
   const request = routeRequest(trip, location)
   const route = request && (await routeOf(request, turn))
   const needs = missing(turn)
-  if (route === 'no road') needs.push({ slot: 'destination', text: 'another place: no road reaches this trip' })
+  if (route === 'no road') needs.push({ slot: 'destination', text: 'another place: no road reaches this trip', question: 'No road goes there. Where else?' })
 
   let drive: object | string | undefined
   let times: ReturnType<typeof tripTimes> | undefined
@@ -82,16 +82,17 @@ async function routeOf(request: TripRequest, { maps, signal }: Turn): Promise<Co
 /** What the person still has to say before there is a trip. A time must be exact and later than now, on any day. */
 function missing({ trip, location, clock, unclearTimes }: Turn): TripPlan['needs'] {
   const needs: TripPlan['needs'] = []
-  if (!trip.destination) needs.push({ slot: 'destination', text: 'a destination' })
-  if (!trip.start && !location) needs.push({ slot: 'start', text: 'a start: their location is off' })
+  if (!trip.destination) needs.push({ slot: 'destination', text: 'a destination', question: 'Where do you want to go?' })
+  if (!trip.start && !location) needs.push({ slot: 'start', text: 'a start: their location is off', question: 'Where are you starting from?' })
   for (const key of ['leaveAt', 'arriveBy'] as const) {
     const time = trip[key] && Date.parse(trip[key])
     const unclear = unclearTimes[key]
     if (unclear) {
       const text = `an exact ${key}: "${unclear}" cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask`
-      needs.push({ slot: 'time', text })
+      needs.push({ slot: 'time', text, question: `What exact time do you mean by "${unclear}"?` })
     } else if (time && time <= clock.now) {
-      needs.push({ slot: 'time', text: `${key} in the future: ${timeLabel(time, clock)} has passed` })
+      const passed = `${timeLabel(time, clock)} has passed`
+      needs.push({ slot: 'time', text: `${key} in the future: ${passed}`, question: `${passed}. What time works instead?` })
     }
   }
   return needs

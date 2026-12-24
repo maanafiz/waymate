@@ -9,6 +9,8 @@ import type { Match, Turn } from '../turn.js'
 import { defineTool } from './defineTool.js'
 
 const NEAR_M = 50_000
+/** A big mall is about this wide. */
+const INSIDE_M = 500
 /** The map service would find some shop with that name. */
 const NOT_A_PLACE_NAME = /^(my )?(home|house|work|office|here|current location)$/i
 
@@ -28,7 +30,8 @@ match says what to do next:
   async run({ query, slot, wheelchairParking }, turn) {
     turn.status('Searching for places…')
     const { found, far } = NOT_A_PLACE_NAME.test(query) ? { found: [], far: false } : await look(query, slot, turn)
-    const fit = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
+    const suitable = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
+    const fit = suitable.filter((p, i) => !suitable.slice(0, i).some((whole) => isInside(p, whole, query)))
     const match = matchOf(query, fit, far)
     const places = match === 'one' ? fit.slice(0, 1) : fit
     turn.searches.set(slot === 'stop' ? `stop: ${query}` : slot, { slot, query, match, places })
@@ -61,6 +64,12 @@ async function look(query: string, slot: PlaceSlot, turn: Turn): Promise<{ found
 }
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+/** Part of the place they named, like the food court of the mall they asked for: not another choice. */
+function isInside(place: PlaceCandidate, whole: PlaceCandidate, query: string): boolean {
+  const [part, name] = [words(place.name), words(whole.name)]
+  return name.includes(words(query)) && part !== name && ` ${part} `.includes(` ${name} `) && distanceM(place, whole) <= INSIDE_M
+}
 
 /** "one" when there is one place, or when only the first one's name holds what they asked for. */
 function matchOf(query: string, places: PlaceCandidate[], far: boolean): Match {

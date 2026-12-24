@@ -93,3 +93,29 @@ it('works out when the trip arrives, and how early or late that is', async () =>
   assert.deepEqual((await plan({ arriveBy: 'in 10 minutes' })).drive, { driveMinutes: 20, km: 20, totalMinutes: 35, arrives: '2:40 PM', lateMinutes: 25 })
   assert.equal((await plan({ leaveAt: '11:50 pm' })).drive.arrives, 'Fri, Dec 25, 12:25 AM')
 })
+
+it('does not count a place inside another as a second choice, unless that is the one they asked for', async () => {
+  const court = place('g-court', 'Avalon Mall Food Court', 47.561)
+  const found: Record<string, typeof cafes> = {
+    'Avalon Mall': [place('g-mall', 'Avalon Mall'), court],
+    'Food Court': [place('g-mall', 'Avalon Mall'), court],
+    'Tim Hortons': [place('g-tim1', 'Tim Hortons'), place('g-tim2', 'Tim Hortons', 47.561)],
+  }
+  const { outputs } = await turn([does(...Object.keys(found).map((q) => search(q, 'destination')))], { find: (text) => found[text] })
+  assert.deepEqual(outputs.slice(0, 3).map((o) => o.match), ['one', 'several', 'several'])
+})
+
+it('refuses a place under a question it was not found for', async () => {
+  const wrong = says('Which?', [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }, { slot: 'stop', question: 'Which gas station?', placeIds: ['p1'] }])
+  const { outputs } = await turn([does(search('cafe', 'destination')), wrong], { find: () => cafes })
+  assert.match(outputs[1].error, /"p1" was found for the destination, not the stop/)
+})
+
+it('asks about a time that has passed, even when the model drops it or forgets', async () => {
+  const { llm, requests } = scriptedLlm(does(update({ arriveBy: '1 pm' })), does(update({ arriveBy: null })), says('Done.'), says('Done.'))
+  const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [] } })
+  const { parts } = await chat('arrive before 1 pm')
+  assert.match(JSON.stringify(requests[2].messages.at(-1)), /cannot be dropped/)
+  assert.ok(state.draft?.arriveBy)
+  assert.deepEqual(parts[1].type === 'place-choices' && parts[1].questions, [{ slot: 'time', question: '1:00 PM has passed. What time works instead?', places: [] }])
+})

@@ -19,8 +19,8 @@ export interface Search {
 export interface TripPlan {
   /** What the AI reads. */
   view: Record<string, unknown>
-  /** What to ask for before the trip is ready. */
-  needs: { slot: QuestionSlot; text: string }[]
+  /** What to ask for before the trip is ready: in words for the AI, and as a question for when the AI forgets to ask. */
+  needs: { slot: QuestionSlot; text: string; question: string }[]
   noRoad: boolean
   /** What the person sees, once nothing is needed. */
   card?: Extract<ReplyPart, { type: 'trip-plan' }>
@@ -43,6 +43,8 @@ export interface Turn {
   plan?: TripPlan
   /** The person's words for a time that code could not read. */
   unclearTimes: { leaveAt?: string; arriveBy?: string }
+  /** Times from this message that have passed or cannot be read. Only the person can take them back. */
+  readonly mustAsk: Set<'leaveAt' | 'arriveBy'>
   /** The latest search for the start and the destination, and every search for a stop. */
   searches: Map<string, Search>
   /** A reply was sent back once already. */

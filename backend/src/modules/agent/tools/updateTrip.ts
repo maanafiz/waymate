@@ -48,7 +48,11 @@ No arrival time any more: {"arriveBy":null}`,
     for (const key of ['leaveAt', 'arriveBy'] as const) {
       const said = times[key]
       if (said === undefined) continue
+      if (said === null && turn.mustAsk.has(key)) {
+        throw new Refused(`They gave ${key} in this message, so it cannot be dropped. Ask them for another time.`)
+      }
       const moment = said === null ? turn.clock.now : readTime(said, turn.clock)
+      if (moment === null || moment < turn.clock.now) turn.mustAsk.add(key)
       turn.unclearTimes[key] = moment === null ? said! : undefined
       // Leaving now is no time at all: a saved "now" would have passed a minute later.
       if (moment !== null) next[key] = moment === turn.clock.now ? undefined : new Date(moment).toISOString()

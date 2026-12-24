@@ -392,7 +392,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 291 automated tests pass: 162 backend and 129 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a question to a tap, a stop and the trip card.
+All 294 automated tests pass: 165 backend and 129 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a question to a tap, a stop and the trip card.
 
 **Eval scores.** They describe the older agents, not the code as it is now:
 
@@ -412,7 +412,7 @@ A provider error counts as a failed run, and that is 15 of Gemini's 22 failures 
 | Weakness | How often | What agent-8 does |
 | --- | --- | --- |
 | Moves a deadline nobody can meet, such as "in 10 minutes" for a 40-minute drive | GPT 5 of 5, Gemini 1 of 5 in each run | The model passes on the words, and code works out how late they would be |
-| Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code sends the reply back once with what is still open |
+| Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code sends the reply back once with what is still open. If the time is still not asked, code asks it |
 | Sets a place 330 km away without a word | Gemini 4 of 5 | Code refuses it until the person says yes |
 | Makes up a "home" | Once for each model | "Home" is never searched, so the model has to ask |
 | Mixes up the order of four places | Gemini 1 of 5 | Nothing yet |
@@ -548,7 +548,8 @@ flowchart TD
   Along -- "found some" --> Filter["Accessible<br/>parking filter"]
   Near -- "yes: keep only those" --> Filter
   Near -- "no: keep all, far" --> Filter
-  Filter --> Match["Decide the match"]
+  Filter --> Inside["Drop places inside<br/>the named one"]
+  Inside --> Match["Decide the match"]
   Match --> Out["Match and places<br/>to the model"]
   None --> Out
 
@@ -556,7 +557,7 @@ flowchart TD
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Home,Slot,Clear,Near,Filter,Match,None agent
+  class Home,Slot,Clear,Near,Filter,Inside,Match,None agent
   class Along,Around google
   class Call,Out openai
   class Wait refused
@@ -569,6 +570,7 @@ flowchart TD
 | Which centre? | The trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, the match is `far` |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
+| Inside the one they named? | A place within 500 m whose name holds the full name of the place they asked for, such as "Avalon Mall Food Court" for "Avalon Mall". It is not a second choice |
 | Which match? | `one` when there is one place, or when only the first one's name holds what they asked for. Otherwise `several`, `far` or `none` |
 
 When it says no, the model reads one of these:
@@ -732,6 +734,7 @@ When it says no, the model reads one of these:
 | It chose between two places itself | `The person has not chosen "p2" yet. Ask with reply.` |
 | No road goes there | `No road reaches this trip, so it was not saved. Ask for another place.` |
 | A stop is there twice | `A stop is listed twice. List each place once.` |
+| It drops a time from this message that has passed or isn't exact | `They gave arriveBy in this message, so it cannot be dropped. Ask them for another time.` |
 
 The person starts the trip, never the model.
 
@@ -849,7 +852,7 @@ flowchart LR
 flowchart TD
   Call["reply call"] --> Alone{"The only call<br/>this round?"}
   Alone -- "no" --> No["Not sent:<br/>model tries again"]
-  Alone -- "yes" --> Ids{"Every place read?"}
+  Alone -- "yes" --> Ids{"Every place read,<br/>and in the right<br/>question?"}
   Ids -- "no" --> No
   Ids -- "yes" --> Open{"Anything still open?"}
   Open -- "yes, first time" --> No
@@ -872,6 +875,6 @@ flowchart TD
 | Choice | How code decides |
 | --- | --- |
 | The only call this round? | With other calls, the model has not read their results yet, so it reads them first and then replies |
-| Every place read? | An id works only if code gave it out and the model has read the result it came in |
-| Anything still open? | Something the trip needs, a choice between places, or a tapped place that was not saved. The model hears it once: `Not sent yet. Still open: a choice for "gas station" (2 matches). Ask about it, or save it.` The second time the reply goes out as it is, so the person always gets an answer |
+| Every place read, and in the right question? | An id works only if code gave it out and the model has read the result it came in. A place found for the destination can't be offered as a gas station: `"p1" was found for the destination, not the stop. Offer only places found for this question.` |
+| Anything still open? | Something the trip needs, a choice between places, or a tapped place that was not saved. The model hears it once: `Not sent yet. Still open: a choice for "gas station" (2 matches). Ask about it, or save it.` The second time the reply goes out, so the person always gets an answer. If it still doesn't ask for something the trip needs, code adds the question, such as "1:00 PM has passed. What time works instead?" |
 | Trip ready? | Nothing is left in `needs`. Code adds the card, so Mate can't promise one that isn't there |
