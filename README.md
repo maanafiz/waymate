@@ -66,7 +66,7 @@ cp .env.example .env    # add GOOGLE_MAPS_API_KEY and GEMINI_API_KEY
 docker compose up -d    # Postgres 17 on localhost:5433
 npm run migrate         # create the tables
 npm run seed            # create the demo user
-npm run dev             # API on http://localhost:3001
+npm run dev             # apply new migrations, then API on http://localhost:3001
 ```
 
 Start the frontend in another:

@@ -13,7 +13,7 @@ cp .env.example .env         # then edit if needed
 docker compose up -d         # Postgres on localhost:5433
 npm run migrate              # create tables
 npm run seed                 # create the demo user
-npm run dev                  # API on http://localhost:3001
+npm run dev                  # apply new migrations, then API on http://localhost:3001
 ```
 
 ## Code layout
