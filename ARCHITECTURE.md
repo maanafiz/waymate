@@ -110,68 +110,81 @@ Architectural rules that hold across the system:
 
 ## 4. Agent architecture
 
-Mate is one feature module with one rule: the model can act only through three tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service.
+Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through three tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service.
 
 ```mermaid
 flowchart LR
-  Api(["POST /api/chat (SSE)"])
+  Screen["Chat screen"]
   subgraph AgentModule["Agent module"]
-    Turn["agent.service"]
-    Loop["agent.loop"]
-    subgraph Tools["Three tools"]
+    direction LR
+    Turn["One message"]
+    Loop["Tool loop"]
+    subgraph Tools["Three tools: the AI chooses"]
       direction TB
-      Search["search_places"] ~~~ Update["update_trip"] ~~~ Reply["reply"]
+      Search["search_places<br/>find"]
+      Update["update_trip<br/>save"]
+      Reply["reply<br/>answer"]
     end
-    Planning["Place ids, times,<br/>the trip check"]
-    Maps["maps<br/>12 calls a message"]
+    subgraph Code["Shared code: the code decides"]
+      direction TB
+      Maps["Map calls"]
+      Trip["Trip check"]
+      Time["Time reader"]
+      Ids["Place ids"]
+    end
   end
+  Google["Google Maps<br/>Places and Routes"]
+  Model["LLM<br/>Gemini or OpenAI"]
   DB[("PostgreSQL<br/>trip drafts, chat, run log")]
-  subgraph Providers["Providers"]
-    direction TB
-    LlmP["LLM"] ~~~ PlaceP["Place"] ~~~ RouteP["Route"]
-  end
 
-  Api --> Turn
+  Screen -- "message, location, taps" --> Turn
+  Turn -- "words and a card" --> Screen
   Turn --> Loop
   Turn -- "load, save, log" --> DB
-  Loop --> LlmP
-  Loop --> Tools
-  Tools --> Planning
+  Loop -- "prompt, CONTEXT, results" --> Model
+  Model -- "tool calls" --> Loop
+  Loop --> Search
+  Loop --> Update
+  Loop --> Reply
   Search --> Maps
-  Planning --> Maps
-  Maps --> PlaceP
-  Maps --> RouteP
+  Search --> Ids
+  Update --> Trip
+  Update --> Time
+  Update --> Ids
+  Reply --> Ids
+  Trip --> Maps
+  Maps --> Google
 
-  classDef api fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
   classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  class Turn,Loop,Search,Update,Reply,Planning,Maps agent
-  class Api api
+  class Screen fe
+  class Turn,Loop,Search,Update,Reply,Ids,Time,Trip,Maps agent
   class DB data
-  class PlaceP,RouteP google
-  class LlmP openai
+  class Google google
+  class Model openai
   style AgentModule fill:#FDFBF2,stroke:#0B5E48
   style Tools fill:#F3F8F6,stroke:#0B5E48
+  style Code fill:#F3F8F6,stroke:#0B5E48
 ```
 
 | Block | What it does | Code |
 | --- | --- | --- |
+| Chat screen | Sends the message, the location if it is shared, and any place tapped on the last card. Shows the words and the card that come back | `frontend/src/components/chat/` |
 | **Agent module** | | |
-| Turn | Runs one message of `POST /api/chat` (SSE): loads the last 10 messages and the draft, runs the loop, then saves the draft and the chat and logs the run. Only answered turns are saved | `agent.routes`, `agent.service`, `turn` |
-| Loop | Calls the model round by round with the agent-8 prompt, at most 6 rounds, and runs each tool call | `agent.loop`, `agent.prompts` |
-| Tools | The three tools, one file each. Every call is checked against its schema, and an unknown field is refused | `tools/` |
+| One message | Runs one `POST /api/chat` (SSE): loads the last 10 messages and the draft, runs the loop, then saves the draft and the chat and logs the run. Only answered messages are saved | `agent.routes`, `agent.service`, `turn` |
+| Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call | `agent.loop`, `agent.prompts` |
+| Three tools | One file each. Every call is checked against its schema, and an unknown field is refused. Appendix A has the detail | `tools/` |
 | Place ids | Gives places short ids (p1, p2) for one message, so the model never sees coordinates | `placeRegistry` |
-| Times | Turns the person's words into one exact moment, and a moment back into words for the model | `time` |
-| Trip check | The one place that routes a trip, does its time maths, lists what is missing and builds the card | `trip`, `tripTimes` |
-| Maps | The agent's only way to Google: counts the calls, retries once, never asks for the same route twice | `maps` |
-| **PostgreSQL** | | |
-| Trip drafts | The draft is a `trips` row with status `draft`. Its interface lives in `shared/` and the trips module implements it, so the agent never imports another feature | `shared/tripDraft`, trips module |
-| Chat | `chat_messages`: the conversation Mate remembers | `conversationStore` |
-| Run log | `agent_runs`: counts for each turn, never text | `runLog` |
-| **Providers** | | |
-| LLM, Place, Route | The adapters from section 3; the LLM adapter enforces the model deadlines | `providers/` |
+| Time reader | Turns the person's words into one exact moment, and a moment back into words for the model | `time` |
+| Trip check | The one place that routes a trip, does its time maths, lists what is missing and builds the trip card | `trip`, `tripTimes` |
+| Map calls | The agent's only way to Google: at most 12 calls a message, one retry, and never the same route twice | `maps` |
+| **Outside the module** | | |
+| LLM | Picks the next tool call. The adapter enforces the deadlines | `providers/gemini`, `providers/openai` |
+| Google Maps | Finds places and works out routes, through the Place and Route adapters | `providers/google` |
+| PostgreSQL | The draft is a `trips` row with status `draft`, reached through an interface in `shared/`. `chat_messages` holds the conversation, and `agent_runs` holds counts for each message, never text | `shared/tripDraft`, `conversationStore`, `runLog` |
 
 ### Model, prompt and tools
 
@@ -198,7 +211,7 @@ Each tool's arguments are defined as a zod schema. Zod is a TypeScript library t
 | `update_trip` | Only what changes: start, destination, stops, and times in the person's words | Checks everything, routes the trip, and returns the whole trip with its times and what it still needs |
 | `reply` | The words, and one question for each thing it needs | Sends it, unless something is still open. Adds the trip card when the trip is ready |
 
-Appendix A shows one conversation as the tools see it.
+[Appendix A](#appendix-a-the-three-tools) has each tool in detail: its description, input, output and a flowchart.
 
 ## 5. One turn, step by step
 
@@ -364,29 +377,284 @@ The risks I know about:
 - No live traffic by default. Drive times ignore traffic unless `ROUTE_TRAFFIC` is on, because traffic-aware routes cost more.
 - Some driving is simulated. The GPS weak and GPS lost alerts come only from the Simulation menu, not from live detection.
 
-## Appendix A. One conversation, as the tools see it
+## Appendix A. The three tools
 
-The driver says "Take me to the mall by 4". Two malls match.
+The model picks a tool and fills in its input. Everything after that is code. Each part below has the description the model reads, the input, the output, and a flowchart of what the code does. The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
-| Step | Call or result |
+A tool that says no returns one plain sentence, `{"error": "..."}`, that tells the model what to do next.
+
+### A1. search_places: find real places
+
+**Description**, as the model reads it:
+
+```text
+Find real places for one part of the trip. The app decides where to look: stops are found along the route.
+match says what to do next:
+- "one": save it
+- "several": ask which one
+- "far": nothing is within 50 km. Say how far it is and ask if they want it
+- "none": say so and ask for another name or an address
+```
+
+**Input**
+
+| Field | Needed | Meaning |
+| --- | --- | --- |
+| `query` | Yes | What the person called it, like "Signal Hill" or "bakery". 2 to 200 characters |
+| `slot` | Yes | The part of the trip it is for: `start`, `destination` or `stop` |
+| `wheelchairParking` | No | `true` only if they ask for accessible parking |
+
+```json
+{ "query": "gas station", "slot": "stop" }
+```
+
+**Output**
+
+| Field | Meaning |
 | --- | --- |
-| Model calls | `search_places {"query":"mall","slot":"destination"}` |
-| Code answers | `{"match":"several","places":[{"id":"p1","name":"Avalon Mall","address":"48 Kenmount Rd","straightLineKm":1.5}, {"id":"p2","name":"Village Mall", ...}]}` |
-| Model calls | `reply {"text":"There are two malls.","questions":[{"slot":"destination","question":"Which mall?","placeIds":["p1","p2"]}]}` |
-| Driver | Taps Avalon Mall. The next CONTEXT line says `"picked":[{"slot":"destination","id":"p1","name":"Avalon Mall"}]` |
-| Model calls | `update_trip {"destinationId":"p1","arriveBy":"4 pm"}` |
-| Code answers | `{"start":"where they are","destination":{"id":"p1","name":"Avalon Mall"},"arriveBy":"4:00 PM","drive":{"driveMinutes":20,"km":10,"totalMinutes":20,"arrives":"4:00 PM","leaveBy":"3:40 PM"},"needs":[]}` |
-| Model calls | `reply {"text":"Leave by 3:40 PM to be there at 4."}` |
-| Driver sees | The words, and the trip card that code added |
+| `match` | `one`, `several`, `far` or `none` |
+| `places` | Up to 5 places, or just the one when `match` is `one` |
+| `places[].id` | A short id such as `p2`. The model uses it in the other tools |
+| `places[].name`, `address` | From Google |
+| `places[].straightLineKm` | Straight-line distance from the trip's start, or from the person. Left out when neither is known |
+| `places[].wheelchairParking`, `temporarilyClosed` | Only there when `true` |
 
-What code says no to, in words the model can act on:
+```json
+{
+  "match": "several",
+  "places": [
+    { "id": "p2", "name": "Irving", "address": "120 Topsail Rd", "straightLineKm": 3 },
+    { "id": "p3", "name": "Esso", "address": "7 Freshwater Rd", "straightLineKm": 1.4 }
+  ]
+}
+```
 
-| When | What the model reads |
+**Flowchart**
+
+```mermaid
+flowchart TD
+  Call["search_places call"] --> Home{"A word like 'home'<br/>or 'work'?"}
+  Home -- "yes" --> None["match: none"]
+  Home -- "no" --> Slot{"Which slot?"}
+  Slot -- "stop" --> Clear{"Start and destination<br/>clear?"}
+  Clear -- "no" --> Wait["Refused:<br/>ask that first"]
+  Clear -- "yes" --> Along["Search along<br/>the route"]
+  Along -- "found none" --> Around
+  Slot -- "start or destination" --> Around["Search around<br/>the centre"]
+  Around --> Near{"Any within 50 km?"}
+  Along -- "found some" --> Filter["Accessible<br/>parking filter"]
+  Near -- "yes: keep only those" --> Filter
+  Near -- "no: keep all, far" --> Filter
+  Filter --> Match["Decide the match"]
+  Match --> Out["Match and places<br/>to the model"]
+  None --> Out
+
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Home,Slot,Clear,Near,Filter,Match,None agent
+  class Along,Around google
+  class Call,Out openai
+  class Wait refused
+```
+
+| Part | What it does |
 | --- | --- |
-| It uses an id nobody gave it | `No place has the id "p9". Use an id from search_places or CONTEXT.` |
-| It picks between two malls itself | `The person has not chosen "p2" yet. Ask with reply.` |
-| It searches for a stop while the destination is unclear | `Stops are found along the route, and the destination is not clear yet. Ask about the destination first.` |
-| The time has passed or can't be read | The places are saved, and `needs` says `arriveBy in the future: 1:00 PM has passed` |
+| A word like "home" | "Home", "work", "here" and the like never go to Google, which would find some shop with that name |
+| Start and destination clear? | Stops are found along the route, so the start and the destination must be settled first. In one round, code runs those searches before the searches for stops |
+| Search along the route | Google Places, along the drive from the start to the destination |
+| Search around the centre | Google Places, around the trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
+| Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, the match is `far` |
+| Accessible parking filter | Only when they ask: keeps the places Google confirms have it |
+| Decide the match | `one` when there is one place, or when only the first one's name holds what they asked for. Otherwise `several`, `far` or `none` |
+
+When the location is off and no start is set, any other search is refused too: `Nowhere to search around: their location is off and there is no start. Ask where they start.` When Google is down, the model reads `The map service is not answering. Say so and suggest the Add Trip form.`
+
+### A2. update_trip: save the trip and check it
+
+**Description**, as the model reads it:
+
+```text
+Save what is settled and get the whole trip back, with its route and times. needs lists what to ask for before it is ready. Send only what changes; null removes it.
+Examples
+A new trip: {"destinationId":"p1","arriveBy":"3:30 pm"}
+A 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}
+No arrival time any more: {"arriveBy":null}
+```
+
+**Input.** Every field is optional. A field left out stays as it was.
+
+| Field | Meaning |
+| --- | --- |
+| `startId` | A place id. Left out, or `null`, when they start where they are |
+| `destinationId` | A place id |
+| `stops` | Every stop in order, up to 8. This replaces the whole list |
+| `stops[].placeId` | A place id |
+| `stops[].minutes` | 0 to 240, only if they said how long |
+| `leaveAt` | When they want to leave, in their words: "3:30 pm", "in 45 minutes", "tomorrow at 9 am" |
+| `arriveBy` | When they must be there, written the same way |
+
+```json
+{ "stops": [{ "placeId": "p2" }] }
+```
+
+**Output.** The whole trip, not only what changed:
+
+| Field | Meaning |
+| --- | --- |
+| `start` | The place, `"where they are"`, or `"not set"` when their location is off |
+| `destination` | The place, when set |
+| `stops` | Each with `id`, `name` and `minutes`. `isEstimate` marks the 15 minutes code uses when they did not say |
+| `leaveAt`, `arriveBy` | The time as code read it, with the day when it is not today |
+| `drive` | `driveMinutes`, `km`, `totalMinutes` with the stops, and `arrives`. With a deadline, also `leaveBy`, or `lateMinutes` when they can't make it, or `spareMinutes` when they chose when to leave |
+| `needs` | What to ask the person for. Empty means the trip is ready |
+
+```json
+{
+  "start": "where they are",
+  "destination": { "id": "p1", "name": "Avalon Mall" },
+  "stops": [{ "id": "p2", "name": "Irving", "minutes": 15, "isEstimate": true }],
+  "arriveBy": "5:30 PM",
+  "drive": { "driveMinutes": 18, "km": 7.4, "totalMinutes": 33, "arrives": "5:30 PM", "leaveBy": "4:57 PM" },
+  "needs": []
+}
+```
+
+**Flowchart**
+
+```mermaid
+flowchart TD
+  Call["update_trip call"] --> Ids{"Every place read<br/>and chosen?"}
+  Ids -- "no" --> No["Refused:<br/>nothing changes"]
+  Ids -- "yes" --> Twice{"A stop listed twice?"}
+  Twice -- "yes" --> No
+  Twice -- "no" --> Times["Read the times"]
+  Times --> Known{"Start and destination<br/>known?"}
+  Known -- "yes" --> Route["Route the trip"]
+  Route -- "no road" --> No
+  Route -- "route" --> Maths["Work out the times"]
+  Route -- "map service down" --> Needs
+  Known -- "no" --> Needs["List what it needs"]
+  Maths --> Needs
+  Needs --> Out["The whole trip<br/>to the model"]
+
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Ids,Twice,Times,Known,Maths,Needs agent
+  class Route google
+  class Call,Out openai
+  class No refused
+```
+
+| Part | What it does |
+| --- | --- |
+| Every place read and chosen? | An id works only if code gave it out and the model has read the result it came in. When a search found several places, or only far ones, the person must choose first |
+| Read the times | Turns "tomorrow at 9 am" into one exact moment on the person's clock. "Now" is saved as no time |
+| Route the trip | Google Routes, once for the same trip in one message. When Google is down, the trip is still saved and `drive` says it is not known |
+| Work out the times | Adds the stops to the drive, then works out when they arrive, when to leave, and how late they would be |
+| List what it needs | A destination, a start when their location is off, or a new time when theirs has passed or can't be read |
+| Refused | The trip stays as it was |
+
+What the model reads when it goes wrong:
+
+| When | Words |
+| --- | --- |
+| An id nobody gave out | `No place has the id "p9". Use an id from search_places or CONTEXT.` |
+| It chose between two places itself | `The person has not chosen "p2" yet. Ask with reply.` |
 | No road goes there | `No road reaches this trip, so it was not saved. Ask for another place.` |
-| Its reply forgets a choice | `Not sent yet. Still open: a choice for "mall" (2 matches). Ask about it, or save it.` |
-| The map service is down | `The map service is not answering. Say so and suggest the Add Trip form.` |
+| The time has passed | The rest is saved, and `needs` says `arriveBy in the future: 1:00 PM has passed` |
+
+The draft reaches the database only when the whole message succeeds. The person starts the trip, never the model.
+
+### A3. reply: answer the person
+
+**Description**, as the model reads it:
+
+```text
+Answer the person. This ends your turn.
+Example: {"text":"Two bakeries are on your way.","questions":[{"slot":"stop","question":"Which bakery?","placeIds":["p4","p5"]}]}
+```
+
+**Input**
+
+| Field | Needed | Meaning |
+| --- | --- | --- |
+| `text` | Yes | What Mate says |
+| `questions` | No | One for each thing it needs, up to 9 |
+| `questions[].slot` | Yes | What it asks about: `start`, `destination`, `stop` or `time` |
+| `questions[].question` | Yes | Short, up to 300 characters |
+| `questions[].placeIds` | No | 1 to 5 places to tap. Left out, the person types the answer |
+
+```json
+{
+  "text": "Two gas stations are on your way.",
+  "questions": [{ "slot": "stop", "question": "Which gas station?", "placeIds": ["p2", "p3"] }]
+}
+```
+
+**Output.** The model gets nothing back, because its turn is over. The person gets the words and at most one card:
+
+| Card | When | What it holds |
+| --- | --- | --- |
+| Questions (`place-choices`) | Mate asked something | Each question with its places to tap, or a box to type in |
+| Trip (`trip-plan`) | Nothing is asked and the trip is ready | The trip, when to leave, when it arrives, and the Start button |
+| None | Nothing is asked and there is no ready trip | Words only |
+
+```json
+[
+  { "type": "text", "text": "Two gas stations are on your way." },
+  {
+    "type": "place-choices",
+    "source": "google",
+    "questions": [
+      {
+        "slot": "stop",
+        "question": "Which gas station?",
+        "places": [
+          { "placeId": "ChIJ…a", "name": "Irving", "address": "120 Topsail Rd", "lat": 47.545, "lng": -52.746, "distanceM": 3028 },
+          { "placeId": "ChIJ…b", "name": "Esso", "address": "7 Freshwater Rd", "lat": 47.56, "lng": -52.742, "distanceM": 1431 }
+        ]
+      }
+    ]
+  }
+]
+```
+
+The card goes to the app, not to the model, so it can hold coordinates. When the person taps Irving, the next message is "Stop: Irving", and the app sends the place with it.
+
+**Flowchart**
+
+```mermaid
+flowchart TD
+  Call["reply call"] --> Alone{"The only call<br/>this round?"}
+  Alone -- "no" --> No["Not sent:<br/>model tries again"]
+  Alone -- "yes" --> Ids{"Every place read?"}
+  Ids -- "no" --> No
+  Ids -- "yes" --> Open{"Anything still open?"}
+  Open -- "yes, first time" --> No
+  Open -- "no, or sent back once already" --> Asked{"Any questions?"}
+  Asked -- "yes" --> Questions["Words and<br/>the questions"]
+  Asked -- "no" --> Ready{"Trip ready?"}
+  Ready -- "yes" --> Card["Words and<br/>the trip card"]
+  Ready -- "no" --> Words["Words only"]
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Alone,Ids,Open,Asked,Ready agent
+  class Questions,Card,Words fe
+  class Call openai
+  class No refused
+```
+
+| Part | What it does |
+| --- | --- |
+| The only call this round? | With other calls, the model has not read their results yet, so it reads them first and then replies |
+| Every place read? | The same id check as in `update_trip` |
+| Anything still open? | Something the trip needs, a choice between places, or a tapped place that was not saved. The model hears it once, for example `Not sent yet. Still open: a choice for "gas station" (2 matches). Ask about it, or save it.` The second time, the reply goes out as it is, so the person always gets an answer |
+| Any questions? | Shown one at a time: start, destination, stops, then time |
+| Trip ready? | The trip check has nothing left in `needs`. Code adds the card, so Mate can't promise one that isn't there |
