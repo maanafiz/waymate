@@ -75,7 +75,7 @@ describe("parseMessageParts", () => {
 const found = (name: string, extra: object = {}) => ({ placeId: `id-${name}`, name, address: "48 Kenmount Rd", lat: 47.55, lng: -52.77, ...extra })
 
 describe("parseMessageParts: place choices", () => {
-  const question = (extra: object = {}) => ({ id: "destination", slot: "destination", question: "Which one?", places: [found("A", { distanceM: 120 })], ...extra })
+  const question = (extra: object = {}) => ({ slot: "destination", question: "Which one?", places: [found("A", { distanceM: 120 })], ...extra })
   const choices = (questions: object[]) => ({ type: "place-choices", source: "google", questions })
   const first = (part: ReturnType<typeof parseMessageParts>[number]) => (part.type === "place-choices" ? part.questions[0] : undefined)
 
@@ -84,22 +84,6 @@ describe("parseMessageParts: place choices", () => {
     expect(parseMessageParts([{ ...choices([question({ places, extra: 1 })]), extra: 1 }])).toEqual([
       choices([question({ places: [found("A", { distanceM: 120 }), found("B", { distanceM: null })] })]),
     ])
-  })
-
-  it("keeps several questions in the order sent, with the stop's position only on a stop", () => {
-    const start = question({ id: "start", slot: "start", stopIndex: 3 })
-    const stop = question({ id: "stop-1", slot: "stop", stopIndex: 1 })
-    const [part] = parseMessageParts([choices([start, question(), stop])])
-    expect(part.type === "place-choices" && part.questions.map((q) => [q.id, q.slot, q.stopIndex])).toEqual([
-      ["start", "start", undefined],
-      ["destination", "destination", undefined],
-      ["stop-1", "stop", 1],
-    ])
-  })
-
-  it("reads an older card with one question and no slot", () => {
-    const [part] = parseMessageParts([{ type: "place-choices", question: "Which one?", source: "google", places: [found("A")] }])
-    expect(part.type === "place-choices" && part.questions).toEqual([{ id: "place", question: "Which one?", places: [{ ...found("A"), distanceM: null }] }])
   })
 
   it("shows at most 5 places and skips the ones it cannot read", () => {
@@ -117,21 +101,15 @@ describe("parseMessageParts: place choices", () => {
   })
 
   it("keeps a question to type, with no places", () => {
-    const [part] = parseMessageParts([choices([question({ id: "time", slot: undefined, about: "time", places: [found("A")] }), question()])])
-    expect(first(part)).toEqual({ id: "time", about: "time", question: "Which one?", places: [] })
+    const typed = question({ slot: "time", places: [] })
+    expect(parseMessageParts([choices([typed, question()])])).toEqual([choices([typed, question()])])
   })
 
   it("turns a card with anything unusable into plain text", () => {
-    for (const bad of [{ places: [] }, { places: "A" }, { question: "" }, { id: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }, { about: "home", places: [] }]) {
+    for (const bad of [{ places: "A" }, { question: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }]) {
       expect(parseMessageParts([choices([question(), question(bad)])])[0].type, JSON.stringify(bad)).toBe("text")
     }
     expect(parseMessageParts([choices([])])[0].type).toBe("text")
-  })
-
-  it("leaves out a stop position it cannot trust", () => {
-    for (const stopIndex of [-1, 8, 1.5, "2"]) {
-      expect(first(parseMessageParts([choices([question({ slot: "stop", stopIndex })])])[0])?.stopIndex).toBeUndefined()
-    }
   })
 
   it("replaces a distance it cannot trust with none", () => {
@@ -174,35 +152,6 @@ describe("parseChatPlaces", () => {
   })
 })
 
-describe("parseMessageParts: trip times card", () => {
-  const stops = [{ placeId: "g2", name: "Avalon Mall", minutes: 60 }]
-  const first = (part: object) => parseMessageParts([part])[0]
-
-  it("keeps a readable card, with a time to choose left empty", () => {
-    for (const anchor of [
-      { type: "leave", at: "now" },
-      { type: "leave", at: "15:00" },
-      { type: "leave", at: null },
-      { type: "arriveBy", time: "16:30" },
-      { type: "arriveBy", time: null },
-    ]) {
-      expect(first({ type: "trip-times", stops, anchor })).toEqual({ type: "trip-times", stops, anchor })
-    }
-  })
-
-  it("turns a card it cannot read into plain text", () => {
-    for (const bad of [
-      { stops, anchor: { type: "leave", at: "soon" } },
-      { stops, anchor: { type: "arriveBy", time: "25:00" } },
-      { stops: [{ ...stops[0], minutes: 241 }], anchor: { type: "leave", at: "now" } },
-      { stops: [{ ...stops[0], name: "" }], anchor: { type: "leave", at: "now" } },
-      { stops: "all", anchor: { type: "leave", at: "now" } },
-    ]) {
-      expect(first({ type: "trip-times", ...bad })).toEqual({ type: "text", text: "Mate asked about the times, but I couldn't read them." })
-    }
-  })
-})
-
 describe("parseMessageParts: times on the trip plan", () => {
   it("keeps each stop's minutes, and drops a number the app would not accept", () => {
     const request = { ...plan, stops: [{ ...at("Fuel"), minutes: 10 }, { ...at("Mall"), minutes: 999 }] }
@@ -210,20 +159,9 @@ describe("parseMessageParts: times on the trip plan", () => {
     expect(p.type === "trip-plan" && p.request.stops).toEqual([{ ...at("Fuel"), minutes: 10 }, at("Mall")])
   })
 
-  it("keeps the leave-by and leave-at times of the check", () => {
-    const arrival = {
-      at: "2026-12-21T16:30:00-03:30",
-      leaveBy: "2026-12-21T15:40:00-03:30",
-      leaveAt: "nonsense",
-      stopMinutes: 30,
-      spareMinutes: 95,
-    }
+  it("keeps the leave-by time of the check", () => {
+    const arrival = { at: "2026-12-21T20:00:00.000Z", leaveBy: "2026-12-21T19:10:00.000Z", stopMinutes: 30, spareMinutes: 95 }
     const [p] = parseMessageParts([{ type: "trip-plan", request: plan, arrival }])
-    expect(p.type === "trip-plan" && p.arrival).toEqual({
-      at: arrival.at,
-      leaveBy: arrival.leaveBy,
-      stopMinutes: 30,
-      spareMinutes: 95,
-    })
+    expect(p.type === "trip-plan" && p.arrival).toEqual(arrival)
   })
 })

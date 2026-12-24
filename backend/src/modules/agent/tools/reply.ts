@@ -1,74 +1,64 @@
-// reply: what Mate says, and any questions for the person, all on one card. Ends the turn.
+// What Mate says, with any questions on one card. Ends the turn, unless something is still open.
 import { z } from 'zod'
 import { distanceM } from '../../../shared/geo.js'
-import { MAX_CHOICES, MAX_QUESTIONS, MAX_REPLY, questionSlot, stopIndex, type QuestionSlot } from '../agent.schemas.js'
-import { defineTool } from './registry.js'
+import type { DraftPlace } from '../../../shared/tripDraft.js'
+import { MAX_CHOICES, MAX_QUESTIONS, MAX_REPLY, questionSlot, type QuestionSlot } from '../agent.schemas.js'
+import { Refused } from '../refused.js'
+import { isInTrip, type Turn } from '../turn.js'
+import { defineTool } from './defineTool.js'
 
-const question = z.object({
-  slot: questionSlot.describe('What the question is about: "start", "destination", "stop", or "time" for when they leave or must arrive'),
-  stopIndex: stopIndex.optional().describe('For a stop only: its position among the stops, from 0'),
-  question: z
-    .string()
-    .trim()
-    .min(1)
-    .max(300)
-    .describe('A short question that names what it asks about, e.g. "Which salon is your destination?" or "What time must you arrive?"'),
-  placeIds: z
-    .array(z.string())
-    .min(1)
-    .max(MAX_CHOICES)
-    .optional()
-    .describe('Place ids (p1, p2, ...) from earlier tool results or the CONTEXT for the person to tap, never made up. Leave out to let them type the answer'),
-})
-type Question = z.infer<typeof question>
-
-/** Where a question goes on the card: the start, the destination, the stops in order, then the time. */
-const rank = (q: Pick<Question, 'slot' | 'stopIndex'>) =>
-  q.slot === 'start' ? 0 : q.slot === 'destination' ? 1 : q.slot === 'stop' ? 2 + (q.stopIndex ?? 0) : 100
-const key = (slot: QuestionSlot, index: number | undefined) => (slot === 'stop' ? `stop-${index ?? 0}` : slot)
-
-const args = z
-  .object({
-    text: z.string().trim().min(1).max(MAX_REPLY).describe('What you say to the person, in short plain text'),
+export const reply = defineTool({
+  name: 'reply',
+  description: `Answer the person. This ends your turn.
+Example: {"text":"Two bakeries are on your way.","questions":[{"slot":"stop","question":"Which bakery?","placeIds":["p4","p5"]}]}`,
+  args: z.strictObject({
+    text: z.string().trim().min(1).max(MAX_REPLY).describe('What you say'),
     questions: z
-      .array(question)
+      .array(
+        z.strictObject({
+          slot: questionSlot,
+          question: z.string().trim().min(1).max(300).describe('Short, and names what it asks about'),
+          placeIds: z.array(z.string()).min(1).max(MAX_CHOICES).optional().describe('Places to tap. Leave out to let them type'),
+        }),
+      )
       .max(MAX_QUESTIONS)
-      .optional()
-      .describe('Questions for the person, all on one card: one per slot, one per stop'),
-  })
-  .superRefine(({ questions = [] }, ctx) => {
-    const keys = questions.map((q) => key(q.slot, q.stopIndex))
-    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', message: 'Ask at most one question per slot (one per stop)' })
-    if (questions.some((q) => q.slot !== 'stop' && q.stopIndex !== undefined)) ctx.addIssue({ code: 'custom', message: 'stopIndex is only for a stop' })
-    if (questions.some((q) => q.slot === 'time' && q.placeIds)) ctx.addIssue({ code: 'custom', message: 'A question about the time has no places' })
-  })
+      .default([])
+      .describe('One for each thing you need'),
+  }),
+  async run({ text, questions }, turn) {
+    const order = questionSlot.options
+    const card = [...questions]
+      .sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot))
+      .map(({ slot, question, placeIds = [] }) => ({
+        slot,
+        question,
+        places: placeIds.map((id) => {
+          const place = turn.places.get(id)
+          return { ...place, distanceM: turn.location ? Math.round(distanceM(turn.location, place)) : null }
+        }),
+      }))
 
-export const reply = (source: string) =>
-  defineTool({
-    name: 'reply',
-    endsTurn: true,
-    description:
-      'Say something to the person and ask them questions, all on one card. A turn ends with this or with show_trip. Pass what you say as text and, for questions, one per slot (one per stop): with placeIds the person taps one of those places; without, they type the answer, such as where they are starting or what time. Returns nothing now: this ends your turn. Their picks come with their next message, as CONTEXT chosenPlaces; what they type comes as their message. They may reply in words instead.',
-    args,
-    async run({ text, questions = [] }, ctx) {
-      const { location } = ctx.places
-      const card = []
-      for (const q of [...questions].sort((a, b) => rank(a) - rank(b))) {
-        const places = []
-        for (const id of new Set(q.placeIds ?? [])) {
-          const place = ctx.places.get(id)
-          if (!place) return ctx.places.refuse(id)
-          places.push({ ...place, distanceM: location ? Math.round(distanceM(location, place)) : null })
-        }
-        card.push({
-          id: key(q.slot, q.stopIndex),
-          ...(q.slot !== 'time' && { slot: q.slot }),
-          ...(q.slot === 'stop' && { stopIndex: q.stopIndex ?? 0 }),
-          ...(!q.placeIds && { about: q.slot }),
-          question: q.question,
-          places,
-        })
-      }
-      return { reply: { text, ...(card.length ? { card: { type: 'place-choices' as const, questions: card, source } } : {}) } }
-    },
-  })
+    const open = stillOpen(turn, card)
+    // Sent back once only, so this can never keep an answer from the person.
+    if (open.length && !turn.sentBack) {
+      turn.sentBack = true
+      throw new Refused(`Not sent yet. Still open: ${open.join('; ')}. Ask about it, or save it.`)
+    }
+    turn.answer = { text, ...(card.length && { questions: { type: 'place-choices', questions: card, source: turn.maps.source } }) }
+  },
+})
+
+/** What the person would be left waiting for: a need or a choice no question covers, or a place they tapped that was not saved. */
+function stillOpen({ plan, searches, picked, trip }: Turn, card: { slot: QuestionSlot; places: DraftPlace[] }[]): string[] {
+  const needs = (plan?.needs ?? []).filter((need) => !card.some((q) => q.slot === need.slot))
+  const offered = card.flatMap((q) => q.places.map((p) => p.placeId))
+  const choices = [...searches.values()].filter(
+    (s) => (s.match === 'several' || s.match === 'far') && !s.places.some((p) => offered.includes(p.placeId) || isInTrip(p, trip)),
+  )
+  const unsaved = picked.filter((p) => !isInTrip(p.place, trip))
+  return [
+    ...needs.map((need) => need.text),
+    ...choices.map((s) => `a choice for "${s.query}" (${s.places.length} matches)`),
+    ...unsaved.map((p) => `"${p.place.name}", which they picked, is not saved`),
+  ]
+}

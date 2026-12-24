@@ -269,7 +269,7 @@ describe('planned stop minutes', () => {
 })
 
 describe('startDraft: the trip Mate planned becomes the started trip', () => {
-  const draft = { start: 'here' as const, stops: [], destination: { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 } }
+  const draft = { stops: [], destination: { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 } }
 
   async function withDraft() {
     const { repo, draftStore } = createFakeTripsRepository()

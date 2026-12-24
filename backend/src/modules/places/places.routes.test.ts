@@ -25,7 +25,6 @@ const fakePlaces: PlaceProvider = {
     return answer()
   },
   searchAlongRoute: async () => assert.fail('no route search in these tests'),
-  addressAt: async () => assert.fail('no address lookup in these tests'),
 }
 
 const app = createApp({ config: { FRONTEND_ORIGIN: 'http://localhost' }, pool: fakePool, logger: createLogger({ level: 'silent' }), routeProvider: unusedRoutes, placeProvider: fakePlaces, llmProvider: null })
@@ -69,7 +68,7 @@ describe('POST /api/places/search: bad input is a 400', () => {
 
 describe('POST /api/places/search: through the place provider', () => {
   const place = { placeId: 'p1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75, distanceM: 3000 }
-  const found = { ...place, wheelchairParking: true, type: 'shopping_mall' }
+  const found = { ...place, wheelchairParking: true }
 
   it('returns { places, source } from the provider', async () => {
     answer = async () => [found]

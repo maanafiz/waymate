@@ -4,7 +4,7 @@ import { RouteIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { StepTimeline } from "@/components/shared/StepTimeline"
 import { TripSurface } from "@/components/shared/TripSurface"
-import { fmtTime, formatDuration } from "@/lib/format"
+import { fmtTime, fmtWhen, formatDuration } from "@/lib/format"
 import { CURRENT_LOCATION, type RouteLeg } from "@/domain/trip"
 import { useHasPassed } from "./use-has-passed"
 
@@ -52,6 +52,8 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
   const stopMinutes = done ? 0 : legs.reduce((s, l) => s + (l.plannedMinutes ?? 0), 0)
   const arriveAt = new Date(start.getTime() + (totalMinutes + stopMinutes) * 60000)
   const source = from ?? CURRENT_LOCATION
+  // History already shows a finished trip's day.
+  const fmt = done ? fmtTime : fmtWhen
 
   return (
     <TripSurface>
@@ -71,7 +73,7 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
             title: source,
             trailing: (
               <span className={leaveMissed ? "font-semibold text-destructive" : "font-semibold text-primary"}>
-                {done ? "left" : "leave"} {timing.kind === "now" ? "now" : fmtTime(start)}
+                {done ? "left" : "leave"} {timing.kind === "now" ? "now" : fmt(start)}
               </span>
             ),
           },
@@ -81,7 +83,7 @@ export function TripCard({ title, from, legs, timing }: TripCardProps) {
             trailing:
               i === legs.length - 1 ? (
                 <span className="font-semibold text-primary">
-                  {done ? "arrived" : "arrive"} {fmtTime(arriveAt)}
+                  {done ? "arrived" : "arrive"} {fmt(arriveAt)}
                 </span>
               ) : undefined,
           })),

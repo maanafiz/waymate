@@ -2,7 +2,7 @@ import { Clock } from "lucide-react"
 
 import { fmtClock12 } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { TimePopover } from "./TimePicker"
+import { TimePopover } from "./TimePopover"
 
 /** "Arrive by" beside the destination. Unset means leave now. value is "HH:mm" or "". */
 export function ArriveByPill({ value, onChange }: { value: string; onChange: (v: string) => void }) {

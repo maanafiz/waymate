@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import type { ArrivalCheck, MessagePart } from "@/domain/chat"
 import type { Route, RoutePoint } from "@/domain/route"
 import { CURRENT_LOCATION, isGpsStart } from "@/domain/trip"
-import { fmtTime, formatDuration } from "@/lib/format"
+import { fmtWhen, formatDuration } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { TripCard } from "@/components/trip/card/TripCard"
@@ -40,14 +40,14 @@ function Arrival({ arrival }: { arrival: ArrivalCheck }) {
   const fit = late
     ? `${formatDuration(lateMinutes)} late${leaveBy ? " if you leave now" : ""}`
     : leaveBy
-      ? `leave by ${fmtTime(new Date(leaveBy))} to be on time`
+      ? `leave by ${fmtWhen(new Date(leaveBy))} to be on time`
       : spareMinutes !== undefined
         ? `${formatDuration(spareMinutes)} to spare`
         : null
   return (
     <p className={cn("px-1 type-meta", late ? "text-destructive" : "text-muted-foreground")}>
       <span className="font-semibold">
-        Arrive {fmtTime(new Date(at))}
+        Arrive {fmtWhen(new Date(at))}
         {fit && ` · ${fit}`}
       </span>
       {stopMinutes > 0 && ` · includes ${formatDuration(stopMinutes)} at stops`}

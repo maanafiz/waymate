@@ -59,14 +59,14 @@ describe("httpChatAgent: what it sends and reads", () => {
   })
 
   it("sends the place picks only when there are some", async () => {
-    const places = [{ placeId: "p", name: "Mall", address: "1 Rd", lat: 47.5, lng: -52.7 }]
-    const placeChoices = [{ slot: "destination" as const, placeId: "p" }]
+    const place = { placeId: "p", name: "Mall", address: "1 Rd", lat: 47.5, lng: -52.7 }
+    const placeChoices = [{ slot: "destination" as const, place }]
     answer([done])
-    await httpChatAgent.send({ conversationId: "c", message: "Destination: Mall", places, placeChoices })
+    await httpChatAgent.send({ conversationId: "c", message: "Destination: Mall", placeChoices })
     expect(sent().placeChoices).toEqual(placeChoices)
 
     answer([done])
-    await httpChatAgent.send({ conversationId: "c", message: "hi", places, placeChoices: [] })
+    await httpChatAgent.send({ conversationId: "c", message: "hi", placeChoices: [] })
     expect(sent().placeChoices).toBeUndefined()
   })
 

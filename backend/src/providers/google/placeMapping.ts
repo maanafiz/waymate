@@ -68,7 +68,6 @@ export function mapSearchResults(
         ...point,
         distanceM: near ? Math.round(distanceM(near, point)) : null,
         wheelchairParking: p.accessibilityOptions?.wheelchairAccessibleParking ?? null,
-        type: p.primaryType ?? null,
         ...(p.businessStatus === CLOSED_FOR_NOW && { temporarilyClosed: true }),
       },
     ]
