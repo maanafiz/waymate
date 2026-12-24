@@ -282,7 +282,7 @@ Messages stay in Postgres until the person deletes them with "Start over" or "De
 
 ## Evaluation
 
-The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording, except that every clock time Mate says must be one it was given. The committed results are from 2026-12-23 and prompt agent-6, an older version of the agent.
+The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording, except that every clock time Mate says must be one it was given. The committed results are from older versions of the agent: prompt agent-6 in `results.md` and agent-7 in `partial.md`.
 
 - `npm test` plays the right answer to each case with a fake model, which tests the agent's code.
 - `npm run eval` runs them against the actual models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money, and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. It waits 5 seconds between runs (`EVAL_PAUSE_MS`), so a rate limit is less likely to count against a model.

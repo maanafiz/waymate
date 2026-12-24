@@ -328,9 +328,11 @@ The eval has 19 cases of one message each, from an unclear place to a planted in
 
 `npm run eval` runs each case 5 times on two actual models, Gemini (gemini-3.5-flash-lite) and OpenAI (gpt-6-luna), with Google and the clock faked. It reports task success, accepted tool calls, clarification quality, speed, tokens, cost and failure rate.
 
-The results in the repo cover the first 14 cases and prompt agent-6, so they describe the older agent with its four tools, not the code as it is now. GPT passed 55 of 70 runs (79%) and Gemini passed 48 of 70 (69%). Leaving out its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
+The results in the repo are from the older agent with its four tools, not the code as it is now. In the first run, with prompt agent-6 and the first 14 cases, GPT passed 55 of 70 runs (79%) and Gemini passed 48 of 70 (69%). Leaving out its 15 provider errors, Gemini passed 48 of 55 (87%). Valid tool calls were 288 of 288 for GPT and 241 of 244 for Gemini.
 
-One check was out of date. GPT failed case 7, an invented place, all 5 times, only because it asked the person to type the city. The check now fails only a card of places to pick from, so GPT would pass about 60 of 70 (86%). I have not re-run the eval on agent-8 yet, because each run costs money. The full table is in `docs/evaluation/results.md`.
+One check was out of date. GPT failed case 7, an invented place, all 5 times, only because it asked the person to type the city. The check now fails only a card of places to pick from, so GPT would pass about 60 of 70 (86%). The full table is in `docs/evaluation/results.md`.
+
+A second run on 2026-12-24, with prompt agent-7, all 19 cases and Gemini only, passed 78 of 95 runs (82%), with 10 provider errors (`docs/evaluation/partial.md`). I have not run the eval on agent-8 yet, because each run costs money.
 
 dependency-cruiser, a tool that checks which code may import which, enforces 9 rules and finds no violations today. For example, features never import each other.
 

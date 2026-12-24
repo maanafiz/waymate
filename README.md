@@ -25,7 +25,7 @@ The brief asks for capability A plus at least one more. I built A and I in full,
 
 **A, the trip-planning agent.** Mate works in a loop with three tools: `search_places`, `update_trip` and `reply`. The AI picks the next step, and the server checks the step before it runs it. Each turn has hard limits: 6 model rounds, 12 Places or Routes calls and 25 seconds.
 
-**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The results in the repo are from an older version of the agent with 14 cases (see [Known limitations](#known-limitations)). Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
+**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The results in the repo are from older versions of the agent (see [Known limitations](#known-limitations)). Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
 
 **J, security and prompt injection (partly).** The code treats app data as data, and it checks place ids and tool calls. [`docs/security-privacy.md`](docs/security-privacy.md) lists what is missing.
 
@@ -103,8 +103,8 @@ The steps for the Google keys, every setting and every endpoint are in [`backend
 
 ## Known limitations
 
-- **Eval scores are for the older agent.** They come from prompt agent-6, with four tools. The agent in the code now (agent-8, three tools) passes all 19 cases with a scripted model, which tests the code but not a real model's choices. I have not paid for a new run. In the 2026-12-23 run, gpt-6-luna passed 55 of 70 runs and gemini-3.5-flash-lite passed 48 of 70. Gemini lost 15 of its 70 turns (21%) to rate limits, busy servers and timeouts. GPT failed case 7 only because its check was out of date. With the fixed check, it would score about 60 of 70 (86%).
-- **Deadlines.** In that same run, given an impossible "in 10 minutes" deadline, GPT moved the deadline in 5 of 5 runs and Gemini in 1, instead of showing the trip as late. Gemini often handles an arrive-by time that has already passed badly, and once took the first of four places as the destination.
+- **Eval scores are for the older agent.** They come from prompts agent-6 and agent-7, with four tools. The agent in the code now (agent-8, three tools) passes all 19 cases with a scripted model, which tests the code but not a real model's choices. I have not paid for a new run. In the 2026-12-23 run, gpt-6-luna passed 55 of 70 runs and gemini-3.5-flash-lite passed 48 of 70. Gemini lost 15 of its 70 turns (21%) to rate limits, busy servers and timeouts. GPT failed case 7 only because its check was out of date. With the fixed check, it would score about 60 of 70 (86%). On 2026-12-24, with all 19 cases, Gemini passed 78 of 95 ([`partial.md`](docs/evaluation/partial.md)).
+- **Deadlines.** In the 2026-12-23 run, given an impossible "in 10 minutes" deadline, GPT moved the deadline in 5 of 5 runs and Gemini in 1, instead of showing the trip as late. Gemini often handles an arrive-by time that has already passed badly, and once took the first of four places as the destination.
 - **Simulated parts.** The "Then" button, the Simulation panel, and the eval's Google, clock and storage are simulated. A stop counts as 15 minutes unless you say how long, and traffic-aware drive times are off by default.
 - **Trips for another day.** Mate can plan one, but the chat is gone after a page reload, and Start always means now.
 - **Security and privacy.** Login is stubbed, so every request acts as one demo user. Nothing expires on its own, and "Delete my data" is off on the demo. See [`docs/security-privacy.md`](docs/security-privacy.md).
