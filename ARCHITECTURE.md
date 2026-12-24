@@ -211,7 +211,7 @@ Each tool's arguments are defined as a zod schema. Zod is a TypeScript library t
 | `update_trip` | Only what changes: start, destination, stops, and times in the person's words | Checks everything, routes the trip, and returns the whole trip with its times and what it still needs |
 | `reply` | The words, and one question for each thing it needs | Sends it, unless something is still open. Adds the trip card when the trip is ready |
 
-[Appendix A](#appendix-a-the-three-tools) has each tool in detail: its description, input, output and a flowchart.
+[Appendix A](#appendix-a-the-three-tools) has each tool in detail: its description, input, output, architecture and flowchart.
 
 ## 5. One turn, step by step
 
@@ -379,11 +379,13 @@ The risks I know about:
 
 ## Appendix A. The three tools
 
-The model picks a tool and fills in its input. Everything after that is code. Each part below has the description the model reads, the input, the output, and a flowchart of what the code does. The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
+The model picks a tool and fills in its input. Everything after that is code. Each tool below has the description the model reads, its input, its output, an architecture diagram of the parts it talks to, and a flowchart of the choices the code makes. The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
 A tool that says no returns one plain sentence, `{"error": "..."}`, that tells the model what to do next.
 
-### A1. search_places: find real places
+### A1. search_places: code chooses where to look
+
+The model says what it wants and for which part of the trip. Code picks where to search and says how clear the answer is.
 
 **Description**, as the model reads it:
 
@@ -429,6 +431,49 @@ match says what to do next:
 }
 ```
 
+**Architecture**
+
+```mermaid
+flowchart LR
+  Model["Model"]
+  Tool["search_places"]
+  Trip["This message's trip"]
+  Maps["Map calls"]
+  Ids["Place ids"]
+  Chat["Chat screen"]
+  Routes["Routes API"]
+  Places["Places API"]
+
+  Model -- "query, slot" --> Tool
+  Tool -- "match, places" --> Model
+  Tool -- "Searching for places…" --> Chat
+  Tool -- "start, destination?" --> Trip
+  Tool -- "where to look" --> Maps
+  Tool -- "places found" --> Ids
+  Maps -- "the drive, for a stop" --> Routes
+  Maps -- "text search" --> Places
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  class Model openai
+  class Tool,Trip,Maps,Ids agent
+  class Chat fe
+  class Routes,Places google
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Says what to find and for which part of the trip. It never chooses where to look |
+| `search_places` | Checks the input, picks where to look, and decides the match |
+| This message's trip | The saved trip, plus what this message has already found. It tells code where the drive starts and ends |
+| Map calls | The only way to Google: at most 12 calls a message, and one retry |
+| Routes API | The drive from the start to the destination, with the stops already saved. Only needed to find a stop along it. Never asked for twice in one message |
+| Places API | One text search, along the route or around a centre. Places closed for good are dropped, and so are bus stops unless they were asked for. At most 5 are kept |
+| Place ids | Swaps each place for a short id. The coordinates stay on the server |
+| Chat screen | Shows "Searching for places…" while the tool runs |
+
 **Flowchart**
 
 ```mermaid
@@ -459,19 +504,26 @@ flowchart TD
   class Wait refused
 ```
 
-| Part | What it does |
+| Choice | How code decides |
 | --- | --- |
-| A word like "home" | "Home", "work", "here" and the like never go to Google, which would find some shop with that name |
-| Start and destination clear? | Stops are found along the route, so the start and the destination must be settled first. In one round, code runs those searches before the searches for stops |
-| Search along the route | Google Places, along the drive from the start to the destination |
-| Search around the centre | Google Places, around the trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
+| A word like "home"? | "Home", "work", "here" and the like never go to Google, which would find some shop with that name |
+| Start and destination clear? | Stops are found along the route, so these must be settled first. In one round, code runs those searches before the searches for stops |
+| Which centre? | The trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, the match is `far` |
-| Accessible parking filter | Only when they ask: keeps the places Google confirms have it |
-| Decide the match | `one` when there is one place, or when only the first one's name holds what they asked for. Otherwise `several`, `far` or `none` |
+| Accessible parking | Only when they ask: keeps the places Google confirms have it |
+| Which match? | `one` when there is one place, or when only the first one's name holds what they asked for. Otherwise `several`, `far` or `none` |
 
-When the location is off and no start is set, any other search is refused too: `Nowhere to search around: their location is off and there is no start. Ask where they start.` When Google is down, the model reads `The map service is not answering. Say so and suggest the Add Trip form.`
+When it says no, the model reads one of these:
 
-### A2. update_trip: save the trip and check it
+| When | Words |
+| --- | --- |
+| The destination is not settled | `Stops are found along the route, and the destination is not clear yet. Ask about the destination first.` |
+| No location and no start | `Nowhere to search around: their location is off and there is no start. Ask where they start.` |
+| Google is down | `The map service is not answering. Say so and suggest the Add Trip form.` |
+
+### A2. update_trip: save the trip, then check it
+
+The model sends only what the person settled. Code saves it, checks the whole trip, and says what is still missing. It doesn't end the turn.
 
 **Description**, as the model reads it:
 
@@ -521,6 +573,53 @@ No arrival time any more: {"arriveBy":null}
 }
 ```
 
+**Architecture**
+
+```mermaid
+flowchart LR
+  Model["Model"]
+  Tool["update_trip"]
+  Ids["Place ids"]
+  Time["Time reader"]
+  Check["Trip check"]
+  Maps["Map calls"]
+  Chat["Chat screen"]
+  Routes["Routes API"]
+  Draft[("PostgreSQL<br/>trip draft")]
+
+  Model -- "only the changes" --> Tool
+  Tool -- "whole trip, needs" --> Model
+  Tool -- "Working out the trip…" --> Chat
+  Tool -- "p2" --> Ids
+  Tool -- "5:30 pm" --> Time
+  Tool -- "the new trip" --> Check
+  Tool -. "saved when the message succeeds" .-> Draft
+  Check --> Maps
+  Maps -- "the drive" --> Routes
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  class Model openai
+  class Tool,Ids,Time,Check,Maps agent
+  class Chat fe
+  class Routes google
+  class Draft data
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Passes on what the person settled, with times in their words. It never works out a time or a distance |
+| `update_trip` | Puts the changes on a copy of the trip, so a refusal changes nothing |
+| Place ids | Turns `p2` back into the real place, or refuses it |
+| Time reader | Turns the person's words into one exact moment on their clock |
+| Trip check | Routes the trip, adds the stops, works out the times and lists what is missing |
+| Map calls, Routes API | One route for the whole trip, stops included. The same trip is never routed twice in one message |
+| PostgreSQL | Holds the draft between messages. It is written once, at the end, and only when the whole message succeeds |
+| Chat screen | Shows "Working out the trip…" while the tool runs |
+
 **Flowchart**
 
 ```mermaid
@@ -549,27 +648,38 @@ flowchart TD
   class No refused
 ```
 
-| Part | What it does |
+| Choice | How code decides |
 | --- | --- |
 | Every place read and chosen? | An id works only if code gave it out and the model has read the result it came in. When a search found several places, or only far ones, the person must choose first |
-| Read the times | Turns "tomorrow at 9 am" into one exact moment on the person's clock. "Now" is saved as no time |
-| Route the trip | Google Routes, once for the same trip in one message. When Google is down, the trip is still saved and `drive` says it is not known |
-| Work out the times | Adds the stops to the drive, then works out when they arrive, when to leave, and how late they would be |
-| List what it needs | A destination, a start when their location is off, or a new time when theirs has passed or can't be read |
-| Refused | The trip stays as it was |
+| Start and destination known? | The start is the place they named, or where they are when their location is on |
+| Map service down? | The trip is still saved, and `drive` says it is not known |
+| What does it need? | A destination, a start when their location is off, or a new time when theirs has passed or can't be read |
 
-What the model reads when it goes wrong:
+How a time is read, on a Thursday at 2:05 pm:
+
+| The model sends | Code reads |
+| --- | --- |
+| `5:30` or `5:30 pm` | 5:30 PM today |
+| `in 45 minutes` | 2:50 PM today |
+| `tomorrow at 9 am` | Fri, Dec 25, 9:00 AM |
+| `now` or `ASAP` | Leaves now, saved as no time |
+| `1 pm` | 1:00 PM, which has passed, so `needs` asks for another time |
+| `this afternoon` or `around 4` | Not an exact time, so `needs` asks for one |
+
+When it says no, the model reads one of these:
 
 | When | Words |
 | --- | --- |
 | An id nobody gave out | `No place has the id "p9". Use an id from search_places or CONTEXT.` |
 | It chose between two places itself | `The person has not chosen "p2" yet. Ask with reply.` |
 | No road goes there | `No road reaches this trip, so it was not saved. Ask for another place.` |
-| The time has passed | The rest is saved, and `needs` says `arriveBy in the future: 1:00 PM has passed` |
+| A stop is there twice | `A stop is listed twice. List each place once.` |
 
-The draft reaches the database only when the whole message succeeds. The person starts the trip, never the model.
+The person starts the trip, never the model.
 
-### A3. reply: answer the person
+### A3. reply: words and questions on one card
+
+`reply` is how the model talks to the person, and it ends the turn. The person's answers arrive with their next message.
 
 **Description**, as the model reads it:
 
@@ -595,13 +705,17 @@ Example: {"text":"Two bakeries are on your way.","questions":[{"slot":"stop","qu
 }
 ```
 
-**Output.** The model gets nothing back, because its turn is over. The person gets the words and at most one card:
+**Output.** The model gets nothing back, because its turn is over. What the person sees depends on what the model sends:
 
-| Card | When | What it holds |
-| --- | --- | --- |
-| Questions (`place-choices`) | Mate asked something | Each question with its places to tap, or a box to type in |
-| Trip (`trip-plan`) | Nothing is asked and the trip is ready | The trip, when to leave, when it arrives, and the Start button |
-| None | Nothing is asked and there is no ready trip | Words only |
+| The model sends | The person sees |
+| --- | --- |
+| Words only, and the trip is ready | The words and the trip card, with Start |
+| Words only, and there is no ready trip | The words |
+| A question with `placeIds` | The words and places to tap |
+| A question without `placeIds` | The words and a box to type in |
+| Several questions | One card, one question at a time: start, destination, stops, then time |
+
+The example below is the output for the input above:
 
 ```json
 [
@@ -623,7 +737,53 @@ Example: {"text":"Two bakeries are on your way.","questions":[{"slot":"stop","qu
 ]
 ```
 
-The card goes to the app, not to the model, so it can hold coordinates. When the person taps Irving, the next message is "Stop: Irving", and the app sends the place with it.
+The card goes to the app, not to the model, so it can hold coordinates.
+
+**Architecture**
+
+```mermaid
+flowchart LR
+  Model["Model"]
+  Tool["reply"]
+  Ids["Place ids"]
+  Check["Trip check"]
+  Turn["One message"]
+  Chat["Chat screen"]
+  Person(["Person"])
+  DB[("PostgreSQL<br/>draft and chat")]
+
+  Model -- "text, questions" --> Tool
+  Tool -- "not sent: still open" --> Model
+  Tool -- "p2, p3" --> Ids
+  Tool -- "what is still needed?" --> Check
+  Tool -- "words, questions" --> Turn
+  Turn -- "save" --> DB
+  Turn -- "words and a card" --> Chat
+  Chat --> Person
+  Person -- "taps or types" --> Chat
+
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
+  class Model openai
+  class Tool,Ids,Check,Turn agent
+  class Chat fe
+  class DB data
+  class Person person
+```
+
+| Block | What it does |
+| --- | --- |
+| Model | Writes the words and chooses the questions |
+| `reply` | Checks that nothing was forgotten, puts the questions in order, and ends the turn |
+| Place ids | Turns `p2` back into the real place for the card, with its distance from the person |
+| Trip check | Knows what the trip still needs, and builds the trip card when it needs nothing |
+| One message | Puts the words with one card, the questions or the trip card. Then it saves the draft and the chat |
+| PostgreSQL | The chat keeps the words and the names of the places offered |
+| Chat screen | Shows one question at a time, with Back and "Something else" to type an answer. The last answer sends them all |
+| Person | Taps Irving. The next message is "Stop: Irving", and the app sends the place with it. The model finds it under `picked` in CONTEXT |
 
 **Flowchart**
 
@@ -651,10 +811,9 @@ flowchart TD
   class No refused
 ```
 
-| Part | What it does |
+| Choice | How code decides |
 | --- | --- |
 | The only call this round? | With other calls, the model has not read their results yet, so it reads them first and then replies |
-| Every place read? | The same id check as in `update_trip` |
-| Anything still open? | Something the trip needs, a choice between places, or a tapped place that was not saved. The model hears it once, for example `Not sent yet. Still open: a choice for "gas station" (2 matches). Ask about it, or save it.` The second time, the reply goes out as it is, so the person always gets an answer |
-| Any questions? | Shown one at a time: start, destination, stops, then time |
-| Trip ready? | The trip check has nothing left in `needs`. Code adds the card, so Mate can't promise one that isn't there |
+| Every place read? | An id works only if code gave it out and the model has read the result it came in |
+| Anything still open? | Something the trip needs, a choice between places, or a tapped place that was not saved. The model hears it once: `Not sent yet. Still open: a choice for "gas station" (2 matches). Ask about it, or save it.` The second time the reply goes out as it is, so the person always gets an answer |
+| Trip ready? | Nothing is left in `needs`. Code adds the card, so Mate can't promise one that isn't there |
