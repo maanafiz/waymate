@@ -110,65 +110,49 @@ flowchart TB
 
 ## 4. Agent architecture
 
-Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip.
+Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, and green marks what my code does.
 
 ```mermaid
-flowchart LR
+flowchart TB
   Screen["Chat screen"]
   subgraph AgentModule["Agent module"]
-    direction LR
     Turn["One message"]
     Loop["Tool loop"]
     subgraph Tools["Two tools: the model chooses"]
-      direction TB
-      Search["search_places<br/>find"]
-      Update["update_trip<br/>save"]
+      direction LR
+      Search["search_places<br/>find"] ~~~ Update["update_trip<br/>save"]
     end
     subgraph Code["Shared code: the code decides"]
-      direction TB
-      Maps["Map calls"]
-      Trip["Trip check"]
-      Time["Time reader"]
-      Ids["Place ids"]
-      Open["Open choices"]
+      direction LR
+      Ids["Place ids"] ~~~ Time["Time reader"] ~~~ Trip["Trip check"] ~~~ Open["Open choices"] ~~~ Maps["Map calls"]
     end
   end
-  Google["Google Maps<br/>Places and Routes"]
   Model["LLM<br/>Gemini or OpenAI"]
   DB[("PostgreSQL<br/>trip drafts, chat, run log")]
+  Google["Google Maps<br/>Places and Routes"]
 
-  Screen -- "message, time, location,<br/>taps, known places" --> Turn
-  Turn -- "words and a card" --> Screen
+  Screen <-- "in: message<br/>out: words and a card" --> Turn
+  Turn <-- "load, save, log" --> DB
   Turn --> Loop
-  Turn -- "load, save, log" --> DB
-  Loop -- "prompt, CONTEXT, results" --> Model
-  Model -- "tool calls, then words" --> Loop
-  Loop --> Search
-  Loop --> Update
-  Turn --> Open
-  Turn -- "saved trip" --> Trip
-  Search --> Maps
-  Search --> Ids
-  Update --> Trip
-  Update --> Time
-  Update --> Ids
-  Open --> Trip
-  Trip --> Maps
-  Maps --> Google
+  Loop <-- "out: prompt, CONTEXT,<br/>tool results<br/>back: tool calls or words" --> Model
+  Loop --> Tools
+  Tools --> Code
+  Turn -- "saved trip,<br/>open choices" --> Code
+  Code --> Google
 
-  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  class Screen fe
-  class Turn,Loop,Search,Update,Open,Ids,Time,Trip,Maps agent
+  class Screen screen
+  class Model,Search,Update ai
+  class Turn,Loop,Ids,Time,Trip,Open,Maps code
   class DB data
   class Google google
-  class Model openai
-  style AgentModule fill:#FDFBF2,stroke:#0B5E48
-  style Tools fill:#F3F8F6,stroke:#0B5E48
-  style Code fill:#F3F8F6,stroke:#0B5E48
+  style AgentModule fill:#FAFAFA,stroke:#9E9E9E
+  style Tools fill:#FFF8EE,stroke:#E65100
+  style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
 <div align="center">
