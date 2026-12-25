@@ -153,7 +153,7 @@ flowchart LR
 | **Agent module** | |
 | Message handler | Loads the last 10 messages and the draft, and checks the saved trip.<br/>Runs the loop, then saves the draft and the chat, and logs the run.<br/>Saves only answered messages, and stops after 25 seconds |
 | Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call.<br/>The turn ends when the model answers in words |
-| Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>The next part has the detail |
+| Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>Section 4 has the detail |
 | Place lookup | Gives each place a short id (p1, p2) for one message, and finds<br/>the place again by that id. The model never sees coordinates |
 | Time parser | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
 | Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
@@ -167,7 +167,7 @@ flowchart LR
 
 </div>
 
-### Model, prompt and tools
+## 4. Model, prompt and tools
 
 `AI_PROVIDER` picks the model. Both run with low reasoning, at most 1,000 output tokens per answer, and the vendor's default temperature. Each time, the model chooses between calling a tool and answering in words.
 
@@ -218,7 +218,7 @@ Every result tells the model what to do next: in `next` when the call worked, or
 
 The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) shows how each tool works inside.
 
-#### search_places: code chooses where to look
+### search_places: code chooses where to look
 
 The model says what it wants and for which part of the trip. Code picks where to search and says what to do with the places it found.
 
@@ -293,7 +293,7 @@ Find real places for one part of the trip. Stops are found along the route.
 
 A field that is missing, misspelled or out of range is refused by both tools, and the model reads which one.
 
-#### update_trip: save the trip, then check it
+### update_trip: save the trip, then check it
 
 The model sends only the places the driver named or picked, and their times. Code saves them, checks the whole trip, and says what to do next.
 
@@ -378,7 +378,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 </div>
 
-### How code controls the flow
+## 5. How code controls the flow
 
 The AI chooses the next step, and my code controls what comes of it, in three ways. It guides the AI towards the right step, validates every step the AI takes, and recovers when something fails.
 
@@ -386,11 +386,11 @@ In the diagrams, an orange box is a tool call, with what the model sends (in), w
 
 The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. The full outputs are [above](#search_places-code-chooses-where-to-look). A start that is not set means the trip starts where the driver is.
 
-#### How code guides the AI
+### How code guides the AI
 
 Most tools return only data, and the prompt has to explain what to do in every case. Mine also return `next`, which covers just the case at hand. That is how the prompt stays short.
 
-##### The trip is simple
+#### The trip is simple
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -413,7 +413,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The driver would be late
+#### The driver would be late
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -436,7 +436,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The place is not found
+#### The place is not found
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -459,7 +459,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The driver has to choose, then confirm a guess
+#### The driver has to choose, then confirm a guess
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -492,11 +492,11 @@ flowchart TB
   style M2 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-#### How code validates the AI
+### How code validates the AI
 
 The AI can ignore `next`, so my code checks every call before it changes the trip. A blocked call also says why, and the AI can try again in the same message.
 
-##### The AI makes up a place
+#### The AI makes up a place
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -522,7 +522,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI changes the time
+#### The AI changes the time
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -548,7 +548,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI picks for the driver
+#### The AI picks for the driver
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -574,7 +574,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI invents a field
+#### The AI invents a field
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -600,7 +600,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI calls a tool that does not exist
+#### The AI calls a tool that does not exist
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -626,7 +626,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI searches for a place only the driver knows
+#### The AI searches for a place only the driver knows
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -651,13 +651,13 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#8-how-i-know-it-works) covers part of that.
+A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#10-how-i-know-it-works) covers part of that.
 
-#### How code recovers from failures
+### How code recovers from failures
 
 Google and the AI can both fail in the middle of a message. My code retries what a retry can fix, keeps what it can, and always leaves the driver a way forward.
 
-##### Google is busy for a moment
+#### Google is busy for a moment
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -682,7 +682,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### Google cannot work out the route
+#### Google cannot work out the route
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -707,7 +707,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-##### The AI stops answering
+#### The AI stops answering
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
@@ -733,7 +733,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-#### What is saved, and what is not
+### What is saved, and what is not
 
 The trip is Mate's memory. It lives in the database, so it stays complete when old messages drop out of the chat. I only save facts. The simple trip and the late one above save exactly the same thing, and only the clock makes the second one late. The 15 minutes at Irving is a guess my code makes, so the trip still says the minutes are not set.
 
@@ -751,7 +751,7 @@ The trip is Mate's memory. It lives in the database, so it stays complete when o
 
 A saved check result can go out of date. A new check can't.
 
-## 4. One turn, step by step
+## 6. One turn, step by step
 
 Every message goes through the same pipeline: the server loads the trip, lets the model call tools within hard limits, then saves and logs.
 
@@ -787,7 +787,7 @@ sequenceDiagram
 5. Status lines like "Searching for places…" appear live, streamed to the browser over SSE (server-sent events, a one-way stream from the server). The first answer in words ends the turn. Code then looks at what is still open and puts one card under the words: places to tap, a box to type in, or the trip card when nothing is open. The model never describes a card, so it can't forget one or promise one that isn't there.
 6. The server saves a turn only if Mate answered it, writing the draft first and then the chat. A turn that fails before this point saves nothing, so it is safe to resend the message. The two writes are separate, so if the chat can't be saved, the new draft stays. Every turn that reached the model, including failed ones, logs one `agent_runs` row of counts.
 
-## 5. Design principles
+## 7. Design principles
 
 Mate is one agent that calls tools in a loop until it answers. I wrote the loop myself on the vendor SDKs, with no agent framework. Six principles keep it predictable:
 
@@ -846,9 +846,9 @@ The assessment's example tools are all still there, as jobs:
 | `compute_route`, `estimate_stop_duration` | Code inside `update_trip`, so the AI can't forget them |
 | `save_trip` | The Start button. Only the driver can start a trip |
 
-[Section 10](#10-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
+[Section 12](#12-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
 
-## 6. Safety and trust
+## 8. Safety and trust
 
 The model can only ask. Everything that comes from outside is checked on the server before Mate uses it.
 
@@ -921,7 +921,7 @@ The LLM can still tell roughly where the driver is, because it sees nearby place
 
 Drivers can delete one chat, or everything once login is real. The [security and privacy note](docs/security-privacy.md) has the detail.
 
-## 7. Reliability and cost
+## 9. Reliability and cost
 
 Every message ends in an answer or a plain error, never in silence. A message that fails before the save changes nothing, so it is safe to send again.
 
@@ -954,7 +954,7 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
 - Gemini's thinking tokens are not counted, so its actual cost may be higher. OpenAI's count includes its reasoning tokens.
 
-## 8. How I know it works
+## 10. How I know it works
 
 Tests check what the code does with the model's choices. The eval scores the choices a real model makes.
 
@@ -984,7 +984,7 @@ All 298 automated tests pass: 170 backend and 128 frontend. **There are no brows
 
 Five of GPT's failures with agent-6 come from one check that was too strict and has since been corrected.
 
-## 9. Known weaknesses and what's next
+## 11. Known weaknesses and what's next
 
 **Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini unless the row says GPT. In its last run, GPT passed all of these cases except the gas station one. For a case I fixed, only the runs after its last fix count:
 
@@ -1037,7 +1037,7 @@ I built the trip-planning agent and the evaluation, and part of the security wor
 4. Use more of Google's own filters: `includedType` for the kind of place, nearest first, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
 5. Let Mate change a trip that has already started.
 
-## 10. What I learned
+## 12. What I learned
 
 I went back over the chats, bugs and fixes from rebuilding Mate on December 24 and 25. The same few mistakes kept coming back in new forms, so this section groups them into patterns. Each one has a real example, the fix, and the eval score where there is one. "3 of 5" means that 3 of 5 runs passed. Scores are from Gemini unless the row says GPT, and most of them are small samples.
 
@@ -1133,11 +1133,11 @@ Together these took the agent from 1,753 lines of code to 1,131, and its tests f
 
 The model picks a tool and fills in its input. Everything after that is code. A1 and A2 show what happens inside each tool, and A3 is how the answer gets its card. In the diagrams, orange marks the model and its tools, and green marks my code.
 
-The examples use the same conversation as section 3: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
+The examples use the same conversation as section 4: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
 ### A1. Inside search_places
 
-[Section 3](#search_places-code-chooses-where-to-look) has its description, input and output.
+[Section 4](#search_places-code-chooses-where-to-look) has its description, input and output.
 
 **Architecture**
 
@@ -1225,7 +1225,7 @@ flowchart TD
 
 ### A2. Inside update_trip
 
-[Section 3](#update_trip-save-the-trip-then-check-it) has its description, input and output.
+[Section 4](#update_trip-save-the-trip-then-check-it) has its description, input and output.
 
 **Architecture**
 
