@@ -4,27 +4,15 @@
 
 ## 1. Summary
 
-Mate is the trip planner inside Waymate. A driver says where they want to go, and Mate turns that into an actual trip, with actual places, drive times and a check on whether they will arrive on time. Mate can't start the trip itself. Only the driver can press Start, so the driver always has the last word.
+Waymate plans a drive from a short chat. The driver says where they want to go, and Mate, the trip planner, finds the actual places, works out the drive times and says whether they will arrive on time. Planning a drive with stops is fiddly on a phone and impossible while driving, so every step is one tap or a short reply.
 
-Once the driver presses Start, the app guides the drive turn by turn with live GPS, and it finds a new route when the driver leaves the planned one.
+Say the driver types "Avalon Mall by 3, coffee on the way." There is only one clear Avalon Mall, so Mate saves it and offers up to 5 coffee shops along the drive. The driver taps one. They didn't say how long they will stay, so Mate counts 15 minutes, says it is a guess and asks if it is right. The trip card then shows when to leave and whether they will make it by 3. When they press Start, the app guides them turn by turn with live GPS, and finds a new route if they leave the planned one.
 
-I built Mate around one idea: **the AI chooses, the code decides.** The AI model reads the request and picks the next step. Anything that must be right every time stays in ordinary code: where to search, routing, reading times, time maths, what is still missing, which card shows, and saving.
+I built Mate around one idea: **the AI chooses, the code decides.** The AI reads the request and picks the next step. Anything that must be right every time stays in ordinary code, such as the route, the times and what gets saved. Only the driver can press Start, so the last word is always theirs.
 
-## 2. What the agent does
+## 2. Architecture at a glance
 
-Planning a drive with stops is fiddly on a phone and impossible while driving, so I replaced the usual form with a short chat and a few taps. Mate plans one trip: a start, a destination, any stops, and a time to leave or to arrive by, today or on any later day.
-
-Here is a typical conversation:
-
-1. The driver types "Avalon Mall by 3, coffee on the way." There is only one clear Avalon Mall, so Mate saves it, then offers up to 5 coffee shops along the drive.
-2. The driver taps one. Code has read "by 3" as 3 pm and counts 15 minutes for the stop, because the driver did not say how long. Mate says this is a guess and asks if it is right.
-3. The trip card shows when to leave, the stops, and whether the driver will arrive on time. Pressing Start turns the plan into a live trip.
-
-Each step takes one tap or a short reply, because the driver may be at the wheel.
-
-## 3. Architecture at a glance
-
-Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map and for address lookups. Section 4 looks inside Mate, the agent module.
+Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map and for address lookups. Section 3 looks inside Mate, the agent module.
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
@@ -107,7 +95,7 @@ flowchart LR
 
 </div>
 
-## 4. Agent architecture
+## 3. Agent architecture
 
 Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, green marks what my code does, and pink marks stored data.
 
@@ -239,9 +227,9 @@ There is no tool for asking. Mate asks in plain words, and code puts the right c
 
 ### How code controls the flow
 
-The AI chooses the next step, and my code controls what comes of it, in two ways. It guides the AI towards the right step, and it validates every step the AI takes.
+The AI chooses the next step, and my code controls what comes of it, in three ways. It guides the AI towards the right step, validates every step the AI takes, and recovers when something fails.
 
-In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
+In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. A grey dashed box is a step where Google or the AI failed. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
 
 The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#appendix-a-the-two-tools-and-the-answer) shows the full outputs. A start that is not set means the trip starts where the driver is.
 
@@ -510,7 +498,87 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#9-how-i-know-it-works) covers part of that.
+A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#8-how-i-know-it-works) covers part of that.
+
+#### How code recovers from failures
+
+Google and the AI can both fail in the middle of a message. My code retries what a retry can fix, keeps what it can, and always leaves the driver a way forward.
+
+##### Google is busy for a moment
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
+flowchart TB
+  subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
+    direction LR
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: Google is busy twice,<br/>the third try finds p1<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    V1["<b>Driver sees</b><br/><br/>'Leave by 5:12 PM to get to<br/>Avalon Mall by 5:30.'<br/><b>+ Trip card</b>"]
+    T11 --> T12 --> S1 --> V1
+  end
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef failed fill:#ECEFF1,stroke:#546E7A,stroke-width:2px,stroke-dasharray:6 4,color:#263238
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class T12 tool
+  class T11 failed
+  class S1 data
+  class V1 screen
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+```
+
+##### Google cannot work out the route
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
+flowchart TB
+  subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
+    direction LR
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: drive not known, the map<br/>service is not answering<br/><b>the trip is saved anyway</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    V1["<b>Driver sees</b><br/><br/>'Avalon Mall is saved, but I<br/>cannot get the drive time now.'<br/><b>+ No route for this plan yet</b>"]
+    T11 --> T12 --> S1 --> V1
+  end
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef failed fill:#ECEFF1,stroke:#546E7A,stroke-width:2px,stroke-dasharray:6 4,color:#263238
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class T11 tool
+  class T12 failed
+  class S1 data
+  class V1 screen
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+```
+
+##### The AI stops answering
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
+flowchart TB
+  subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
+    direction LR
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    T13["<b>The AI</b><br/><br/>in: the tool results<br/>out: no answer in 10 seconds<br/><b>the turn ends</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
+    V1["<b>Driver sees</b><br/><br/>'Mate could not answer.'<br/><b>+ Try again, or Add Trip with<br/>Avalon Mall filled in</b>"]
+    T11 --> T12 --> T13 --> S1 --> V1
+  end
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef failed fill:#ECEFF1,stroke:#546E7A,stroke-width:2px,stroke-dasharray:6 4,color:#263238
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class T11,T12 tool
+  class T13 failed
+  class S1 data
+  class V1 screen
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+```
 
 #### What is saved, and what is not
 
@@ -530,7 +598,7 @@ The trip is Mate's memory. It lives in the database, so it stays complete when o
 
 A saved check result can go out of date. A new check can't.
 
-## 5. One turn, step by step
+## 4. One turn, step by step
 
 Every message goes through the same pipeline: the server loads the trip, lets the model call tools within hard limits, then saves and logs.
 
@@ -566,7 +634,7 @@ sequenceDiagram
 5. Status lines like "Searching for places…" appear live, streamed to the browser over SSE (server-sent events, a one-way stream from the server). The first answer in words ends the turn. Code then looks at what is still open and puts one card under the words: places to tap, a box to type in, or the trip card when nothing is open. The model never describes a card, so it can't forget one or promise one that isn't there.
 6. The server saves a turn only if Mate answered it, writing the draft first and then the chat. A turn that fails before this point saves nothing, so it is safe to resend the message. The two writes are separate, so if the chat can't be saved, the new draft stays. Every turn that reached the model, including failed ones, logs one `agent_runs` row of counts.
 
-## 6. Design principles
+## 5. Design principles
 
 Mate is one agent that calls tools in a loop until it answers. I wrote the loop myself on the vendor SDKs, with no agent framework. Six principles keep it predictable:
 
@@ -625,9 +693,9 @@ The assessment's example tools are all still there, as jobs:
 | `compute_route`, `estimate_stop_duration` | Code inside `update_trip`, so the AI can't forget them |
 | `save_trip` | The Start button. Only the driver can start a trip |
 
-[Section 11](#11-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
+[Section 10](#10-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
 
-## 7. Safety and trust
+## 6. Safety and trust
 
 The model can only ask. Everything that comes from outside is checked on the server before Mate uses it.
 
@@ -700,7 +768,7 @@ The LLM can still tell roughly where the driver is, because it sees nearby place
 
 Drivers can delete one chat, or everything once login is real. The [security and privacy note](docs/security-privacy.md) has the detail.
 
-## 8. Reliability and cost
+## 7. Reliability and cost
 
 Every message ends in an answer or a plain error, never in silence. A message that fails before the save changes nothing, so it is safe to send again.
 
@@ -709,8 +777,8 @@ Every message ends in an answer or a plain error, never in silence. A message th
 | The model is slow | It has 10 seconds to start answering, and the whole message has 25 |
 | The model call fails | Tries once more |
 | Google is slow or fails | Each call has 5 seconds. A busy or broken service is tried up to 3 times before the model hears about it. A call that runs out of time, or a bad request, is not tried again |
-| Google stays down | Saves the trip anyway, and Mate says the drive time is not known |
-| The turn fails | Says why, and offers Try again or Open Add Trip, with the destination filled in |
+| Google stays down | Saves the trip anyway, and tells the model the drive time is not known |
+| The turn fails | Says Mate couldn't answer, and offers Try again or Open Add Trip, with the destination filled in |
 | The same trip is sent twice | Saves it once, because each new trip carries its own request id |
 
 **What it costs**
@@ -733,7 +801,7 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
 - Gemini's thinking tokens are not counted, so its actual cost may be higher. OpenAI's count includes its reasoning tokens.
 
-## 9. How I know it works
+## 8. How I know it works
 
 Tests check what the code does with the model's choices. The eval scores the choices a real model makes.
 
@@ -763,7 +831,7 @@ All 298 automated tests pass: 170 backend and 128 frontend. **There are no brows
 
 Five of GPT's failures with agent-6 come from one check that was too strict and has since been corrected.
 
-## 10. Known weaknesses and what's next
+## 9. Known weaknesses and what's next
 
 **Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini unless the row says GPT. In its last run, GPT passed all of these cases except the gas station one. For a case I fixed, only the runs after its last fix count:
 
@@ -790,6 +858,24 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Some driving is simulated | The GPS weak and GPS lost alerts come only from the Simulation menu |
 | Models change | A vendor update can change how Mate behaves. The eval would show it, but I run it by hand because it costs money |
 
+### The capabilities I did not build
+
+I built the trip-planning agent and the evaluation, and part of the security work. The [security note](docs/security-privacy.md) lists what is missing there. This is a design for the rest, and none of it is built. Each one follows the same rules as Mate: outside data comes in through an adapter, zod checks it, code decides, and the driver confirms.
+
+<div align="center">
+
+| Capability | What I can build on | What I would add |
+| --- | --- | --- |
+| Route trade-offs | Deadlines, stop order and<br/>stay times are already in code | "Must" and "prefer" on each wish. Code compares<br/>a few Google routes, and the AI explains the winner |
+| Voice | One chat endpoint, with cards<br/>to tap as the touch alternative | Speech to text before the chat and text to speech after.<br/>Talking over Mate stops it, and the agent stays the same |
+| Trip memory | The current trip is already<br/>kept apart from past trips | A `preferences` table, filled only when the driver asks.<br/>Only what fits this trip goes in CONTEXT, and the driver<br/>can see, edit and delete each one |
+| ETA range | Google's drive time and<br/>live GPS progress | Code turns the one time into a range, using simulated<br/>past drives by hour, clearly labelled as a prototype |
+| Disruptions | Off-route detection, rerouting<br/>and the Simulation menu | An adapter for closures, each marked verified or simulated.<br/>Code compares both routes, and the driver picks |
+| Photos | The LLM adapter and the<br/>question card | A photo goes to a vision model, which returns typed facts.<br/>They change nothing until the driver confirms |
+| Local knowledge | PostgreSQL, and names<br/>already treated as data | A read-only `search_notes` tool that returns the passage,<br/>its source and its date. No match means Mate says so |
+
+</div>
+
 **What I would do next**
 
 1. Run the full eval on agent-9 again, 5 runs a case on both models, and add conversations of more than one message.
@@ -798,7 +884,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 4. Use more of Google's own filters: `includedType` for the kind of place, nearest first, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
 5. Let Mate change a trip that has already started.
 
-## 11. What I learned
+## 10. What I learned
 
 I went back over the chats, bugs and fixes from rebuilding Mate on December 24 and 25. The same few mistakes kept coming back in new forms, so this section groups them into patterns. Each one has a real example, the fix, and the eval score where there is one. "3 of 5" means that 3 of 5 runs passed. Scores are from Gemini unless the row says GPT, and most of them are small samples.
 
@@ -989,7 +1075,7 @@ flowchart TB
   style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
-The other blocks are in [section 4](#4-agent-architecture). While the tool runs, the chat screen shows "Searching for places…".
+The other blocks are in [section 3](#3-agent-architecture). While the tool runs, the chat screen shows "Searching for places…".
 
 <div align="center">
 
@@ -1170,7 +1256,7 @@ flowchart TB
   style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
-The other blocks are in [section 4](#4-agent-architecture). While the tool runs, the chat screen shows "Working out the trip…".
+The other blocks are in [section 3](#3-agent-architecture). While the tool runs, the chat screen shows "Working out the trip…".
 
 <div align="center">
 
