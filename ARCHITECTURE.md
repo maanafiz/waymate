@@ -616,7 +616,9 @@ Together these took the agent from 1,753 lines of code to 1,131, and its tests f
 
 ## Appendix A. The two tools and the answer
 
-The model picks a tool and fills in its input. Everything after that is code. A1 and A2 are the tools, and A3 is how the answer gets its card. Each part has the description the model reads, its input, its output, an architecture diagram with its parts, and a flowchart of the choices the code makes. The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
+The model picks a tool and fills in its input. Everything after that is code. A1 and A2 are the tools, and A3 is how the answer gets its card. Each part covers the description the model reads, the input, the output, the architecture, and the choices the code makes. In the diagrams, orange marks the model and its tools, and green marks my code.
+
+The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
 Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. `next` names a place only by its id, because a name from outside could hold orders.
 
@@ -632,12 +634,16 @@ Find real places for one part of the trip. Stops are found along the route.
 
 **Input**
 
+<div align="center">
+
 | Field | Needed | Meaning |
 | --- | --- | --- |
-| `query` | Yes | Only the name or kind of place, like "Signal Hill", "bakery" or "home". 2 to 200 characters |
-| `slot` | Yes | `start`, `destination` or `stop`. Start is where the trip begins. The destination is where it ends, the last place they go. A stop is any place in between |
+| `query` | Yes | Only the name or kind of place, like "Signal Hill", "bakery"<br/>or "home". 2 to 200 characters |
+| `slot` | Yes | `start`, `destination` or `stop`. Start is where the trip<br/>begins. The destination is where it ends, the last place they<br/>go. A stop is any place in between |
 | `wheelchairParking` | No | `true` only if they ask for accessible parking |
-| `otherWishes` | No | What else they want from the place that no other field covers, like "quiet" or "cheap". Up to 100 characters |
+| `otherWishes` | No | What else they want from the place that no other field covers,<br/>like "quiet" or "cheap". Up to 100 characters |
+
+</div>
 
 ```json
 { "query": "gas station", "slot": "stop" }
@@ -645,14 +651,18 @@ Find real places for one part of the trip. Stops are found along the route.
 
 **Output**
 
+<div align="center">
+
 | Field | Meaning |
 | --- | --- |
 | `next` | What to do with these places. The table below has every text |
 | `places` | Up to 5 places, or just the one when the answer is clear |
 | `places[].id` | A short id such as `p2`. The model uses it in `update_trip` |
 | `places[].name`, `address` | From Google |
-| `places[].straightLineKm` | Straight-line distance from the trip's start, or from the driver. Left out when neither is known |
-| `places[].wheelchairParking`, `temporarilyClosed` | Only there when `true` |
+| `places[].straightLineKm` | Straight-line distance from the trip's start, or from the<br/>driver. Left out when neither is known |
+| `places[].wheelchairParking`,<br/>`temporarilyClosed` | Only there when `true` |
+
+</div>
 
 ```json
 {
@@ -664,74 +674,73 @@ Find real places for one part of the trip. Stops are found along the route.
 }
 ```
 
+<div align="center">
+
 | What code found | `next` |
 | --- | --- |
 | One clear place | `Save it with update_trip.` |
-| Several | `The app shows these to the person. Ask which one, and do not list them.` |
-| Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and ask if they want it.` |
-| None | `Nothing was found. Say so, and ask for another name or an address.` |
-| Not searched: a place only they know, like "home" or "mom's house" | `They named a place only they know, like home. Ask for that address only: the other places can wait.` |
-| Not searched: "current location" or "here" as the start, with their location on | `The app knows where they are. Send startId as null.` |
-| They want something else, like "quiet". Added after the text above | `They also asked for something the app cannot check or do, so the trip may not match it. Say what, and that you cannot.` |
+| Several | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
+| Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and`<br/>`ask if they want it.` |
+| None | `Nothing was found. Say so, and ask for another name or an`<br/>`address.` |
+| Not searched: a place only they know,<br/>like "home" or "mom's house". Also<br/>"here", unless it is the start and<br/>their location is on | `They named a place only they know, like home. Ask for that`<br/>`address only: the other places can wait.` |
+| Not searched: "current location" or<br/>"here" as the start, with their<br/>location on | `The app knows where they are. Send startId as null.` |
+| They want something else, like<br/>"quiet". Added after the text above | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
+
+</div>
 
 **Architecture**
 
 ```mermaid
-flowchart LR
+flowchart TB
   Model["Model"]
   Tool["search_places"]
-  Trip["This message's trip"]
-  Maps["Map calls"]
-  Ids["Place ids"]
-  Chat["Chat screen"]
-  Routes["Routes API"]
-  Places["Places API"]
+  subgraph Code["Code decides"]
+    direction LR
+    Trip["This message's trip"] ~~~ Ids["Place ids"] ~~~ Maps["Map calls"]
+  end
+  Google["Google<br/>Routes and Places APIs"]
 
-  Model -- "query, slot" --> Tool
-  Tool -- "next, places" --> Model
-  Tool -- "Searching for places…" --> Chat
-  Tool -- "start, destination?" --> Trip
-  Tool -- "where to look" --> Maps
-  Tool -- "places found" --> Ids
-  Maps -- "the drive, for a stop" --> Routes
-  Maps -- "text search" --> Places
+  Model <-- "in: query, slot<br/>back: next, places" --> Tool
+  Tool --> Code
+  Code -- "the drive, for a stop,<br/>then a text search" --> Google
 
-  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  class Model openai
-  class Tool,Trip,Maps,Ids agent
-  class Chat fe
-  class Routes,Places google
+  class Model,Tool ai
+  class Trip,Ids,Maps code
+  class Google google
+  style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
-| Block | What it does |
+The other blocks are in [section 4](#4-agent-architecture). While the tool runs, the chat screen shows "Searching for places…".
+
+<div align="center">
+
+| Block | What it does here |
 | --- | --- |
-| Model | Says what to find and for which part of the trip. It never chooses where to look |
-| `search_places` | Checks the input, picks where to look, and picks the `next` text |
-| This message's trip | The saved trip, plus what this message has already found. It tells code where the drive starts and ends |
-| Map calls | The only way to Google: at most 12 calls a message, and one retry |
-| Routes API | The drive from the start to the destination, with the stops already saved. Only needed to find a stop along it. Never asked for twice in one message |
-| Places API | One text search, along the route or around a centre. Places closed for good are dropped, and so are bus stops unless they were asked for. At most 5 are kept |
-| Place ids | Swaps each place for a short id. The coordinates stay on the server |
-| Chat screen | Shows "Searching for places…" while the tool runs |
+| This message's trip | The saved trip, plus what this message has already found. It<br/>tells code where the drive starts and ends |
+| Routes API | Gives the drive from the start to the destination, with the<br/>stops already saved. Only needed to find a stop along it |
+| Places API | One text search, along the route or around a centre. Places<br/>closed for good are dropped, and so are bus stops unless they<br/>were asked for |
+
+</div>
 
 **Flowchart**
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 28, "nodeSpacing": 30}}}%%
 flowchart TD
-  Call["search_places call"] --> Here{"The start is where<br/>they are?"}
+  Call["search_places call"] --> Here{{"The start is where<br/>they are?"}}
   Here -- "yes" --> None
-  Here -- "no" --> Home{"A place only they know,<br/>like 'home'?"}
+  Here -- "no" --> Home{{"A place only they know,<br/>like 'home'?"}}
   Home -- "yes" --> None["Not searched"]
-  Home -- "no" --> Slot{"Which slot?"}
-  Slot -- "stop" --> Clear{"Start and destination<br/>clear?"}
+  Home -- "no" --> Slot{{"Which slot?"}}
+  Slot -- "stop" --> Clear{{"Start and destination<br/>clear?"}}
   Clear -- "no" --> Wait["Refused:<br/>ask that first"]
   Clear -- "yes" --> Along["Search along<br/>the route"]
   Along -- "found none" --> Around
   Slot -- "start or destination" --> Around["Search around<br/>the centre"]
-  Around --> Near{"Any within 50 km?"}
+  Around --> Near{{"Any within 50 km?"}}
   Along -- "found some" --> Filter["Accessible<br/>parking filter"]
   Near -- "yes: keep only those" --> Filter
   Near -- "no: keep all, far" --> Filter
@@ -739,35 +748,43 @@ flowchart TD
   Match --> Out["next and places<br/>to the model"]
   None --> Out
 
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Here,Home,Slot,Clear,Near,Filter,Match,None agent
+  class Here,Home,Slot,Clear,Near,Filter,Match,None code
   class Along,Around google
-  class Call,Out openai
+  class Call,Out ai
   class Wait refused
 ```
 
+<div align="center">
+
 | Choice | How code decides |
 | --- | --- |
-| The start is where they are? | "Current location" or "here" as the start needs no search when their location is on. The app already starts there |
-| A place only they know? | "Home", "my office", "mom's house" and the like never go to Google, which would find some shop. Once "home" is the start or the destination, no other search can take that spot in the same message. When the app can save places, code will look them up here |
-| Start and destination clear? | Stops are found along the route, so these must be clear first. In one round, code runs those searches first and the searches for stops last |
-| Which centre? | The trip's start, or the driver when no start is set. A search for the start itself looks around the driver, or everywhere when their location is off |
-| Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, it keeps the far ones and Mate asks first |
+| The start is where they are? | "Current location" or "here" as the start needs no search when<br/>their location is on. The app already starts there |
+| A place only they know? | "Home", "my office", "mom's house" and the like never go to<br/>Google, which would find some shop. Once "home" is the start or<br/>the destination, no other search can take that spot in the same<br/>message. When the app can save places, code will look them up<br/>here |
+| Start and destination clear? | Stops are found along the route, so these must be clear first.<br/>In one round, code runs those searches first and the searches<br/>for stops last |
+| Which centre? | The trip's start, or the driver when no start is set. A search<br/>for the start itself looks around the driver, or everywhere when<br/>their location is off |
+| Any within 50 km? | Google also returns places far away. Code keeps the near ones.<br/>When there are none, it keeps the far ones and Mate asks first |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
-| How clear is it? | Clear when there is one place, or when only the first one has exactly the name they said. "Avalon Mall" is clear. "Gas station" is not, so the driver picks |
+| How clear is it? | Clear when there is one place, or when only the first one has<br/>exactly the name they said. "Avalon Mall" is clear. "Gas<br/>station" is not, so the driver picks |
+
+</div>
 
 When it says no, the model reads one of these:
 
+<div align="center">
+
 | When | Words |
 | --- | --- |
-| The destination is not clear. The start has the same words | `Stops are found along the route, and the destination is not clear yet. Ask about the destination first.` |
-| No location and no start | `Nowhere to search around: their location is off and there is no start. Ask where they start.` |
-| No road from the start to the destination | `No road reaches that place. Ask for another one.` |
-| The 12 map calls are used up | `No map calls are left for this message. Answer with what you have.` |
-| Google is down | `The map service is not answering. Say so and suggest the Add Trip form.` |
+| The destination is not clear. The<br/>start has the same words | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
+| No location and no start | `Nowhere to search around: their location is off and there is no`<br/>`start. Ask where they start.` |
+| No road from the start to the<br/>destination | `No road reaches that place. Ask for another one.` |
+| The 12 map calls are used up | `No map calls are left for this message. Answer with what you`<br/>`have.` |
+| Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
+
+</div>
 
 A field that is missing, misspelled or out of range is refused by both tools, and the model reads which one.
 
@@ -784,16 +801,20 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 **Input.** Every field is optional. A field left out stays as it was.
 
+<div align="center">
+
 | Field | Meaning |
 | --- | --- |
-| `startId` | Id of the place they start from. Left out, or `null`, when they start where they are |
+| `startId` | Id of the place they start from. Left out, or `null`, when they<br/>start where they are |
 | `destinationId` | Id of the place where the trip ends, the last place they go |
 | `stops` | Every stop in order, up to 8. This replaces the whole list |
 | `stops[].placeId` | Id from `search_places` or CONTEXT, like "p2" |
 | `stops[].minutes` | How long they stay there, 0 to 240. Only if they said so |
-| `leaveAt` | When they want to set off. The time they said, in plain English, with the day if they gave one: "3:30 pm", "tomorrow at 9 am" |
-| `arriveBy` | When they want to be at the destination, written the same way: "5 pm", "in 45 minutes" |
-| `otherWishes` | What else they want from the trip that no other field covers, like "avoid the highway" or "at the bank by 3". Up to 100 characters |
+| `leaveAt` | When they want to set off. The time they said, in plain English,<br/>with the day if they gave one: "3:30 pm", "tomorrow at 9 am" |
+| `arriveBy` | When they want to be at the destination, written the same way:<br/>"5 pm", "in 45 minutes" |
+| `otherWishes` | What else they want from the trip that no other field covers,<br/>like "avoid the highway" or "at the bank by 3". Up to 100<br/>characters |
+
+</div>
 
 ```json
 { "stops": [{ "placeId": "p2" }] }
@@ -801,14 +822,18 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 **Output.** The whole trip, not only what changed:
 
+<div align="center">
+
 | Field | Meaning |
 | --- | --- |
-| `start` | The place, `"where they are"`, or `"not set"` when their location is off |
+| `start` | The place, `"where they are"`, or `"not set"` when their<br/>location is off |
 | `destination` | The place, when set |
-| `stops` | Each with `id`, `name` and `minutes`. `isEstimate` marks the 15 minutes code uses when they did not say |
+| `stops` | Each with `id`, `name` and `minutes`. `isEstimate` marks the 15<br/>minutes code uses when they did not say |
 | `leaveAt`, `arriveBy` | The time as code read it, with the day when it is not today |
-| `drive` | `driveMinutes`, `km`, `totalMinutes` with the stops, and `arrives`. With a deadline, also `leaveBy`, or `lateMinutes` when they can't make it, or `spareMinutes` when they chose when to leave |
+| `drive` | `driveMinutes`, `km`, `totalMinutes` with the stops, and<br/>`arrives`. With a deadline, also `leaveBy`, or `lateMinutes`<br/>when they can't make it, or `spareMinutes` when they chose when<br/>to leave |
 | `next` | A list of what to do next. The table below has every text |
+
+</div>
 
 ```json
 {
@@ -821,82 +846,82 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 }
 ```
 
+<div align="center">
+
 | State of the trip | `next` |
 | --- | --- |
-| No start, and their location is off | `Their location is off. Ask where they start.` The destination waits, because there is nowhere to search around yet |
+| No start, and their location is off | `Their location is off. Ask where they start.` The destination<br/>waits, because there is nowhere to search around yet |
 | No destination | `Ask where they want to go.` |
-| A place is "home" or the like, and its spot is not asked for above | `The stop is a place only they know. Ask for its address.` |
-| No road reaches the saved trip, for example from where they are now | `No road reaches this trip. Ask for another place.` |
+| A place is "home" or the like, and its<br/>spot is not asked for above | `The stop is a place only they know. Ask for its address.` |
+| No road reaches the saved trip, for<br/>example from where they are now | `No road reaches this trip. Ask for another place.` |
 | A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
-| A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
-| The driver has not chosen yet: a search found several places, or the AI sent a far one | `p2, p3: not saved, because the person has not chosen yet. The app shows them. Ask which one, and do not list them.` |
+| A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it`<br/>`like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
+| The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p2, p3: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
 | A place is gone since the last save | `p1: no longer in the trip. Say so.` |
-| They would be late | `They would be 25 minutes late. Say so, and ask what they want to change.` |
-| A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is right.` |
-| They want something else from a place or the trip, like "quiet" or "avoid the highway" | `They also asked for something the app cannot check or do, so the trip may not match it. Say what, and that you cannot.` |
-| None of these | `Nothing is missing. The app shows the trip card once every choice is made.` |
+| They would be late | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
+| A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
+| They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
+| None of these | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
+
+</div>
 
 **Architecture**
 
 ```mermaid
-flowchart LR
+flowchart TB
   Model["Model"]
   Tool["update_trip"]
-  Ids["Place ids"]
-  Time["Time reader"]
-  Check["Trip check"]
-  Maps["Map calls"]
-  Chat["Chat screen"]
-  Routes["Routes API"]
+  subgraph Code["Code decides"]
+    direction LR
+    Ids["Place ids"] ~~~ Time["Time reader"] ~~~ Check["Trip check"] ~~~ Maps["Map calls"]
+  end
+  Google["Google<br/>Routes API"]
   Draft[("PostgreSQL<br/>trip draft")]
 
-  Model -- "only the changes" --> Tool
-  Tool -- "whole trip, next" --> Model
-  Tool -- "Working out the trip…" --> Chat
-  Tool -- "p2" --> Ids
-  Tool -- "5:30 pm" --> Time
-  Tool -- "the new trip" --> Check
-  Tool -. "saved when the message succeeds" .-> Draft
-  Check --> Maps
-  Maps -- "the drive" --> Routes
+  Model <-- "in: only the changes<br/>back: whole trip, next" --> Tool
+  Tool --> Code
+  Code -- "the drive" --> Google
+  Code -. "saved when the<br/>message succeeds" .-> Draft
 
-  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
-  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  class Model openai
-  class Tool,Ids,Time,Check,Maps agent
-  class Chat fe
-  class Routes google
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  class Model,Tool ai
+  class Ids,Time,Check,Maps code
+  class Google google
   class Draft data
+  style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
-| Block | What it does |
+The other blocks are in [section 4](#4-agent-architecture). While the tool runs, the chat screen shows "Working out the trip…".
+
+<div align="center">
+
+| Block | What it does here |
 | --- | --- |
-| Model | Passes on the places the driver named or picked, with times in their words. It never works out a time or a distance |
-| `update_trip` | Puts the changes on a copy of the trip, so a refusal changes nothing |
-| Place ids | Turns `p2` back into the real place, or refuses it |
-| Time reader | Turns the driver's words into one exact moment on their clock, and finds the exact times in their whole message |
-| Trip check | Routes the trip, adds the stops, works out the times and writes `next` |
-| Map calls, Routes API | One route for the whole trip, stops included. The same trip is never routed twice in one message |
-| PostgreSQL | Holds the draft between messages. It is written once, at the end, and only when the whole message succeeds |
-| Chat screen | Shows "Working out the trip…" while the tool runs |
+| `update_trip` | Puts the changes on a copy of the trip, so a refusal changes<br/>nothing |
+| Time reader | Reads the time the model sends, and finds the exact times in the<br/>driver's whole message to compare |
+| Routes API | Gives one route for the whole trip, stops included |
+| PostgreSQL | Holds the draft between messages. It is written once, at the<br/>end, and only when Mate has answered |
+
+</div>
 
 **Flowchart**
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 28, "nodeSpacing": 30}}}%%
 flowchart TD
-  Call["update_trip call"] --> Ids{"Every place read?"}
+  Call["update_trip call"] --> Ids{{"Every place read?"}}
   Ids -- "no" --> No["Refused:<br/>nothing changes"]
-  Ids -- "yes" --> Chosen{"Every place chosen?"}
+  Ids -- "yes" --> Chosen{{"Every place chosen?"}}
   Chosen -- "no" --> Leave["Leave that place out"]
-  Leave --> Twice{"A stop listed twice?"}
+  Leave --> Twice{{"A stop listed twice?"}}
   Chosen -- "yes" --> Twice
   Twice -- "yes" --> No
-  Twice -- "no" --> Times{"The driver's own<br/>times?"}
+  Twice -- "no" --> Times{{"The driver's own<br/>times?"}}
   Times -- "no" --> No
-  Times -- "yes" --> Known{"Start and destination<br/>known?"}
+  Times -- "yes" --> Known{{"Start and destination<br/>known?"}}
   Known -- "yes" --> Route["Route the trip"]
   Route -- "no road" --> No
   Route -- "route" --> Maths["Work out the times"]
@@ -905,25 +930,31 @@ flowchart TD
   Maths --> Next
   Next --> Out["The whole trip<br/>to the model"]
 
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Ids,Chosen,Leave,Twice,Times,Known,Maths,Next agent
+  class Ids,Chosen,Leave,Twice,Times,Known,Maths,Next code
   class Route google
-  class Call,Out openai
+  class Call,Out ai
   class No refused
 ```
 
+<div align="center">
+
 | Choice | How code decides |
 | --- | --- |
-| Every place read? | An id works only if code gave it out and the model has read the result it came in |
-| Every place chosen? | When a search found several places, or only far ones, the driver must choose first. That place is left out, and the rest is saved |
-| Start and destination known? | The start is the place they named, or where they are when their location is on |
+| Every place read? | An id works only if code gave it out and the model has read the<br/>result it came in |
+| Every place chosen? | When a search found several places, or only far ones, the driver<br/>must choose first. That place is left out, and the rest is saved |
+| Start and destination known? | The start is the place they named, or where they are when their<br/>location is on |
 | Map service down? | The trip is still saved, and `drive` says it is not known |
-| The driver's own times? | When the message holds exact times, the one sent must be among them. A time that has passed can't be changed or removed until the driver answers |
+| The driver's own times? | When the message holds exact times, the one sent must be among<br/>them. A time that has passed can't be changed or removed until<br/>the driver answers |
+
+</div>
 
 How a time is read, on a Thursday at 2:05 pm:
+
+<div align="center">
 
 | The model sends | Code reads |
 | --- | --- |
@@ -931,21 +962,27 @@ How a time is read, on a Thursday at 2:05 pm:
 | `in 45 minutes` | 2:50 PM today |
 | `tomorrow at 9 am` | Fri, Dec 25, 9:00 AM |
 | `now` or `ASAP` | Leaves now, saved as no time |
-| `1 pm` | 1:00 PM, which has passed, so `next` says to ask for another time |
+| `1 pm` | 1:00 PM, which has passed, so `next` says to ask for another<br/>time |
 | `this afternoon` or `around 4` | Not an exact time, so `next` says to ask for one |
+
+</div>
 
 If the driver has to answer, code saves the rest and asks, so a question never loses the other things they said. If the model made a mistake, code refuses the whole call and the model tries again. A trip no road reaches is never saved.
 
 When it says no, the model reads one of these:
 
+<div align="center">
+
 | When | Words |
 | --- | --- |
-| An id nobody gave out | `No place has the id "p9". Use an id from search_places or CONTEXT.` |
-| An id from a search in the same round, before the model has read its result | `You have not read the result with "p7" yet. Use the id after you have.` |
-| No road goes there | `No road reaches this trip, so it was not saved. Ask for another place.` |
+| An id nobody gave out | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
+| An id from a search in the same round,<br/>before the model has read its result | `You have not read the result with "p7" yet. Use the id after you`<br/>`have.` |
+| No road goes there | `No road reaches this trip, so it was not saved. Ask for another`<br/>`place.` |
 | A stop is there twice | `A stop is listed twice. List each place once.` |
 | It sends a time the driver did not say | `Their message says 11:30 PM. Send that.` |
-| It moves or removes a time that has passed | `Only the person can change arriveBy now. Ask them.` |
+| It moves or removes a time that has<br/>passed | `Only the person can change arriveBy now. Ask them.` |
+
+</div>
 
 The driver starts the trip, never the model.
 
@@ -963,20 +1000,28 @@ Two gas stations are on your way. Which one?
 
 Code adds what it already knows:
 
+<div align="center">
+
 | From | What code reads |
 | --- | --- |
 | This message's searches | The places found, and what they were searched as |
 | The trip | Which of those places are in it, and what it still needs |
 
+</div>
+
 **Output.** One card, or none:
+
+<div align="center">
 
 | What is open | What the driver sees |
 | --- | --- |
-| A search found places, and none of them is in the trip | Those places, to tap |
-| The trip has no destination, no start, a place only they know, or a time that has passed or can't be read | A box to type in |
+| A search found places, and none of<br/>them is in the trip | Those places, to tap |
+| The trip has no destination, no start,<br/>a place only they know, or a time that<br/>has passed or can't be read | A box to type in |
 | Several of these | One card, one at a time: start, destination, stops, then time |
 | Nothing, and the trip is ready | The trip card, with Start |
-| Nothing, and there is no trip, such as after "hello" | The words only |
+| Nothing, and there is no trip, such as<br/>after "hello" | The words only |
+
+</div>
 
 ```json
 [
@@ -1003,74 +1048,75 @@ The card goes to the app, not to the model, so it can hold coordinates. It has a
 **Architecture**
 
 ```mermaid
-flowchart LR
+flowchart TB
   Model["Model"]
   Turn["One message"]
-  Open["Open choices"]
-  Found["This message's searches"]
-  Check["Trip check"]
+  subgraph Code["Code decides"]
+    direction LR
+    Open["Open choices"] ~~~ Found["This message's searches"] ~~~ Check["Trip check"]
+  end
   Chat["Chat screen"]
-  Driver(["Driver"])
   DB[("PostgreSQL<br/>draft and chat")]
 
   Model -- "words" --> Turn
-  Turn -- "what is open?" --> Open
-  Open -- "places not in the trip" --> Found
-  Open -- "what is missing?" --> Check
-  Turn -- "save" --> DB
+  Turn <-- "what is open?" --> Code
   Turn -- "words and a card" --> Chat
-  Chat --> Driver
-  Driver -- "taps, types" --> Chat
+  Turn -- "save" --> DB
 
-  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Model openai
-  class Turn,Open,Found,Check agent
+  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class Model ai
+  class Turn,Open,Found,Check code
   class Chat fe
   class DB data
-  class Driver person
+  style Code fill:#F1F8F1,stroke:#2E7D32
 ```
 
-| Block | What it does |
+<div align="center">
+
+| Block | What it does here |
 | --- | --- |
-| Model | Asks or answers in one or two sentences |
-| One message | Puts the words with one card, the open choices or the trip card. Then it saves the draft and the chat |
-| Open choices | Collects what is open, in a fixed order |
-| This message's searches | Every place found, by what it was searched as. A place the driver tapped counts as a search with one result, so it is shown again if the model forgets to save it |
-| Trip check | Knows what the trip still needs, and builds the trip card when it needs nothing |
-| PostgreSQL | The chat keeps the words and a short note, such as "(Asked: Gas station: Irving / Esso)", so Mate still knows what was shown |
-| Chat screen | Shows one choice at a time, with Back and "Something else" to type an answer. The last answer sends them all |
-| Driver | Taps Irving, or types or says the name. A tap sends "Gas station: Irving" with the place, and CONTEXT then says `They tapped p2 for the stop. Save it with update_trip.` |
+| This message's searches | Every place found, by what it was searched as. A place the<br/>driver tapped counts as a search with one result, so it is shown<br/>again if the model forgets to save it |
+| PostgreSQL | The chat keeps the words and a short note, such as "(Asked: Gas<br/>station: Irving / Esso)", so Mate still knows what was shown |
+| Chat screen | Shows one choice at a time, with Back and "Something else" to<br/>type an answer. The last answer sends them all |
+
+</div>
+
+Tapping Irving sends "Gas station: Irving" with the place. CONTEXT then says `They tapped p2 for the stop. Save it with update_trip.`
 
 **Flowchart**
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 28, "nodeSpacing": 30}}}%%
 flowchart TD
-  Words["Words from<br/>the model"] --> Found{"Places found that are<br/>not in the trip?"}
+  Words["Words from<br/>the model"] --> Found{{"Places found that are<br/>not in the trip?"}}
   Found -- "yes" --> Tap["Add them,<br/>to tap"]
   Found -- "no" --> Missing
-  Tap --> Missing{"Does the trip need<br/>something typed?"}
+  Tap --> Missing{{"Does the trip need<br/>something typed?"}}
   Missing -- "yes" --> Type["Add a box<br/>to type in"]
   Missing -- "no" --> Any
-  Type --> Any{"Anything open?"}
+  Type --> Any{{"Anything open?"}}
   Any -- "yes" --> Choices["Words and<br/>the open choices"]
-  Any -- "no" --> Ready{"Trip ready?"}
+  Any -- "no" --> Ready{{"Trip ready?"}}
   Ready -- "yes" --> Card["Words and<br/>the trip card"]
   Ready -- "no" --> Only["Words only"]
 
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
-  class Found,Missing,Any,Ready,Tap,Type agent
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  class Found,Missing,Any,Ready,Tap,Type code
   class Choices,Card,Only fe
-  class Words openai
+  class Words ai
 ```
+
+<div align="center">
 
 | Choice | How code decides |
 | --- | --- |
-| Places found that are not in the trip? | Looks at every search of this message. As soon as one of its places is saved, that search is settled |
-| Does the trip need something typed? | A start when their location is off, else a destination. Also the address of a place only they know, or a new time. When there are already places to tap for it, no box is added |
+| Places found that are not in the trip? | Looks at every search of this message. As soon as one of its<br/>places is saved, that search is settled |
+| Does the trip need something typed? | A start when their location is off, else a destination. Also the<br/>address of a place only they know, or a new time. When there are<br/>already places to tap for it, no box is added |
 | Trip ready? | Nothing is open, and the trip has a start and a destination |
+
+</div>
