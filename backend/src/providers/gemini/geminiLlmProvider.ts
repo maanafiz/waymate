@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
+import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import { UpstreamError } from '../../core/errors.js'
 import type { Logger } from '../../core/logger.js'
 import { llmDeadline } from '../llm/deadline.js'
@@ -55,7 +55,7 @@ export function createGeminiLlmProvider({
 
   return {
     model,
-    async reply({ instructions, messages, tools, requireTool }, { signal } = {}) {
+    async reply({ instructions, messages, tools }, { signal } = {}) {
       const deadline = llmDeadline(signal, firstTextMs, totalMs)
       let text = ''
       const add = (piece: string) => {
@@ -79,7 +79,6 @@ export function createGeminiLlmProvider({
             ...(tools?.length
               ? {
                   tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
-                  ...(requireTool && { toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } } }),
                 }
               : {}),
             abortSignal: deadline.signal,

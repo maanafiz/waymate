@@ -2,7 +2,8 @@ import { Router, type RequestHandler, type Response } from 'express'
 import { AppError } from '../../core/errors.js'
 import { requestSignal } from '../../core/http/requestSignal.js'
 import { safeError } from '../../core/logger.js'
-import { chatReply, chatRequest, conversationParam, type ChatError, type KnownPlace } from './agent.schemas.js'
+import type { DraftPlace } from '../../shared/tripDraft.js'
+import { chatReply, chatRequest, conversationParam, type ChatError } from './agent.schemas.js'
 import type { AgentService } from './agent.service.js'
 import type { ChatData } from './chatData.js'
 
@@ -20,8 +21,8 @@ function sendEvent(res: Response, event: 'status' | 'done' | 'error', data: unkn
 }
 
 /**
- * The reply is streamed: `status` events saying what Mate is doing, then one `done` with the whole reply. A failure before the first event is an ordinary JSON error; after it,
- * an `error` event, with the destination if the turn had got as far as a route to it.
+ * The reply is streamed: `status` events saying what Mate is doing, then one `done` with the whole reply. A failure
+ * before the first event is an ordinary JSON error; after it, an `error` event, with the destination if Mate knew it.
  */
 export function createChatRouter({ agent, chats, chatLimit }: { agent: AgentService; chats: Pick<ChatData, 'forgetConversation'>; chatLimit: RequestHandler }) {
   const router = Router()
@@ -35,12 +36,12 @@ export function createChatRouter({ agent, chats, chatLimit }: { agent: AgentServ
 
   router.post('/', chatLimit, async (req, res) => {
     const body = chatRequest.parse(req.body)
-    let destination: KnownPlace | undefined
+    let destination: DraftPlace | undefined
     try {
       const reply = await agent.chat(req.user.id, body, {
         signal: requestSignal(req, res),
         onStatus: (text) => sendEvent(res, 'status', { text }),
-        onRoute: (place) => (destination = place),
+        onFailure: (place) => (destination = place),
       })
       sendEvent(res, 'done', chatReply.parse(reply))
     } catch (err) {

@@ -48,7 +48,6 @@ export interface LlmProvider {
   model: string
   /**
    * Throws UpstreamError when the model fails, times out or sends neither text nor a tool call.
-   * With `requireTool` the vendor is told to answer with a tool call; a model may still send text alone, so callers check.
    * A `signal` aborted by `AbortSignal.timeout` counts as a timeout.
    */
   reply(
@@ -56,8 +55,6 @@ export interface LlmProvider {
       instructions: string
       messages: LlmMessage[]
       tools?: ToolDefinition[]
-      /** The model must answer with a tool call, never with text alone. Only with `tools`. */
-      requireTool?: boolean
     },
     opts?: { signal?: AbortSignal },
   ): Promise<LlmReply>

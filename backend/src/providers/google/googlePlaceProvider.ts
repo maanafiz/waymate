@@ -1,10 +1,10 @@
 import codec from '@googlemaps/polyline-codec'
 import { UpstreamError } from '../../core/errors.js'
 import type { LatLng } from '../../shared/geo.js'
-import type { PlaceCandidate, PlaceProvider, PlaceQuery } from '../placeProvider.js'
+import type { PlaceSearchRequest } from '../../shared/schemas.js'
+import type { PlaceCandidate, PlaceProvider } from '../placeProvider.js'
 import type { Logger } from '../../core/logger.js'
 import { PLACES_SERVICE, postJson } from './http.js'
-import { googleAddressAt } from './googleGeocode.js'
 import { GOOGLE_PAGE_SIZE, googleSearchResponse, mapSearchResults } from './placeMapping.js'
 
 // Text Search (New): handles both a name ("Avalon Mall") and a category ("cafe"), so nothing classifies the text.
@@ -24,13 +24,13 @@ const FIELD_MASK = [
 /** Places near the centre are favoured, not sorted first: a soft bias, so places further away still appear. 50 km is Google's maximum. */
 const BIAS_RADIUS_M = 50_000
 
-/** The request body for Google. No `near`, or an unbiased search, means no bias. */
-export function searchBody({ text, near, unbiased }: PlaceQuery) {
+/** The request body for Google. No `near` means no bias. */
+export function searchBody({ text, near }: PlaceSearchRequest) {
   return {
     textQuery: text,
     pageSize: GOOGLE_PAGE_SIZE,
     languageCode: 'en-CA',
-    ...(near && !unbiased && {
+    ...(near && {
       locationBias: {
         circle: { center: { latitude: near.lat, longitude: near.lng }, radius: BIAS_RADIUS_M },
       },
@@ -72,8 +72,7 @@ export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log
 
   return {
     source: 'google',
-    searchPlaces: (query: PlaceQuery, signal?: AbortSignal) => search(searchBody(query), query.text, query.near, signal),
+    searchPlaces: (query: PlaceSearchRequest, signal?: AbortSignal) => search(searchBody(query), query.text, query.near, signal),
     searchAlongRoute: (req, signal) => search(alongRouteBody(req), req.text, req.near, signal),
-    addressAt: (position, signal) => googleAddressAt({ position, apiKey, log, signal }),
   }
 }

@@ -34,7 +34,7 @@ describe('trips repository on Postgres', { skip: !url && 'TEST_DATABASE_URL is n
     route,
     gps: false,
   })
-  const draft = { start: 'here' as const, stops: [] }
+  const draft = { stops: [] }
 
   before(async () => {
     pool = createPool({ DATABASE_URL: url! })
@@ -56,9 +56,9 @@ describe('trips repository on Postgres', { skip: !url && 'TEST_DATABASE_URL is n
     const conversation = crypto.randomUUID()
     assert.equal(await drafts.get(userId, conversation), null)
     const id = await drafts.save(userId, conversation, draft)
-    const again = await drafts.save(userId, conversation, { ...draft, arriveBy: '16:30' })
+    const again = await drafts.save(userId, conversation, { ...draft, arriveBy: '2026-12-24T20:00:00.000Z' })
     assert.equal(again, id)
-    assert.deepEqual(await drafts.get(userId, conversation), { id, draft: { ...draft, arriveBy: '16:30' } })
+    assert.deepEqual(await drafts.get(userId, conversation), { id, draft: { ...draft, arriveBy: '2026-12-24T20:00:00.000Z' } })
     assert.notEqual(await drafts.save(userId, crypto.randomUUID(), draft), id)
   })
 

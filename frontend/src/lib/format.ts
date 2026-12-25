@@ -2,6 +2,12 @@
 export const fmtTime = (d: Date) =>
   d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 
+/** "3:57 PM", with the day when it is not today: "Dec 25, 8:40 AM". */
+export const fmtWhen = (d: Date) =>
+  d.toDateString() === new Date().toDateString()
+    ? fmtTime(d)
+    : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+
 /** Whole minutes since the epoch, so times compare at minute precision. */
 export const minuteOf = (d: Date) => Math.floor(d.getTime() / 60000)
 

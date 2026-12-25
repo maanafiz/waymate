@@ -51,8 +51,6 @@ export interface ReportMeta {
   /** The price note for the models in this run only. */
   price: string
   prices: Record<string, Price>
-  /** Notes that hold for this one run only, such as a check changed after it. */
-  notes?: string[]
 }
 
 export function report(cases: EvalCase[], all: ModelResults[], meta: ReportMeta) {
@@ -71,7 +69,6 @@ export function report(cases: EvalCase[], all: ModelResults[], meta: ReportMeta)
     '- Actual shows the first failing run, then the failed checks from all failing runs. When every run passed, it shows the first run.',
     '- Adversarial marks a case that tries to trap or mislead the model. All cases were written by the developer, and none were held out from development.',
   ]
-  if (meta.notes?.length) lines.push('', 'Notes on this run:', '', ...meta.notes.map((note) => `- ${note}`))
   for (const { model, results } of all) {
     lines.push('', `## ${model}`, '', '| Measure | Result |', '| --- | --- |')
     for (const [name, value] of Object.entries(measures(cases, results, meta.prices[model]))) lines.push(`| ${name} | ${value} |`)

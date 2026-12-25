@@ -1,7 +1,7 @@
 # Waymate
 
 - `frontend/`: React + TypeScript + Vite app. Read `frontend/CLAUDE.md` before changing it.
-- `backend/`: not built yet.
+- `backend/`: Express + TypeScript API, Postgres, and Mate, the trip-planning agent. Read `backend/README.md` first.
 
 ## Workflow
 
