@@ -90,7 +90,7 @@ llmContract('Gemini', {
 
 describe('Gemini tool calls', () => {
   const ask = { instructions: 'be brief', messages: [{ role: 'user' as const, content: 'hi' }], tools }
-  type Sent = { contents: unknown[]; tools?: unknown; toolConfig?: unknown }
+  type Sent = { contents: unknown[]; tools?: unknown }
 
   it('declares the tools with their JSON schema', async () => {
     let sent: Sent = { contents: [] }
@@ -100,16 +100,6 @@ describe('Gemini tool calls', () => {
     }).reply(ask)
     const [{ name, description, parameters }] = tools
     assert.deepEqual(sent.tools, [{ functionDeclarations: [{ name, description, parametersJsonSchema: parameters }] }])
-    assert.equal(sent.toolConfig, undefined)
-  })
-
-  it('makes the model call a tool when asked to', async () => {
-    let sent: Sent = { contents: [] }
-    await provider(async (_url, init) => {
-      sent = JSON.parse(String(init?.body))
-      return answer(['ok'])
-    }).reply({ ...ask, requireTool: true })
-    assert.deepEqual(sent.toolConfig, { functionCallingConfig: { mode: 'ANY' } })
   })
 
   it('collects calls split across chunks, keeping the model parts in order', async () => {

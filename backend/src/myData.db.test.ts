@@ -1,14 +1,16 @@
-// The permanent deletes against a real Postgres.
+// The permanent deletes against a real Postgres: Start over (agent) and Delete my data (each module's delete in one transaction).
 // Runs only with TEST_DATABASE_URL set (an empty database migrated with npm run migrate); skipped otherwise.
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { createDatabase, type Database } from '../../core/db/kysely.js'
-import { createPool, type Pool } from '../../core/db/pool.js'
-import { createPrivacyRepository } from './privacy.repository.js'
+import { createDatabase, type Database } from './core/db/kysely.js'
+import { createPool, type Pool } from './core/db/pool.js'
+import { createChatData } from './modules/agent/chatData.js'
+import { createTripDraftStore, forgetUserTrips } from './modules/trips/trips.repository.js'
+import { createForgetUser } from './myData.js'
 
 const url = process.env.TEST_DATABASE_URL
 
-describe('privacy repository on Postgres', { skip: !url && 'TEST_DATABASE_URL is not set' }, () => {
+describe('deleting a person\'s data on Postgres', { skip: !url && 'TEST_DATABASE_URL is not set' }, () => {
   let pool: Pool
   let db: Database
   const users: string[] = []
@@ -61,40 +63,56 @@ describe('privacy repository on Postgres', { skip: !url && 'TEST_DATABASE_URL is
     await pool.end()
   })
   const cleanUp = () => db.deleteFrom('users').where('id', 'in', users).execute()
+  const chats = () => createChatData({ db, draftsOn: createTripDraftStore })
 
-  it('forgetConversation removes that chat only, and keeps started trips', async () => {
+  it('Start over removes that chat only, and keeps started trips', async () => {
     const [me, other] = [await newUser(), await newUser()]
     const chat = await addChat(me)
     await addChat(me)
     await addChat(other)
     await addTrip(me)
-    const privacy = createPrivacyRepository(db)
 
     // Someone else's conversation id deletes nothing of theirs.
-    await privacy.forgetConversation(other, chat)
+    await chats().forgetConversation(other, chat)
     assert.deepEqual(await rows(me), [3, 2, 2])
 
-    await privacy.forgetConversation(me, chat)
+    await chats().forgetConversation(me, chat)
     assert.deepEqual(await rows(me), [2, 1, 1])
     assert.deepEqual(await rows(other), [1, 1, 1])
     await cleanUp()
   })
 
-  it('forgetUser removes everything of that person, soft-deleted trips and stops too, and keeps the account', async () => {
+  it('Delete my data removes everything of that person, soft-deleted trips and stops too, and keeps the account', async () => {
     const [me, other] = [await newUser(), await newUser()]
     await addChat(me)
     await addChat(other)
     const tripIds = [await addTrip(me), await addTrip(me, new Date())]
     await addTrip(other)
-    const privacy = createPrivacyRepository(db)
+    const forgetUser = createForgetUser(db, { trips: forgetUserTrips, chats: chats().forgetUser })
 
-    assert.deepEqual(await privacy.forgetUser(me), { trips: 2, drafts: 1, chatMessages: 1, runs: 1 })
+    assert.deepEqual(await forgetUser(me), { trips: 2, drafts: 1, chatMessages: 1, runs: 1 })
     assert.deepEqual(await rows(me), [0, 0, 0])
     assert.deepEqual(await rows(other), [2, 1, 1])
     const stops = await db.selectFrom('tripStops').select('id').where('tripId', 'in', tripIds).execute()
     assert.equal(stops.length, 0)
     assert.ok(await db.selectFrom('users').select('id').where('id', '=', me).executeTakeFirst())
-    assert.deepEqual(await privacy.forgetUser(me), { trips: 0, drafts: 0, chatMessages: 0, runs: 0 })
+    assert.deepEqual(await forgetUser(me), { trips: 0, drafts: 0, chatMessages: 0, runs: 0 })
+    await cleanUp()
+  })
+
+  it('Delete my data keeps everything when the second module fails: the trips delete is rolled back', async () => {
+    const me = await newUser()
+    await addChat(me)
+    await addTrip(me)
+    const forgetUser = createForgetUser(db, {
+      trips: forgetUserTrips,
+      chats: async () => {
+        throw new Error('chat delete failed')
+      },
+    })
+
+    await assert.rejects(forgetUser(me), /chat delete failed/)
+    assert.deepEqual(await rows(me), [2, 1, 1])
     await cleanUp()
   })
 })

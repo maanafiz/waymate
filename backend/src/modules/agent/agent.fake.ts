@@ -1,78 +1,46 @@
-// Test fakes: a scripted model, a place search and a memory store. No test calls a real model or Google.
+// The agent with a scripted model, fake Google and memory stores, for the tests and the evaluation.
 import assert from 'node:assert/strict'
 import { createLogger } from '../../core/logger.js'
-import type { LlmMessage, LlmProvider, LlmReply, ToolResult } from '../../providers/llmProvider.js'
+import type { LlmProvider, LlmReply } from '../../providers/llmProvider.js'
 import type { PlaceCandidate, PlaceProvider } from '../../providers/placeProvider.js'
-import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
+import type { RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
 import type { TripDraft, TripDraftStore } from '../../shared/tripDraft.js'
+import { createAgentService } from './agent.service.js'
 import type { ChatTurn, ConversationStore } from './conversationStore.js'
 import type { AgentRun, RunLogStore } from './runLog.js'
 
-export const silent = createLogger({ level: 'silent' })
-
-export function memoryStore() {
-  const saved: ChatTurn[] = []
-  const store: ConversationStore = {
-    recent: async (_user, _id, limit) => saved.slice(-limit),
-    append: async (_user, _id, messages) => void saved.push(...messages),
-  }
-  return { store, saved }
-}
-
-/** Drafts by conversation, with the id each was saved under. `saves` counts the writes. */
-export function memoryDrafts(initial?: TripDraft) {
-  const byConversation = new Map<string, { id: string; draft: TripDraft }>()
-  let saves = 0
-  const drafts: TripDraftStore = {
-    get: async (_user, conversationId) => structuredClone(byConversation.get(conversationId) ?? (initial ? { id: DRAFT_ID, draft: initial } : null)),
-    async save(_user, conversationId, draft) {
-      saves++
-      byConversation.set(conversationId, { id: DRAFT_ID, draft: structuredClone(draft) })
-      return DRAFT_ID
-    },
-  }
-  return { drafts, saved: (conversationId = CONVERSATION) => byConversation.get(conversationId)?.draft, saves: () => saves }
-}
-
+/** Thursday, 2:05 pm in St. John's. */
+export const NOW = '2026-12-24T14:05:00-03:30'
+export const HOME = { lat: 47.57, lng: -52.73 }
 export const CONVERSATION = '5e0c7a52-9d1b-4d0e-8f43-7b2a1c9e6f10'
 export const DRAFT_ID = '7d1f3c2a-4b5e-4f60-8a71-9b2c3d4e5f60'
 
-export function memoryRunLog() {
-  const runs: AgentRun[] = []
-  const runLog: RunLogStore = { save: async (run) => void runs.push(structuredClone(run)) }
-  return { runLog, runs }
-}
+type ModelRequest = Parameters<LlmProvider['reply']>[0]
+type Step = Partial<LlmReply> | ((req: ModelRequest) => Partial<LlmReply>)
 
-export const call = (name: string, args: unknown = {}, id = `${name}-${Math.random()}`) => ({ id, name, args })
-
-/** A model reply that ends the turn with words, and any questions on a card. */
-export const answer = (text: string, questions?: unknown[]) => ({ toolCalls: [call('reply', { text, ...(questions && { questions }) })] })
-
-type Step = Partial<LlmReply> | ((req: Parameters<LlmProvider['reply']>[0]) => Partial<LlmReply>)
+let callIds = 0
+export const call = (name: string, args: unknown = {}) => ({ id: `call-${++callIds}`, name, args })
+/** One round of the model: these tool calls. */
+export const does = (...toolCalls: ReturnType<typeof call>[]): Partial<LlmReply> => ({ toolCalls })
+/** The round that ends the turn. */
+export const says = (text: string): Partial<LlmReply> => ({ text })
 
 /** A model that gives these replies in order. `requests` is what it was asked each time. */
 export function scriptedLlm(...steps: Step[]) {
-  const requests: Parameters<LlmProvider['reply']>[0][] = []
+  const requests: ModelRequest[] = []
   const llm: LlmProvider = {
     model: 'fake',
-    reply: async (req) => {
+    async reply(req) {
       requests.push(structuredClone(req))
       const step = steps[requests.length - 1] ?? assert.fail('the model was called once too often')
-      const reply = { text: '', toolCalls: [], inputTokens: 1, outputTokens: 1, ...(typeof step === 'function' ? step(req) : step) }
-      return reply
+      return { text: '', toolCalls: [], inputTokens: 1, outputTokens: 1, ...(typeof step === 'function' ? step(req) : step) }
     },
   }
   return { llm, requests }
 }
 
-/** The results the model was given for its last tool calls. */
-export function lastResults(messages: LlmMessage[]): ToolResult[] {
-  const last = messages.at(-1)
-  return last?.role === 'tool' ? last.results : assert.fail('the last message holds no tool results')
-}
-
-export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71, type: string | null = null): PlaceCandidate => ({
+export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71, extra: Partial<PlaceCandidate> = {}): PlaceCandidate => ({
   placeId,
   name,
   address: `${name}, St. John's`,
@@ -80,33 +48,81 @@ export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71, 
   lng,
   distanceM: 1234,
   wheelchairParking: null,
-  type,
+  ...extra,
 })
 
-export const fakePlaces = (
-  searchPlaces: PlaceProvider['searchPlaces'] = async () => [],
-  searchAlongRoute: PlaceProvider['searchAlongRoute'] = async () => [],
-  addressAt: PlaceProvider['addressAt'] = async () => null,
-): PlaceProvider => ({ source: 'fake', searchPlaces, searchAlongRoute, addressAt })
-
-/** A route of this many minutes and 10 km per leg, shared out evenly. */
-export function fakeRoutes(totalMinutes = 20, fail?: () => Error | undefined) {
-  const requests: TripRequest[] = []
-  const provider: RouteProvider = {
-    async computeRoute(req): Promise<ComputedRoute> {
-      requests.push(req)
-      const error = fail?.()
-      if (error) throw error
-      const points = [...req.stops, req.to]
-      return {
-        origin: req.from,
-        stops: points.map((p) => ({ ...p, legKm: 10, legMinutes: totalMinutes / points.length, steps: [] })),
-        path: [req.from, req.to].map(({ lat, lng }) => ({ lat, lng })),
-        totalKm: 10 * points.length,
-        totalMinutes,
-        source: 'fake',
-      }
+/** Finds places by the text searched for, and notes where it was asked to look. */
+export function fakePlaces(find: (text: string) => PlaceCandidate[]) {
+  const searches: { text: string; where: 'route' | 'around' | 'anywhere' }[] = []
+  const provider: PlaceProvider = {
+    source: 'fake',
+    async searchPlaces({ text, near }) {
+      searches.push({ text, where: near ? 'around' : 'anywhere' })
+      return structuredClone(find(text))
+    },
+    async searchAlongRoute({ text }) {
+      searches.push({ text, where: 'route' })
+      return structuredClone(find(text))
     },
   }
-  return { provider, requests }
+  return { provider, searches }
+}
+
+/** A route of this many minutes and 10 km per leg, shared out evenly. */
+export const fakeRoutes = (totalMinutes = 20): RouteProvider => ({
+  async computeRoute(req: TripRequest) {
+    const points = [...req.stops, req.to]
+    return {
+      origin: req.from,
+      stops: points.map((p) => ({ ...p, legKm: 10, legMinutes: totalMinutes / points.length, steps: [] })),
+      path: [req.from, req.to].map(({ lat, lng }) => ({ lat, lng })),
+      totalKm: 10 * points.length,
+      totalMinutes,
+      source: 'fake',
+    }
+  },
+})
+
+/** The real agent service on these fakes. `chat` sends one message from HOME at NOW. */
+export function testAgent({
+  llm,
+  places = fakePlaces(() => []).provider,
+  routes = fakeRoutes(),
+  draft,
+  turnMs,
+}: {
+  llm: LlmProvider
+  places?: PlaceProvider
+  routes?: RouteProvider
+  draft?: TripDraft
+  turnMs?: number
+}) {
+  const messages: (ChatTurn & { userId: string })[] = []
+  const store: ConversationStore = {
+    recent: async (userId, _id, limit) =>
+      messages.filter((m) => m.userId === userId).slice(-limit).map(({ role, content }) => ({ role, content })),
+    append: async (userId, _id, turns) => void messages.push(...turns.map((t) => ({ ...t, userId }))),
+  }
+  const state = { messages, runs: [] as AgentRun[], draft }
+  const drafts: TripDraftStore = {
+    get: async () => (state.draft ? { id: DRAFT_ID, draft: structuredClone(state.draft) } : null),
+    // Through JSON, as the database keeps it.
+    save: async (_user, _id, saved) => ((state.draft = JSON.parse(JSON.stringify(saved))), DRAFT_ID),
+    remove: async () => void (state.draft = undefined),
+  }
+  const runLog: RunLogStore = { save: async (run) => void state.runs.push(structuredClone(run)) }
+  const agent = createAgentService({
+    llm,
+    store,
+    drafts,
+    runLog,
+    log: createLogger({ level: 'silent' }),
+    placeProvider: places,
+    routeProvider: routes,
+    clock: () => new Date(NOW),
+    turnMs,
+  })
+  const chat = (message: string, extra: Partial<Parameters<typeof agent.chat>[1]> = {}, options?: Parameters<typeof agent.chat>[2], userId = 'u1') =>
+    agent.chat(userId, { conversationId: CONVERSATION, message, now: NOW, location: HOME, places: [], placeChoices: [], ...extra }, options)
+  return { chat, state }
 }

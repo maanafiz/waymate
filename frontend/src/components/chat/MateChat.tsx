@@ -15,7 +15,6 @@ import { PlaceChoices } from "./PlaceChoices";
 import { StartOver } from "./StartOver";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
-import { TripTimesCard } from "./TripTimesCard";
 import type { Chat, ChatFailure } from "./use-chat";
 
 interface MateChatProps {
@@ -128,12 +127,6 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
                       part={part}
                       disabled={pending}
                       onPick={(text, placeChoices) => void send(text, { placeChoices })}
-                    />
-                  ) : part.type === "trip-times" ? (
-                    <TripTimesCard
-                      part={part}
-                      disabled={pending}
-                      onConfirm={(text, tripTimes) => void send(text, { tripTimes })}
                     />
                   ) : (
                     <TripPlanBlock

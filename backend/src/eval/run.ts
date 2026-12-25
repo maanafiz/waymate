@@ -1,4 +1,4 @@
-// The live evaluation: the 14 cases against real models, several runs each, written to docs/evaluation/.
+// The live evaluation: the 19 cases against real models, several runs each, written to docs/evaluation/.
 // Calls a paid model, so it is never part of npm test. Needs GEMINI_API_KEY and OPENAI_API_KEY in backend/.env (never printed or saved).
 //
 //   npm run eval                 all cases, 5 runs each, on gemini-3.5-flash-lite and gpt-6-luna
@@ -19,13 +19,11 @@ import { runCase, type RunResult } from './runner.js'
 
 /** US dollars per million tokens, standard paid tier, looked up 2026-12-22. */
 const PRICES: Record<string, Price> = {
-  'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   'gpt-6-luna': { input: 0.1, output: 0.5 },
 }
 /** Where each price came from. The report lists only the models in the run. */
 const PRICE_SOURCES: Record<string, string> = {
-  'gemini-3.1-flash-lite': '3.1 Flash-Lite $0.25 in, $1.50 out (ai.google.dev/gemini-api/docs/pricing)',
   'gemini-3.5-flash-lite': '3.5 Flash-Lite $0.30 in, $2.50 out (third-party price lists, not confirmed on the Google page)',
   'gpt-6-luna': 'GPT-6 Luna $0.10 in, $0.50 out (developers.openai.com/api/docs/pricing)',
 }

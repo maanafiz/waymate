@@ -3,6 +3,8 @@ import {
   atClock,
   defaultArriveBy,
   fmtClock12,
+  fmtTime,
+  fmtWhen,
   formatDistance,
   formatDuration,
   from12h,
@@ -83,5 +85,15 @@ describe("localIso", () => {
     expect(iso).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/)
     expect(Date.parse(iso)).toBe(at.getTime() - 400)
     expect(Number(iso.slice(11, 13))).toBe(at.getHours())
+  })
+})
+
+describe("fmtWhen", () => {
+  it("adds the day only when it is not today", () => {
+    const now = new Date()
+    expect(fmtWhen(now)).toBe(fmtTime(now))
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 8, 40)
+    expect(fmtWhen(tomorrow)).toContain(String(tomorrow.getDate()))
+    expect(fmtWhen(tomorrow)).toContain(fmtTime(tomorrow))
   })
 })

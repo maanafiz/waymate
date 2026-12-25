@@ -5,8 +5,6 @@ import type { PlaceResult, PlaceSearchRequest } from '../shared/schemas.js'
 export type PlaceCandidate = PlaceResult & {
   /** Wheelchair-accessible parking. Null when the provider does not say. */
   wheelchairParking: boolean | null
-  /** The provider's main type for the place, such as "gas_station". Null when it does not say. */
-  type: string | null
   /** Set when the provider says the place is closed for now (often seasonal). Left out otherwise. */
   temporarilyClosed?: true
 }
@@ -19,6 +17,4 @@ export interface PlaceProvider {
   searchPlaces(req: PlaceSearchRequest, signal?: AbortSignal): Promise<PlaceCandidate[]>
   /** Like searchPlaces, but for places on the way along `path`. `near` only fills in `distanceM`. */
   searchAlongRoute(req: { text: string; path: LatLng[]; near?: LatLng }, signal?: AbortSignal): Promise<PlaceCandidate[]>
-  /** The short street address at a position, such as "48 Kenmount Rd". Null when it cannot be found; never throws. */
-  addressAt(position: LatLng, signal?: AbortSignal): Promise<string | null>
 }

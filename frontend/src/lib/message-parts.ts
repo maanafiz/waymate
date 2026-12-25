@@ -1,4 +1,4 @@
-import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, PlaceQuestion, PlaceSlot, TimesStop, TypedAnswer } from "@/domain/chat"
+import type { ArrivalCheck, ChatPlace, MessagePart, PlaceChoice, PlaceQuestion } from "@/domain/chat"
 import type { RoutePoint } from "@/domain/route"
 import { MAX_STOP_MINUTES, type StopPoint, type TripRequest } from "@/domain/trip"
 
@@ -13,8 +13,6 @@ const MAX_PLACE_ID = 500
 const MAX_ADDRESS = 500
 const MAX_CHOICES = 5
 const MAX_QUESTIONS = 9
-const MAX_QUESTION_ID = 20
-const MAX_STOP_INDEX = 7
 const MAX_KNOWN_PLACES = 10
 const MAX_SOURCE = 50
 /** Far longer than any trip; anything above is not a real number of minutes. */
@@ -61,26 +59,17 @@ export function parseChatPlaces(v: unknown): ChatPlace[] {
   return Array.isArray(v) ? v.flatMap((p) => parseChatPlace(p) ?? []).slice(0, MAX_KNOWN_PLACES) : []
 }
 
-const SLOTS: readonly PlaceSlot[] = ["start", "destination", "stop"]
-const TYPED: readonly TypedAnswer[] = [...SLOTS, "time"]
+const SLOTS: readonly PlaceQuestion["slot"][] = ["start", "destination", "stop", "time"]
 
 function parseQuestion(v: unknown): PlaceQuestion | null {
-  if (!isRecord(v)) return null
-  const { id, slot, stopIndex, question } = v
-  // A typed question has no places; any other needs at least one.
-  const about = TYPED.includes(v.about as TypedAnswer) ? (v.about as TypedAnswer) : undefined
-  const places = about ? [] : Array.isArray(v.places) ? v.places.flatMap((p) => parseChoice(p) ?? []).slice(0, MAX_CHOICES) : []
-  if (typeof id !== "string" || !id || typeof question !== "string" || !question.trim() || (!about && places.length === 0)) return null
-  if (slot !== undefined && !SLOTS.includes(slot as PlaceSlot)) return null
-  const index = slot === "stop" && Number.isInteger(stopIndex) && (stopIndex as number) >= 0 && (stopIndex as number) <= MAX_STOP_INDEX ? (stopIndex as number) : undefined
-  return {
-    id: id.slice(0, MAX_QUESTION_ID),
-    ...(slot !== undefined && { slot: slot as PlaceSlot }),
-    ...(index !== undefined && { stopIndex: index }),
-    ...(about && { about }),
-    question: question.slice(0, MAX_TEXT),
-    places,
-  }
+  if (!isRecord(v) || !Array.isArray(v.places)) return null
+  const slot = SLOTS.find((s) => s === v.slot)
+  const { label } = v
+  const places = v.places.flatMap((p) => parseChoice(p) ?? []).slice(0, MAX_CHOICES)
+  if (!slot || typeof label !== "string" || !label.trim()) return null
+  // No places means the person types; places that cannot be read do not.
+  if (v.places.length > 0 && places.length === 0) return null
+  return { slot, label: label.slice(0, MAX_PLACE), places }
 }
 
 function parseChoice(v: unknown): PlaceChoice | null {
@@ -93,11 +82,10 @@ function parseChoice(v: unknown): PlaceChoice | null {
 /** The arrival check is extra: one that can't be read is left out and the plan still shows. */
 function parseArrival(v: unknown): ArrivalCheck | null {
   if (!isRecord(v)) return null
-  const { at, leaveAt, leaveBy, stopMinutes, spareMinutes, lateMinutes } = v
+  const { at, leaveBy, stopMinutes, spareMinutes, lateMinutes } = v
   if (!isTime(at) || !isMinutes(stopMinutes)) return null
   return {
     at,
-    ...(isTime(leaveAt) && { leaveAt }),
     ...(isTime(leaveBy) && { leaveBy }),
     stopMinutes,
     ...(isMinutes(spareMinutes) && { spareMinutes }),
@@ -130,47 +118,19 @@ function parseRequest(v: unknown): TripRequest | null {
   }
 }
 
-function parseTimesStop(v: unknown): TimesStop | null {
-  if (!isRecord(v)) return null
-  const { placeId, name, minutes } = v
-  if (typeof placeId !== "string" || placeId.length === 0 || placeId.length > MAX_PLACE_ID) return null
-  if (typeof name !== "string" || name.trim().length === 0 || name.length > MAX_PLACE) return null
-  return isStopMinutes(minutes) ? { placeId, name, minutes } : null
-}
-
-/** The trip times card: every stop readable and a time anchor it understands, or nothing. */
-function parseTripTimes(v: Record<string, unknown>): MessagePart | null {
-  const { stops, anchor } = v
-  if (!Array.isArray(stops) || stops.length > MAX_STOPS || !isRecord(anchor)) return null
-  const parsed = stops.map(parseTimesStop)
-  if (!parsed.every((s): s is TimesStop => s !== null)) return null
-  if (anchor.type === "leave" && (anchor.at === null || anchor.at === "now" || isClock(anchor.at))) {
-    return { type: "trip-times", stops: parsed, anchor: { type: "leave", at: anchor.at } }
-  }
-  if (anchor.type === "arriveBy" && (anchor.time === null || isClock(anchor.time))) {
-    return { type: "trip-times", stops: parsed, anchor: { type: "arriveBy", time: anchor.time } }
-  }
-  return null
-}
-
 function parsePart(v: unknown): MessagePart | null {
   if (!isRecord(v)) return null
   if (v.type === "text") {
     return typeof v.text === "string" && v.text.trim() ? { type: "text", text: v.text.slice(0, MAX_TEXT) } : null
   }
   if (v.type === "place-choices") {
-    // An older reply holds one question with no slot.
-    const raw = Array.isArray(v.questions) ? v.questions : [{ id: "place", question: v.question, places: v.places }]
-    const questions = raw.slice(0, MAX_QUESTIONS).flatMap((q) => parseQuestion(q) ?? [])
-    if (questions.length === 0 || questions.length !== Math.min(raw.length, MAX_QUESTIONS)) {
+    const raw = Array.isArray(v.questions) ? v.questions.slice(0, MAX_QUESTIONS) : []
+    const questions = raw.flatMap((q) => parseQuestion(q) ?? [])
+    if (questions.length === 0 || questions.length !== raw.length) {
       return { type: "text", text: "Mate suggested some places, but I couldn't read them." }
     }
     const { source } = v
     return { type: "place-choices", questions, source: typeof source === "string" ? source.slice(0, MAX_SOURCE) : "" }
-  }
-
-  if (v.type === "trip-times") {
-    return parseTripTimes(v) ?? { type: "text", text: "Mate asked about the times, but I couldn't read them." }
   }
   if (v.type === "trip-plan") {
     const request = parseRequest(v.request)

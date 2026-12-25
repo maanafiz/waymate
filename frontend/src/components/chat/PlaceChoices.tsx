@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react"
 import type { MessagePart, PlaceChoice, PlaceChoiceAnswer } from "@/domain/chat"
 import { Button } from "@/components/ui/button"
 import { formatDistance } from "@/lib/format"
-import { placeAnswer, slotLabel } from "./place-choices"
+import { placeAnswer } from "./place-choices"
 
 type ChoicesPart = Extract<MessagePart, { type: "place-choices" }>
 
@@ -24,7 +24,7 @@ export function PlaceChoices({
 }: {
   part: ChoicesPart
   disabled: boolean
-  onPick: (message: string, placeChoices?: PlaceChoiceAnswer[]) => void
+  onPick: (message: string, placeChoices: PlaceChoiceAnswer[]) => void
 }) {
   const { questions } = part
   const [picks, setPicks] = useState<(PlaceChoice | string)[]>([])
@@ -33,18 +33,15 @@ export function PlaceChoices({
   const [typed, setTyped] = useState<string | null>(null)
   const step = Math.min(picks.length, questions.length - 1)
   const q = questions[step]
-  const several = questions.length > 1
+  const typedOnly = q.places.length === 0
   // A question to type keeps its box open.
-  const typing = q.about ? (typed ?? "") : typed
+  const typing = typedOnly ? (typed ?? "") : typed
 
   function pick(place: PlaceChoice | string) {
     const next = [...picks.slice(0, step), place]
     setTyped(null)
-    if (next.length < questions.length) {
-      setPicks(next)
-      return
-    }
     setPicks(next)
+    if (next.length < questions.length) return
     setSent(true)
     const { message, placeChoices } = placeAnswer(questions, next)
     onPick(message, placeChoices)
@@ -58,16 +55,13 @@ export function PlaceChoices({
 
   return (
     <div className="flex flex-col gap-2">
-      {several && (
-        <p className="px-1 type-meta text-muted-foreground">
-          {q.slot || q.about ? `${slotLabel(q, questions)} · ` : ""}
-          {step + 1} of {questions.length}
-        </p>
-      )}
-      <p className="type-body">{q.question}</p>
+      <p className="px-1 type-meta text-muted-foreground">
+        {q.label}
+        {questions.length > 1 && ` · ${step + 1} of ${questions.length}`}
+      </p>
       {q.places.map((p, i) => (
         <Button
-          key={`${q.id}-${p.placeId}-${i}`}
+          key={`${step}-${p.placeId}-${i}`}
           variant="outline"
           aria-pressed={sent && isPicked(picks[step], p)}
           className="h-auto w-full flex-col items-start gap-0 rounded-xl px-3 py-2 text-left whitespace-normal"
@@ -98,12 +92,12 @@ export function PlaceChoices({
           ) : (
             <form onSubmit={done} className="flex min-w-0 flex-1 items-center gap-2">
               <input
-                autoFocus={!q.about || step > 0}
+                autoFocus={!typedOnly || step > 0}
                 value={typing}
                 onChange={(e) => setTyped(e.target.value)}
                 maxLength={MAX_TYPED}
-                placeholder={q.about === "time" ? "Type the time…" : "Type the place…"}
-                aria-label={q.about ? q.question : "Something else"}
+                placeholder={q.slot === "time" ? "Type the time…" : "Type the place…"}
+                aria-label={typedOnly ? q.label : "Something else"}
                 className="h-8 min-w-0 flex-1 rounded-lg bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button type="submit" disabled={disabled || !typing.trim()}>
@@ -113,7 +107,7 @@ export function PlaceChoices({
           )}
         </div>
       )}
-      {part.source === "google" && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
+      {part.source === "google" && !typedOnly && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
     </div>
   )
 }

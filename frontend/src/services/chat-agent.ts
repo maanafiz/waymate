@@ -1,4 +1,4 @@
-import type { AgentReply, ChatPlace, ConfirmedTimes, PlaceChoiceAnswer } from "@/domain/chat"
+import type { AgentReply, ChatPlace, PlaceChoiceAnswer } from "@/domain/chat"
 import type { LatLng } from "@/lib/geo"
 
 /** A request to try. `about` picks its icon. */
@@ -20,9 +20,7 @@ export interface ChatAgent {
     location?: LatLng
     /** Places found earlier in this conversation. */
     places?: ChatPlace[]
-    /** Times the person just confirmed on the trip times card. */
-    tripTimes?: ConfirmedTimes
-    /** Places the person just picked on the place choices card. Each is one of `places`. */
+    /** Places the person just picked on the place choices card. */
     placeChoices?: PlaceChoiceAnswer[]
     signal?: AbortSignal
     /** What Mate is doing, e.g. "Searching for places…". */

@@ -471,7 +471,24 @@ export function createTripsRepository(db: Database): TripsRepository {
 }
 
 /** The agent's drafts, one per conversation, kept as trips with status 'draft'. */
-export function createTripDraftStore(db: Database): TripDraftStore {
+/** How many trips "delete my data" removed: every trip (hidden ones too), and of those, how many were drafts. */
+export interface DeletedTrips {
+  trips: number
+  drafts: number
+}
+
+/**
+ * Deletes every trip of one person for good, drafts and hidden trips included; their stops go with them (ON DELETE CASCADE).
+ * It runs on the caller's executor, so "delete my data" can run it in the same transaction as the agent's deletes.
+ */
+export async function forgetUserTrips(db: Executor, userId: string): Promise<DeletedTrips> {
+  const drafts = await db.deleteFrom('trips').where('userId', '=', userId).where('status', '=', 'draft').executeTakeFirst()
+  const trips = await db.deleteFrom('trips').where('userId', '=', userId).executeTakeFirst()
+  return { trips: Number(trips.numDeletedRows), drafts: Number(drafts.numDeletedRows) }
+}
+
+/** The agent's trip drafts, kept in the trips table. Takes an executor so a delete can join the caller's transaction. */
+export function createTripDraftStore(db: Executor): TripDraftStore {
   return {
     async get(userId, conversationId) {
       const row = await db
@@ -499,6 +516,11 @@ export function createTripDraftStore(db: Database): TripDraftStore {
         .returning('id')
         .executeTakeFirstOrThrow()
       return row.id
+    },
+
+    async remove(userId, conversationId) {
+      // Only a draft has a conversation id: a started trip is never matched.
+      await db.deleteFrom('trips').where('userId', '=', userId).where('conversationId', '=', conversationId).where('status', '=', 'draft').execute()
     },
   }
 }

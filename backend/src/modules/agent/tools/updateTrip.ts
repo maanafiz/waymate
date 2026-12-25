@@ -1,56 +1,85 @@
-// update_trip: records what the person settled in the conversation's trip, then checks it. Routes only once the
-// start and the destination are set. All maths is in code.
-import { NoRouteError } from '../../../core/errors.js'
-import type { RouteProvider } from '../../../providers/routeProvider.js'
-import type { TripDraft } from '../../../shared/tripDraft.js'
-import { HERE } from '../placeRegistry.js'
-import { STOP_MINUTES } from '../stopEstimates.js'
-import { applyChanges, tripChanges } from '../tripDraft.js'
-import { draftTimes, driveCheck, resolveDraft, stopTimes } from '../tripPlanning.js'
-import { defineTool, type RunContext } from './registry.js'
+// Saves what the person settled and checks the whole trip. Every check runs before anything changes.
+import { z } from 'zod'
+import { stopMinutes } from '../../../shared/schemas.js'
+import { Refused } from '../refused.js'
+import { readTime, timeLabel } from '../time.js'
+import { planTrip } from '../trip.js'
+import type { Turn } from '../turn.js'
+import { defineTool } from './defineTool.js'
 
-export const updateTrip = (provider: RouteProvider) =>
-  defineTool({
-    name: 'update_trip',
-    description:
-      "Record what the person settled in the trip, then check it: the start, the destination, the stops and the times they said. Use it for each place once it is settled and for every time they say. Pass only what changes: a field you leave out is kept, null clears it, and stops replaces the whole list. It shows the person nothing and does not end your turn. Returns the trip, what is missing before show_trip, what the trip times card will ask, and the drive once the start and destination are set. If there is no driving route, it returns an error. Arrival is unknown without the person's local time.",
-    status: 'Working out the trip…',
-    args: tripChanges,
-    async run(changes, ctx) {
-      const next = applyChanges(ctx.trip, changes, ctx)
-      if ('invalid' in next || 'error' in next) return next
-      const before = ctx.trip
-      ctx.trip = next
-      try {
-        return { output: await checkTrip(next, ctx, provider) }
-      } catch (err) {
-        // A trip with no driving route is not kept. Any other failure keeps what the person said.
-        if (err instanceof NoRouteError) ctx.trip = before
-        throw err
+const placeId = z.string().min(1)
+const time = z.string().trim().min(1).max(100).nullable().optional()
+
+export const updateTrip = defineTool({
+  name: 'update_trip',
+  description: `Save the places they named or picked, and their times, and get the whole trip back. Send only what changes; null removes it.
+Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}`,
+  args: z.strictObject({
+    startId: placeId.nullable().optional().describe('Id of the place they start from. Leave out, or null, when they start where they are'),
+    destinationId: placeId.nullable().optional().describe('Id of the place where the trip ends, the last place they go'),
+    stops: z
+      .array(
+        z.strictObject({
+          placeId: placeId.describe('Id from search_places or CONTEXT, like "p2"'),
+          minutes: stopMinutes.optional().describe('How long they stay there. Only if they said so'),
+        }),
+      )
+      .max(8)
+      .optional()
+      .describe('Every stop in order. This replaces the list, so include the ones they keep'),
+    leaveAt: time.describe(
+      'When they want to set off. The time they said, tidied into plain English, with the day if they gave one: "3:30 pm", "tomorrow at 9 am". Do not work it out',
+    ),
+    arriveBy: time.describe('When they want to be at the destination. Written the same way: "5 pm", "in 45 minutes"'),
+    otherWishes: z.string().trim().min(1).max(100).optional().describe('What else they want from the trip that no other field covers, like "avoid the highway" or "at the bank by 3"'),
+  }),
+  async run({ startId, destinationId, stops, otherWishes, ...times }, turn) {
+    if (otherWishes) turn.otherWishes = true
+    turn.status('Working out the trip…')
+    const before = turn.trip
+    const next = structuredClone(before)
+    // A place the person has not chosen is left out, and the rest is still saved.
+    const notChosen: string[] = []
+    const pick = (id: string) => (isChosen(id, turn) ? turn.places.get(id) : void notChosen.push(id))
+    if (startId !== undefined) next.start = startId === null ? undefined : (pick(startId) ?? before.start)
+    if (destinationId !== undefined) next.destination = destinationId === null ? undefined : (pick(destinationId) ?? before.destination)
+    if (stops) {
+      next.stops = stops.flatMap((stop) => {
+        const place = pick(stop.placeId)
+        const kept = before.stops.find((s) => s.placeId === place?.placeId)
+        return place ? [{ ...place, minutes: stop.minutes ?? kept?.minutes }] : []
+      })
+      if (new Set(next.stops.map((s) => s.placeId)).size < next.stops.length) throw new Refused('A stop is listed twice. List each place once.')
+    }
+    for (const key of ['leaveAt', 'arriveBy'] as const) {
+      const said = times[key]
+      if (said === undefined) continue
+      // One that cannot be read may be sent again in other words. One that has passed is theirs to change.
+      if (turn.mustAsk.has(key) && (said === null || !turn.unclearTimes[key])) throw new Refused(`Only the person can change ${key} now. Ask them.`)
+      const moment = said === null ? turn.clock.now : readTime(said, turn.clock)
+      const theirs = [turn.clock.now, Date.parse(before[key] ?? ''), ...turn.heard]
+      if (moment !== null && turn.heard.length && !theirs.includes(moment)) {
+        throw new Refused(`Their message says ${turn.heard.map((t) => timeLabel(t, turn.clock)).join(' and ')}. Send that.`)
       }
-    },
-  })
+      if (moment === null || moment < turn.clock.now) turn.mustAsk.add(key)
+      turn.unclearTimes[key] = moment === null ? said! : undefined
+      // Leaving now is no time at all: a saved "now" would have passed a minute later.
+      if (moment !== null) next[key] = moment === turn.clock.now ? undefined : new Date(moment).toISOString()
+    }
 
-/** The trip as the model reads it: what blocks show_trip, what the trip times card will ask, and the drive once it can be routed. */
-async function checkTrip(trip: TripDraft, ctx: RunContext, provider: RouteProvider) {
-  const minutes = stopTimes(trip)
-  const resolved = resolveDraft(trip, ctx)
-  const toConfirm: string[] = []
-  trip.stops.forEach((s, i) => {
-    if (s.minutes === undefined) toConfirm.push(`stop ${i + 1} (${s.place.name}) has no time: the ${s.purpose} estimate of ${STOP_MINUTES[s.purpose]} min is used`)
-  })
-  if (trip.vagueTime) toConfirm.push(`the ${trip.vagueTime.about} time is vague ("${trip.vagueTime.said}")`)
-  const { problem } = draftTimes(trip, ctx.localNow)
+    turn.trip = next
+    const plan = await planTrip(turn, before, notChosen)
+    if (plan.noRoad) {
+      turn.trip = before
+      throw new Refused('No road reaches this trip, so it was not saved. Ask for another place.')
+    }
+    turn.plan = plan
+    return plan.view
+  },
+})
 
-  const output = {
-    start: trip.start === HERE ? HERE : (trip.start?.name ?? null),
-    destination: trip.destination?.name ?? null,
-    stops: trip.stops.map((s, i) => ({ name: s.place.name, purpose: s.purpose, minutes: minutes[i].minutes, ...(minutes[i].isEstimate && { isEstimate: true }) })),
-    ...(trip.leaveAt && { leaveAt: trip.leaveAt }),
-    ...(trip.arriveBy && { arriveBy: trip.arriveBy }),
-    missing: 'missing' in resolved ? resolved.missing : [],
-    ...(toConfirm.length && { toConfirm }),
-    ...(problem && { problem }),
-  }
-  return 'missing' in resolved ? output : { ...output, ...(await driveCheck(trip, resolved, ctx, provider)) }
+/** When this message's search found several places, or only far ones, the person chooses, not the AI. */
+function isChosen(id: string, turn: Turn): boolean {
+  const { placeId } = turn.places.get(id)
+  return !turn.places.isNew(id) || [...turn.searches.values()].some((s) => s.match === 'one' && s.places.some((p) => p.placeId === placeId))
 }

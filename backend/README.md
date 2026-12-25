@@ -13,44 +13,37 @@ cp .env.example .env         # then edit if needed
 docker compose up -d         # Postgres on localhost:5433
 npm run migrate              # create tables
 npm run seed                 # create the demo user
-npm run dev                  # API on http://localhost:3001
+npm run dev                  # apply new migrations, then API on http://localhost:3001
 ```
 
 ## Code layout
 
 ```
 src/
-  app.ts          Vercel entry: default-exports the actual app
-  index.ts        Local entry (npm run dev): loads .env, builds the app, listens
-  createApp.ts    Composition root: wires modules to their dependencies (config, pool, providers)
-  deps.ts         Builds the actual dependencies: the logger, one pg pool, the Google providers and the chat model
-  modules/        One folder per feature: always routes + schemas; a service only if it has business rules,
-                  a repository only if it stores data (no layers added for symmetry).
-                  Entity persistence is <feature>.repository.ts; append-only logs are *Store (conversationStore, runLog)
-    trips/        Trip history and editing: routes -> service (rules) -> repository (all SQL, Kysely);
-                  trips.mapper.ts turns records into API shapes and owns the list cursor
-    places/       Place search (routes -> place provider, no service: there are no rules)
-    routing/      Route preview (routes -> mapper -> route provider, no service)
-    agent/        AI trip planner (Mate): routes (SSE) -> service (one turn) -> agent.loop.ts (model + tools,
-                  with limits); agent.prompts.ts holds the system prompt and what the model sees;
-                  tools/ (registry + one file per tool) call the providers; tripPlanning.ts does route
-                  and arrival maths in code. If it ever needs trips, it gets an interface wired in createApp.ts
-    privacy/      "Start over" and "Delete my data": permanent deletes across the trips and chat tables, in one
-                  transaction per request (routes -> repository, no service)
-    health/
-  providers/      Interfaces at the root (RouteProvider, PlaceProvider, LlmProvider); adapters in google/,
-                  gemini/, openai/; llm/ is shared support for the model adapters (deadline, contract test)
-  shared/         Shared kernel: contracts used across modules and providers (schemas, geo, path storage codec,
-                  the trip draft Mate plans)
-  core/           Infrastructure only: config, logger, errors, db/, auth/ (stub), http/ (error handler, rate limits)
-  docs/           The OpenAPI spec, built from the route schemas
-  eval/           The 14 evaluation cases, their runner and the report writer (npm run eval)
-  scripts/        One-off commands: seed, smoke:google, smoke:llm, archGraph (npm run arch)
+├── app.ts          # Vercel entry
+├── index.ts        # local entry (npm run dev)
+├── createApp.ts    # composition root
+├── deps.ts         # builds the real dependencies
+├── myData.ts       # "Delete my data", one transaction
+├── modules/        # one folder per feature
+│   ├── agent/      # Mate: loop, prompts, tools
+│   ├── trips/      # trips and drafts
+│   ├── places/     # place search
+│   ├── routing/    # route preview
+│   └── health/
+├── providers/      # Place, Route and LLM interfaces
+│   ├── google/     # Places, Routes
+│   ├── gemini/
+│   ├── openai/
+│   └── llm/        # shared LLM adapter support
+├── shared/         # contracts used across modules
+├── core/           # config, logger, errors, db, auth, http
+├── docs/           # OpenAPI spec
+├── eval/           # eval cases and runner
+└── scripts/        # seed, smoke tests, archGraph
 ```
 
-I read every setting in one place. Nothing reads `process.env` when a file is imported, and `loadConfig()` runs once at startup, which lets tests build the app with `createApp(fakes)`.
-
-Run `npm run arch` to check the layer rules in `.dependency-cruiser.cjs` and redraw [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
+`npm run arch` checks the import rules and redraws [`docs/backend-dependency-graph.md`](../docs/backend-dependency-graph.md).
 
 ## Database access
 
@@ -70,31 +63,97 @@ Schema changes are plain SQL migrations in `migrations/`, run by node-pg-migrate
 
 ### Tables
 
-The migrations create five tables and one view. `trips`, `chat_messages` and `agent_runs` each have a `user_id` that references `users (id)` with `ON DELETE CASCADE`. There is no conversations table: `conversation_id` is a uuid the client picks for each chat, and nothing references it as a foreign key.
+Five tables and one view. Every table hangs off `users`, and deleting a user cascades to all of it.
 
-**`users`**: `id` (uuid, primary key), `name`, `email` (unique), `created_at`.
+```mermaid
+erDiagram
+  USERS ||--o{ TRIPS : owns
+  USERS ||--o{ CHAT_MESSAGES : owns
+  USERS ||--o{ AGENT_RUNS : owns
+  TRIPS ||--o{ TRIP_STOPS : "has, in order"
 
-**`trips`**: one row per trip, and one row per draft that Mate is planning.
+  USERS {
+    uuid id PK
+    text name
+    text email UK
+    timestamptz created_at
+  }
+  TRIPS {
+    uuid id PK
+    uuid user_id FK
+    text status "draft, in_progress, completed, cancelled"
+    uuid client_request_id "unique per user"
+    text name
+    date trip_date
+    time departed_at
+    time arrive_by
+    text origin_label
+    float origin_lat
+    float origin_lng
+    boolean origin_gps
+    float total_km
+    int total_minutes
+    text path_encoded "route polyline"
+    text route_source
+    timestamptz ended_at
+    timestamptz deleted_at "soft delete"
+    uuid conversation_id "drafts only"
+    jsonb draft "drafts only"
+  }
+  TRIP_STOPS {
+    uuid id PK
+    uuid trip_id FK
+    int position "unique per trip"
+    text kind "stop or destination"
+    text label
+    float lat
+    float lng
+    float leg_km
+    int leg_minutes
+    jsonb steps "turn by turn"
+    int planned_minutes "0 to 240"
+    timestamptz arrived_at
+  }
+  CHAT_MESSAGES {
+    bigint id PK
+    uuid user_id FK
+    uuid conversation_id
+    text role "user or assistant"
+    text content
+    timestamptz created_at
+  }
+  AGENT_RUNS {
+    bigint id PK
+    uuid user_id FK
+    uuid conversation_id
+    text prompt_version
+    text model
+    int rounds
+    jsonb tool_calls "name, ok, ms only"
+    int input_tokens
+    int output_tokens
+    int latency_ms
+    text outcome
+    text error_code
+    timestamptz created_at
+  }
+```
 
-- Keys: `id` (uuid, primary key) and `user_id`. `UNIQUE (user_id, client_request_id)` makes a retried "add trip" return the trip it already saved.
-- `status` is `draft`, `in_progress` (the default), `completed` or `cancelled`.
-- Trip columns: `client_request_id`, `name`, `trip_date`, `departed_at`, `arrive_by`, `origin_label`, `origin_lat`, `origin_lng`, `origin_gps`, `total_km`, `total_minutes`, `path_encoded` (the route as an encoded polyline), `route_source` and `ended_at`. The origin columns hold the start, and the label, lat and lng are all set or all null.
-- `deleted_at` marks a soft delete, and restore clears it. There are also `created_at` and `updated_at`.
-- Draft columns: `conversation_id` and `draft` (`jsonb`, holding the start, stops, destination and times Mate has settled so far). A check makes both set on a draft and null on every other trip. Another check (`trips_live_complete`) makes every trip that isn't a draft have `client_request_id`, `name`, `trip_date`, `departed_at`, `total_km`, `total_minutes`, `path_encoded` and `route_source`.
-- Unique index `trips_draft_per_conversation` on `(user_id, conversation_id) WHERE status = 'draft'`: one draft per conversation.
-- Index `trips_history_idx` on `(user_id, trip_date DESC, departed_at DESC, id DESC)`, leaving out deleted trips and drafts, for the history list.
+The database itself enforces these rules:
 
-**`live_trips`** (view): `SELECT * FROM trips WHERE status <> 'draft'` with `LOCAL CHECK OPTION`, so an update through it can't turn a trip into a draft. The trips repository reads and updates trips through this view.
-
-**`trip_stops`**: stops have their own table. Each row is one place after the start, in order, and the last row is the destination. A draft has no rows here, because its stops stay inside `trips.draft` until the person starts it.
-
-- Keys: `id` (uuid, primary key), `trip_id` (references `trips (id)` with `ON DELETE CASCADE`) and `UNIQUE (trip_id, position)`.
-- Columns: `position` (0 or more), `kind` (`stop` or `destination`), `label`, `lat`, `lng`, `leg_km` and `leg_minutes` (the drive from the previous point), `steps` (`jsonb`, the turn-by-turn steps, with no default), `arrived_at`, and `planned_minutes` (0 to 240, always null for the destination).
-- Unique index `trip_stops_one_destination_idx`: at most one destination per trip.
-
-**`chat_messages`**: what was said in each chat, which is Mate's short-term memory. `id` (`bigint` identity, primary key), `user_id`, `conversation_id`, `role` (`user` or `assistant`), `content` and `created_at`, with an index on `(user_id, conversation_id, id)`.
-
-**`agent_runs`**: one row per chat turn that reached the model. `id` (`bigint` identity, primary key), `user_id`, `conversation_id`, `prompt_version`, `model`, `rounds` (model calls), `tool_calls` (`jsonb`, `[{ name, ok, ms }]` in order, with no arguments and no results), `input_tokens`, `output_tokens`, `latency_ms`, `outcome` and `error_code`, plus `created_at`, with an index on `(user_id, created_at)`. `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `bad_args`, `model_error` or `error`.
+| Rule | How |
+| --- | --- |
+| A retried "add trip" returns the trip already saved | `UNIQUE (user_id, client_request_id)` on `trips` |
+| One draft per conversation | Unique index `trips_draft_per_conversation` on `(user_id, conversation_id) WHERE status = 'draft'` |
+| Drafts and started trips fill different columns | Checks `trips_draft_content` (a draft has `conversation_id` and `draft`, nothing else does) and `trips_live_complete` (a started trip has its route, times and totals) |
+| The app reads started trips only | View `live_trips`: `trips WHERE status <> 'draft'`, `WITH LOCAL CHECK OPTION` |
+| A draft's stops live in its `draft` json | `trip_stops` rows exist only once a trip starts |
+| Stops are ordered, with one destination | `UNIQUE (trip_id, position)` and unique index `trip_stops_one_destination_idx`; the destination has no `planned_minutes` |
+| The start is all set or all null | A check on `origin_label`, `origin_lat` and `origin_lng` |
+| Fast history list | Index `trips_history_idx` on `(user_id, trip_date DESC, departed_at DESC, id DESC)`, without drafts and deleted trips |
+| Fast chat and run-log lookups | Indexes on `chat_messages (user_id, conversation_id, id)` and `agent_runs (user_id, created_at)` |
+| Chats and run logs are per conversation | `conversation_id` is a uuid the client picks; there is no conversations table |
+| The run log keeps no text | `tool_calls` holds only `name`, `ok` and `ms`; `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `model_error`, `error`. Rows from older versions can also hold `bad_args` |
 
 The brief asks for a schema for users/sessions, trips, stops, preferences and evaluation events. This is where each one lives:
 
@@ -132,8 +191,8 @@ There is no actual login yet. Every request under `/api`, except `/api/health` a
 | POST | `/api/trips/:id/stops/:stopId/arrive` | Mark a stop reached |
 | DELETE | `/api/trips/:id` | Soft delete |
 | POST | `/api/trips/:id/restore` | Undo a delete |
-| DELETE | `/api/chat/:conversationId` | "Start over": permanently deletes one chat's messages, draft and run records. A trip started from it stays |
-| DELETE | `/api/me/data` | "Delete my data": permanently deletes every trip, draft, message and run record, and returns the counts. Local dev only: the public demo answers `403 DELETE_ALL_DISABLED`, because login is stubbed |
+| DELETE | `/api/chat/:conversationId` | "Start over", in the agent module: permanently deletes one chat's messages, draft and run records, in one transaction. A trip started from it stays |
+| DELETE | `/api/me/data` | "Delete my data" (`myData.ts`): runs the trips delete and the agent's delete in one transaction, permanently deleting every trip, draft, message and run record, and returns the counts. Local dev only: the public demo answers `403 DELETE_ALL_DISABLED`, because login is stubbed |
 
 I build the API docs from the same zod schemas the routes use to validate requests (`src/docs/openapi.ts`), so the docs match the code. When you add or change a route, register it there too and add it to the operation list in `src/docs/openapi.test.ts`.
 
@@ -170,7 +229,7 @@ event: status
 data: {"text":"Searching for places…"}
 
 event: done
-data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"id":"destination","slot":"destination","question":"Which mall?","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
+data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"slot":"destination","label":"Mall","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
 ```
 
 ## What a request looks like
@@ -197,15 +256,18 @@ When an outside provider fails, the error has the standard shape plus `details.r
 
 ## Chat: Gemini or OpenAI
 
-`POST /api/chat` takes `{ conversationId, message, location?, now?, places? }`. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places? }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
+`POST /api/chat` takes `{ conversationId, message, now, location?, places?, placeChoices? }`. `now` is the person's local time with its offset, and `placeChoices` is what they tapped on the last card. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
 
-Mate finds actual places by name, address or kind with the `search_places` tool. The code decides where to search, based on what the place is and which slot it fills. For a name, or a kind of start, it searches around the person. It searches for a kind of destination around the start, and for a kind of stop along the route. When the app doesn't have the person's location, "around the person" means the default area: St. John's, NL, or the point set in `DEFAULT_AREA=lat,lng`. A search can ask for places with wheelchair-accessible parking only, and it leaves out closed places and transit stops.
+Mate has two tools, one file each in `modules/agent/tools/`. The result of each one says what to do next, in a field called `next`:
 
-The `reply` tool puts Mate's message and its questions on one card, with places to tap or answers to type, and ends the turn. `update_trip` records what has been settled and checks the route and its times. `show_trip` shows either the times card or the trip to start, and the code picks which card.
+- `search_places` finds actual places by name, address or kind. Code decides where to look: a stop along the route, anything else around the start or the person. `next` tells the model to save the place, or to ask when there are several, none, or only places over 50 km away. It can ask for confirmed wheelchair-accessible parking only, and it leaves out closed places and transit stops. `otherWishes` carries what code can't check, like "quiet", and `next` then tells the model to say so.
+- `update_trip` saves the places the person named or picked and their times, checks the whole trip, and returns its times. `next` says what to ask for and what to tell the person. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A place the person has not chosen is left out and the rest is saved. A passed time is asked again, and when the message holds an exact time, a different one is refused. `otherWishes` carries what the app can't do, like "avoid the highway".
 
-While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`. The word "here" can stand for the start, a stop or the destination.
+Mate asks and answers in plain words, which ends the turn. `questions.ts` then builds the card from what is still open: places to tap or a box to type in. When nothing is open and the trip is ready, code adds the trip card.
 
-I keep the numbers in code, not in the model. Stop estimates come from a fixed table in code, and the code works out arrival times from the server's clock and the offset in `now`. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 8 provider calls (set in `modules/agent`). Every model call must end in a tool call. If the model answers in words alone, the server asks it once more, and then the turn fails.
+While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`.
+
+I keep the numbers in code, not in the model. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 12 map calls. A refused call changes nothing, and the model reads why.
 
 `AI_PROVIDER` picks the AI vendor: `gemini` (the default) or `openai`. The server uses only that vendor's key. Without that key, the app still runs, but chat answers `503 CHAT_UNAVAILABLE`.
 
@@ -221,9 +283,9 @@ Messages stay in Postgres until the person deletes them with "Start over" or "De
 
 ## Evaluation
 
-The 14 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording.
+The 19 single-message cases in `src/eval/` check what Mate does: the card, the saved trip and the tool calls. They don't check the wording, except that every clock time Mate says must be one it was given. The results of the current agent are in [`agent-9.md`](../docs/evaluation/agent-9.md) for Gemini and [`agent-9-gpt.md`](../docs/evaluation/agent-9-gpt.md) for GPT, and those of older versions in `results.md` (agent-6) and `partial.md` (agent-7).
 
-- `npm test` runs them against a fake model, where a right answer passes and a wrong one fails.
+- `npm test` plays the right answer to each case with a fake model, which tests the agent's code.
 - `npm run eval` runs them against the actual models, 5 times each on `gemini-3.5-flash-lite` and `gpt-6-luna`, with Google, the clock and storage faked. It needs `GEMINI_API_KEY` and `OPENAI_API_KEY`, costs money, and writes [`docs/evaluation/results.md`](../docs/evaluation/results.md) and `results.json`. It waits 5 seconds between runs (`EVAL_PAUSE_MS`), so a rate limit is less likely to count against a model.
 - `npm run eval -- --fake` checks the wiring without calling a model.
 - Use `EVAL_MODELS`, `EVAL_RUNS` and `EVAL_CASES` (for example `1,2`) to narrow a run. A narrowed run is written to `docs/evaluation/partial.md` and never overwrites the full report.
@@ -242,7 +304,7 @@ The server never logs request or response bodies, because they hold places and p
 
 Every route comes from the Google Routes API (`computeRoutes`), with actual roads, steps and minutes. I didn't build a mock provider for the running server, though the tests and the eval use fake providers. The server won't start without `GOOGLE_MAPS_API_KEY`, and when Google fails, the server reports it (`502`/`503`/`504`) and never fakes a route.
 
-To get the server key, create an API key in Google Cloud Console **separate from the browser key**. Restrict it to the **Routes API**, **Places API (New)** and **Geocoding API** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY`, with no `VITE_` prefix, and never commit `.env`. `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call. It's off by default.
+To get the server key, create an API key in Google Cloud Console **separate from the browser key**. Restrict it to the **Routes API** and **Places API (New)** only (no Maps JavaScript), and set a daily quota cap for Routes. Put it in `backend/.env` as `GOOGLE_MAPS_API_KEY`, with no `VITE_` prefix, and never commit `.env`. `ROUTE_TRAFFIC=true` turns on traffic-aware durations, which cost more per call. It's off by default.
 
 To test it end to end, run `npm run smoke:google`. It routes one St. John's trip with a stop and prints legs and steps with `source: google`. It also checks that every step's `pathIndex` lies inside the path and never goes backwards.
 
