@@ -447,17 +447,18 @@ Every message ends in an answer or a plain error, never in silence. A failed mes
 
 **What it costs**
 
-These numbers are from the older agents. Agent-9 has not been run on a paid model yet. It sends the model less text, so I expect it to cost less, but I have not measured that.
+Agent-9 sends the model about a third of the text the older agents did. Its row is from before its last fixes, which added 25 words.
 
 | Eval run | Agent | Median / p95 time | Tokens in / out | Cost a turn | Provider errors |
 | --- | --- | --- | --- | --- | --- |
 | gemini-3.5-flash-lite, 2026-12-23 | agent-6 | 5.6 s / 12.4 s | 7,679 / 105 | $0.0026 | 15 of 70 |
 | gpt-6-luna, 2026-12-23 | agent-6 | 2.2 s / 4.2 s | 8,054 / 154 | $0.0009 | 0 of 70 |
 | gemini-3.5-flash-lite, 2026-12-24 | agent-7 | 8.6 s / 18.7 s | 7,801 / 92 | $0.0026 | 10 of 95 |
+| gemini-3.5-flash-lite, 2026-12-25 | agent-9 | 3.0 s / 10.9 s | 2,359 / 89 | $0.0009 | 17 of 95 |
 
 - Half the turns finish within the median time, and 95 of 100 within the p95 time.
-- GPT was more than twice as fast, at about a third of the cost.
-- Gemini's errors were "busy" replies (503), rate limits (429) and timeouts. Most end a turn early, so its averages look a little better than they are.
+- With agent-6, GPT was more than twice as fast as Gemini, at about a third of the cost.
+- Gemini's errors were "busy" replies (503), rate limits (429), timeouts and one reply that was cut off. Most end a turn early, so its averages look a little better than they are.
 - Almost all of the tokens are input, because each round resends the prompt, the tools and the chat.
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
 
@@ -475,28 +476,32 @@ Tests check what the code does with the model's choices. The eval scores the cho
 
 All 292 automated tests pass: 164 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
-**Eval scores.** They describe the older agents, not the code as it is now:
+**Eval scores.** Agent-9 is the code as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
-| Run | Agent | Model | Runs passed |
-| --- | --- | --- | --- |
-| [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gpt-6-luna | 55 of 70 (79%) |
-| [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gemini-3.5-flash-lite | 48 of 70 (69%) |
-| [2026-12-24](docs/evaluation/partial.md), 19 cases | agent-7 | gemini-3.5-flash-lite | 78 of 95 (82%) |
-| Not run yet, because each run costs money | agent-9 | | |
+| Run | Agent | Model | All runs | Answered runs |
+| --- | --- | --- | --- | --- |
+| [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gpt-6-luna | 55 of 70 (79%) | 55 of 70 (79%) |
+| [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gemini-3.5-flash-lite | 48 of 70 (69%) | 48 of 55 (87%) |
+| [2026-12-24](docs/evaluation/partial.md), 19 cases | agent-7 | gemini-3.5-flash-lite | 78 of 95 (82%) | 78 of 85 (92%) |
+| [2026-12-25](docs/evaluation/agent-9.md), 19 cases | agent-9, before its last fixes | gemini-3.5-flash-lite | 63 of 95 (66%) | 63 of 78 (81%) |
+| [2026-12-25](docs/evaluation/agent-9.md), combined | **agent-9, after the fixes** | gemini-3.5-flash-lite | | **70 of 73 (96%)** |
 
-A provider error counts as a failed run, and that is 15 of Gemini's 22 failures in the first run and 10 of 17 in the second. Five of GPT's failures come from one check that was too strict and has since been corrected.
+**The 96% is a combined score, not one full run.** Four cases gave wrong answers (4, 9, 11 and 13). I fixed them and ran only those again: 11 of 14 passed. The other 15 cases keep their result from before the fixes, 59 of 59. GPT has not run agent-9.
+
+Five of GPT's failures come from one check that was too strict and has since been corrected.
 
 ## 10. Known weaknesses and what's next
 
-**Weaknesses the eval found in the older agents.** Agent-9 is built to avoid most of them, but only a new run can show that:
+**Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini. For a case I fixed, only the runs after its last fix count:
 
-| Weakness | How often | What agent-9 does |
-| --- | --- | --- |
-| Moves a deadline nobody can meet, such as "in 10 minutes" for a 40-minute drive | GPT 5 of 5, Gemini 1 of 5 in each run | The model passes on the words, and code works out how late they would be |
-| Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code puts both on the card, whatever the model says |
-| Sets a place 330 km away without a word | Gemini 4 of 5 | Code does not save it until the person says yes |
-| Makes up a "home" | Once for each model | Code never looks it up and lets no other place take its spot, so the model has to ask |
-| Mixes up the order of four places | Gemini 1 of 5 | Nothing yet |
+| Weakness | In the older agents | What agent-9 does | Agent-9 passes |
+| --- | --- | --- | --- |
+| Moves a deadline nobody can meet, such as "in 10 minutes" for a 40-minute drive | GPT 5 of 5, Gemini 1 of 5 in each run | The model passes on the words, and code works out how late they would be. In both misses, "in 10 minutes" was saved as the time to leave | 3 of 5 |
+| Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code puts both on the card, whatever the model says. The miss only listed the stations in its words | 2 of 3 |
+| Sets a place 330 km away without a word | Gemini 4 of 5 | Code does not save it until the person says yes | 5 of 5 |
+| Makes up a "home" | Once for each model | Code never looks it up and lets no other place take its spot, so the model has to ask | 3 of 3 |
+| Mixes up the order of four places | Gemini 1 of 5 | The tools say the destination is where the trip ends | 3 of 3 |
+| Never says it can't know if a coffee shop is quiet | Not checked | The prompt asks for it, but Gemini skips it. No code checks this, so the case still passes | 0 of 4 replies |
 
 **Known limits of the app**
 
@@ -513,7 +518,7 @@ A provider error counts as a failed run, and that is 15 of Gemini's 22 failures 
 
 **What I would do next**
 
-1. Run the eval on agent-9, and add conversations of more than one message.
+1. Run the full eval on agent-9 again, with GPT too, and add conversations of more than one message.
 2. Add real login, and let old chats and drafts expire.
 3. Add opening hours and fuel types. "Is it open?" is a driver's first question, and today Mate says it doesn't know.
 4. Let Mate change a trip that has already started.
