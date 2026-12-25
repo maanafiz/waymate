@@ -467,7 +467,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 294 automated tests pass: 166 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 293 automated tests pass: 165 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
@@ -506,6 +506,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Nothing expires by itself | Chats and drafts stay until the person deletes them |
 | A plan for another day | It is lost when the page reloads, and Start always means now |
 | Google picks the order | A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
+| Changing a trip after arriving | The plan is gone by then, but the chat text is not, so Mate may say the rest is unchanged when it isn't |
 | Two choices, one answered | Code forgets the open one after a message, so Mate has to notice it in the chat |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
 | No live traffic by default | `ROUTE_TRAFFIC` turns it on, but those routes cost more |
@@ -563,6 +564,7 @@ I went back over the chats, bugs and fixes from rebuilding Mate on December 24 a
 | --- | --- | --- | --- |
 | "Which fuel station?" showed twice | The `reply` tool had one field for the words and another for the question | Only the words ask. The card shows a label and the choices | |
 | Avalon Mall was offered under the gas station question | The AI had to say which question each place belongs to, which code already knew | Code builds the card from its own searches | |
+| "Village Mall instead", after a trip was started and ended early | Start used up the chat's plan, but its stops were still in the chat text. Mate saved only the new mall and said "everything else unchanged" | Start saves a new trip and the chat keeps its plan. Arriving deletes the plan | Tests only, no eval: it takes a chat of several messages |
 | Mate could send words or the trip card, never both | Two tools could end a turn | The words end the turn, and code adds the card | 6 of agent-7's 7 wrong answers |
 
 **6. A rule built from one example.** It fixes that chat and breaks on the next one.

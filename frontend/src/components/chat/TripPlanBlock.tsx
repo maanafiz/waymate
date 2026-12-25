@@ -28,7 +28,7 @@ interface TripPlanBlockProps {
   /**
    * The user pressed Start trip. A plan never starts a trip by itself.
    * `from` is the start, or null for a device position the server could not name (its address is then looked up).
-   * `tripId` is the planned trip on the server, which the start turns into the started trip.
+   * `tripId` is the planned trip on the server, which the started trip is saved from.
    */
   onStart: (route: Route, from: RoutePoint | null, tripId?: string) => void
 }
