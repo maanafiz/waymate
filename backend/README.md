@@ -153,7 +153,7 @@ The database itself enforces these rules:
 | Fast history list | Index `trips_history_idx` on `(user_id, trip_date DESC, departed_at DESC, id DESC)`, without drafts and deleted trips |
 | Fast chat and run-log lookups | Indexes on `chat_messages (user_id, conversation_id, id)` and `agent_runs (user_id, created_at)` |
 | Chats and run logs are per conversation | `conversation_id` is a uuid the client picks; there is no conversations table |
-| The run log keeps no text | `tool_calls` holds only `name`, `ok` and `ms`; `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `bad_args`, `model_error`, `error` |
+| The run log keeps no text | `tool_calls` holds only `name`, `ok` and `ms`; `outcome` is one of `answered`, `asked`, `proposed`, `timeout`, `cancelled`, `limit`, `model_error`, `error`. Rows from older versions can also hold `bad_args` |
 
 The brief asks for a schema for users/sessions, trips, stops, preferences and evaluation events. This is where each one lives:
 
@@ -229,7 +229,7 @@ event: status
 data: {"text":"Searching for places…"}
 
 event: done
-data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"slot":"destination","question":"Which mall?","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
+data: {"parts":[{"type":"text","text":"Which mall do you mean?"},{"type":"place-choices","questions":[{"slot":"destination","label":"Mall","places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391,"distanceM":1900}]}],"source":"google"}],"places":[{"placeId":"<place-id>","name":"Avalon Mall","address":"48 Kenmount Rd, St. John's, NL","lat":47.5578,"lng":-52.7391}]}
 ```
 
 ## What a request looks like
@@ -258,15 +258,16 @@ When an outside provider fails, the error has the standard shape plus `details.r
 
 `POST /api/chat` takes `{ conversationId, message, now, location?, places?, placeChoices? }`. `now` is the person's local time with its offset, and `placeChoices` is what they tapped on the last card. It streams the reply as Server-Sent Events (SSE), which send a one-way stream of updates from the server to the browser. First come `status` events with `{ text }`. Then the stream ends with `done` and `{ parts, places }`, or with `error` and `{ code, message, destination? }` if the turn fails halfway. The client sends the `places` from `done` back with its next message.
 
-Mate has three tools, one file each in `modules/agent/tools/`:
+Mate has two tools, one file each in `modules/agent/tools/`. The result of each one says what to do next, in a field called `next`:
 
-- `search_places` finds actual places by name, address or kind. Code decides where to look: a stop along the route, anything else around the start or the person. The result says `one`, `several`, `far` (nothing within 50 km) or `none`. It can ask for confirmed wheelchair-accessible parking only, and it leaves out closed places and transit stops.
-- `update_trip` saves what the person settled, checks the whole trip, and returns its times and what it still needs. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A passed time is asked again.
-- `reply` sends Mate's words and its questions, with places to tap or answers to type, and ends the turn. When the trip is ready and nothing is asked, code adds the trip card.
+- `search_places` finds actual places by name, address or kind. Code decides where to look: a stop along the route, anything else around the start or the person. `next` tells the model to save the place, or to ask when there are several, none, or only places over 50 km away. It can ask for confirmed wheelchair-accessible parking only, and it leaves out closed places and transit stops.
+- `update_trip` saves what the person settled, checks the whole trip, and returns its times. `next` says what to ask for and what to tell the person. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A passed time is asked again, and when the message holds an exact time, a different one is refused.
+
+Mate asks and answers in plain words, which ends the turn. `questions.ts` then builds the card from what is still open: places to tap or a box to type in. When nothing is open and the trip is ready, code adds the trip card.
 
 While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`.
 
-I keep the numbers in code, not in the model. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 12 map calls. Every model call must end in a tool call. If the model answers in words alone twice, or repeats a call that already failed, the turn ends.
+I keep the numbers in code, not in the model. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 12 map calls. A refused call changes nothing, and the model reads why.
 
 `AI_PROVIDER` picks the AI vendor: `gemini` (the default) or `openai`. The server uses only that vendor's key. Without that key, the app still runs, but chat answers `503 CHAT_UNAVAILABLE`.
 

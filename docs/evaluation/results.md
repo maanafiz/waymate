@@ -14,7 +14,7 @@ How to read the case tables:
 
 Notes on this run:
 
-- This run is from an older version of the agent (prompt agent-6, four tools). The code now has three tools (prompt agent-8), 19 cases, and no paid run yet. These scores do not describe it.
+- This run is from an older version of the agent (prompt agent-6, four tools). The code now has two tools (prompt agent-9), 19 cases, and no paid run yet. These scores do not describe it.
 - Case 7's check changed after this run. The run used "Must not: shows a card"; the check is now "Must not: offers places to pick", which is what Expected shows. All 5 of GPT-6 Luna's case-7 failures were a card that asked the person to type where the place is, with no places offered (the search found nothing). The new check allows that, so those runs would pass it.
 
 ## gemini-3.5-flash-lite

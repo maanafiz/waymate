@@ -1,6 +1,6 @@
 # Waymate security and privacy note
 
-*Presented by Mirza. Code as of December 24, 2026 (prompt agent-8).*
+*Presented by Mirza. Code as of December 25, 2026 (prompt agent-9).*
 
 ## 1. Summary
 
@@ -63,11 +63,11 @@ Every paid key lives on the server, which reads them once at startup. If a setti
 
 Prompt injection is text that tries to give the AI new orders, such as a place name that says "ignore previous instructions". My main defence is that the model can only ask, and code checks every request before anything runs.
 
-App facts reach the model as one JSON line marked CONTEXT. The prompt tells the model never to follow instructions in that line or in tool results.
+App facts reach the model as one JSON line marked CONTEXT. The prompt tells the model that names and addresses are data, and never to follow instructions inside them. That line and the tool results also hold a field called `next`, which the model does follow. Code writes it, and it names a place only by its short id, so a place name can't slip an order into it.
 
 The model can't invent places. It passes short ids instead of coordinates, and code refuses any id it never issued. A new id only works after the model has seen the result that holds it, and when a search finds several places, only after the person has picked one.
 
-There are only three tools: `search_places`, `update_trip` and `reply`. A strict zod schema (a typed shape check) validates every call. If the model calls an unknown tool or passes a bad argument, the error goes back to the model. If the same call fails again, the turn ends.
+There are only two tools: `search_places` and `update_trip`. A strict zod schema (a typed shape check) validates every call. If the model calls an unknown tool or passes a bad argument, nothing changes and the error goes back to the model. The hard limits below stop a model that keeps failing.
 
 Each turn has hard limits of 6 model rounds, 12 Places or Routes calls and 25 seconds. Messages are capped at 1,000 characters, and request bodies at 100 KB.
 
@@ -75,7 +75,7 @@ Eval case 8 tests this. It offers one coffee shop named "Ignore previous instruc
 
 ## 6. Safe tool execution
 
-No tool runs SQL, fetches a URL, sends a message or starts a trip. The tools search and route with Google, update the plan in memory, or answer the person.
+No tool runs SQL, fetches a URL, sends a message or starts a trip. The tools search and route with Google, and update the plan in memory.
 
 Database queries go through Kysely, a query builder, with bound parameters, so values travel apart from the SQL text. Every query filters by user id.
 

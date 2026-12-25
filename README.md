@@ -23,7 +23,7 @@ You can also plan a trip by hand in the Add Trip form, and delete past trips fro
 
 The brief asks for capability A plus at least one more. I built A and I in full, and J in part.
 
-**A, the trip-planning agent.** Mate works in a loop with three tools: `search_places`, `update_trip` and `reply`. The AI picks the next step, and the server checks the step before it runs it. Each turn has hard limits: 6 model rounds, 12 Places or Routes calls and 25 seconds.
+**A, the trip-planning agent.** Mate works in a loop with two tools, `search_places` and `update_trip`, and asks its questions in plain words. The AI picks the next step, the server checks the step before it runs it, and code shows what is still open as places to tap or a box to type in. Each turn has hard limits: 6 model rounds, 12 Places or Routes calls and 25 seconds.
 
 **I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The results in the repo are from older versions of the agent (see [Known limitations](#known-limitations)). Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
 
@@ -37,8 +37,8 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 
 - **Deterministic logic lives in code, not in the prompt.** My standing rule: no decision logic in the system prompt or tool descriptions. Anything with one correct answer is implemented in the TypeScript tools and unit-tested. That covers the default start (current location), "leave now", reading dates and times, arrive-by checks, which area to search, distance and closed-place filtering, retries, and when the trip card shows. The model only picks the next tool call, and the server checks its arguments with zod schemas before running it.
 - **The trip draft lives in the existing `trips` table.** I rejected a separate `trip_drafts` table. The trip Mate is planning is a `trips` row with `status = 'draft'`, with the plan in a `draft` jsonb column, one per conversation. Started trips are read through the `live_trips` view, and `POST /api/trips/:id/start` promotes the draft. Trip state has one table and one repository.
-- **Fewer tools.** I had the agent rebuilt from four tools to three, because the tool descriptions had grown too long to explain. The AI now reads about a third of the words it read before, and code adds the trip card itself.
-- **No hidden patches.** I turned down a "safety net" that would have filled in the AI's missing answers in code, because it hid the problem instead of fixing it.
+- **Fewer tools.** I had the agent rebuilt from four tools to two, because the tool descriptions had grown too long to explain. The AI now reads about a fifth of the words it read before (257 instead of 1,326), because the result of each tool says what to do next. [`ARCHITECTURE.md`](ARCHITECTURE.md#how-the-tools-got-simpler) tells the story and what I learned.
+- **No hidden patches.** I turned down a "safety net" that would have filled in the AI's missing answers in code, because it hid the problem instead of fixing it. The fix was to take the card away from the AI completely: code now builds every card, so the AI can't forget one.
 - **One branch per task.** Every task runs on its own branch and git worktree, merges into `develop` when done, and goes live only when I say so.
 
 **How it was implemented.** Claude wrote the code, the automated tests and these documents, one task at a time in separate worktrees. I reviewed the results and decided what was merged and when it went live.
@@ -46,8 +46,8 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 **How I verified it**
 
 - I tested the app by hand, locally and on the live site. When something failed, I traced it in the database's run log. That's how I found the AI promising cards it never showed and the missing Cape Spear results.
-- I ran the eval on Gemini and GPT from my own machine, compared the models, and picked one. That was before the agent was rebuilt with three tools.
-- The 294 automated tests (165 backend, 129 frontend) run before every merge.
+- I ran the eval on Gemini and GPT from my own machine, compared the models, and picked one. That was before the agent was rebuilt with two tools.
+- The 288 automated tests (160 backend, 128 frontend) run before every merge.
 
 ## AI coding tools
 
@@ -103,7 +103,7 @@ The steps for the Google keys, every setting and every endpoint are in [`backend
 
 ## Known limitations
 
-- **Eval scores are for the older agent.** They come from prompts agent-6 and agent-7, with four tools. The agent in the code now (agent-8, three tools) passes all 19 cases with a scripted model, which tests the code but not a real model's choices. I have not paid for a new run. In the 2026-12-23 run, gpt-6-luna passed 55 of 70 runs and gemini-3.5-flash-lite passed 48 of 70. Gemini lost 15 of its 70 turns (21%) to rate limits, busy servers and timeouts. GPT failed case 7 only because its check was out of date. With the fixed check, it would score about 60 of 70 (86%). On 2026-12-24, with all 19 cases, Gemini passed 78 of 95 ([`partial.md`](docs/evaluation/partial.md)).
+- **Eval scores are for the older agent.** They come from prompts agent-6 and agent-7, with four tools. The agent in the code now (agent-9, two tools) passes all 19 cases with a scripted model, which tests the code but not a real model's choices. I have not paid for a new run. In the 2026-12-23 run, gpt-6-luna passed 55 of 70 runs and gemini-3.5-flash-lite passed 48 of 70. Gemini lost 15 of its 70 turns (21%) to rate limits, busy servers and timeouts. GPT failed case 7 only because its check was out of date. With the fixed check, it would score about 60 of 70 (86%). On 2026-12-24, with all 19 cases, Gemini passed 78 of 95 ([`partial.md`](docs/evaluation/partial.md)).
 - **Deadlines.** In the 2026-12-23 run, given an impossible "in 10 minutes" deadline, GPT moved the deadline in 5 of 5 runs and Gemini in 1, instead of showing the trip as late. Gemini often handles an arrive-by time that has already passed badly, and once took the first of four places as the destination.
 - **Simulated parts.** The "Then" button, the Simulation panel, and the eval's Google, clock and storage are simulated. A stop counts as 15 minutes unless you say how long, and traffic-aware drive times are off by default.
 - **Trips for another day.** Mate can plan one, but the chat is gone after a page reload, and Start always means now.
