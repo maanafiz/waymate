@@ -346,18 +346,7 @@ The assessment's example tools are all still there, as jobs:
 | `compute_route`, `estimate_stop_duration` | Code inside `update_trip`, so the AI can't forget them |
 | `save_trip` | The Start button. Only the person can start a trip |
 
-### What I learned
-
-| Takeaway | What taught me |
-| --- | --- |
-| **Design tools around the person's job, not the steps in the code** | The first six tools copied the steps. The two now copy the job: find a place, save the trip |
-| **Don't ask the AI for what code already knows** | `reply` had five fields to fill in. Mate once offered Avalon Mall under the gas station question |
-| **Put each instruction where it is needed** | At its peak, the AI read 2,370 words in every round, whatever the person had asked |
-| **Make a wrong call impossible before you write an error message for it** | I looked closely at four refused replies. Mate asked the person properly after only one |
-| **Check that it is the person's answer, not only a valid one** | The person typed 11:30 pm and Mate saved 4:30 pm the next day. Both are valid times |
-| **Say the default, then let the person correct it** | 15 minutes at a stop looked like a fact, but it was a guess |
-| **Remove rules built for one example** | My rule for a food court inside a mall did not work for an airport |
-| **Read real chats before you redesign** | All 19 scripted cases passed while real chats still had these mistakes |
+[Section 11](#11-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
 
 ## 7. Safety and trust
 
@@ -516,7 +505,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Login is a stub | Every visitor is the same demo user |
 | Nothing expires by itself | Chats and drafts stay until the person deletes them |
 | A plan for another day | It is lost when the page reloads, and Start always means now |
-| Google picks the order | A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works |
+| Google picks the order | A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
 | Two choices, one answered | Code forgets the open one after a message, so Mate has to notice it in the chat |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
 | No live traffic by default | `ROUTE_TRAFFIC` turns it on, but those routes cost more |
@@ -530,6 +519,98 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 3. Add opening hours and fuel types. "Is it open?" is a driver's first question, and today Mate says it doesn't know.
 4. Use more of Google's own filters: `includedType` for the kind of place, nearest first, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
 5. Let Mate change a trip that has already started.
+
+## 11. What I learned
+
+I went back over the chats, bugs and fixes from rebuilding Mate on December 24 and 25. The same few mistakes kept coming back in new forms, so this section groups them into patterns. Each one has a real example, the fix, and the eval score where there is one. "3 of 5" means that 3 of 5 runs passed. Scores are from Gemini unless the row says GPT, and most of them are small samples.
+
+### Bug patterns
+
+**1. The AI closes an open question instead of asking it.** When a tool says something is wrong, the AI may take the quickest way to make the problem go away.
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| "Arrive before 4:30 pm", sent at 5:49 pm | Mate deleted the deadline and didn't say so. Once code blocked that, it moved the deadline to the next day | Code refuses any change to a time that has passed until the person answers | Unit test only |
+| "Get me to Avalon Mall in 10 minutes", a 40-minute drive | `next` said "offer to drop a stop or change the time", so Mate removed the deadline itself | `next` says "ask what they want to change" | Deadline deleted in 3 of 7 runs before, 0 of 3 after |
+| The person typed 11:30 pm | Mate saved 4:30 pm the next day. Both are valid times | Code compares the time with the exact ones in the message, and refuses another | Unit test only |
+| "Add Village Mall as destination" | Avalon Mall left the trip without a word | Code compares the trip before and after, and `next` names what is gone by its id | Unit test only |
+
+**2. One bad field throws away the good ones.**
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| "Avalon Mall, stop for fuel, before 1 pm", sent at 2:05 pm | Mate picked a gas station itself. Code refused the whole save, so the mall and the passed time were lost too, and nobody heard about 1 pm | If the person has to answer, code saves the rest and asks. If the AI made a mistake, code refuses the whole call and the AI tries again | Case 11: 0 of 4, then 3 of 4 |
+
+**3. My own words cause the mistake.** The AI follows an example or a single verb more closely than I expected.
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| "In 10 minutes" was saved as the time to leave | The example "in 45 minutes" stood only under `leaveAt`. Describing both fields did not help | I moved the example to `arriveBy` | Case 4: 0 of 10, then 4 of 5 |
+| "MUN Chapel, then Bazar SuperStore, then back home": the chapel became the destination | No field said what a destination is, or that "home" can be searched | Both are in the field notes now, and code lets no other place take the spot of "home" | Case 13: 0 of 5, then 5 of 5 |
+| "Avoid the highway": Mate said the trip avoids it | `next` said "the app cannot check or do" this, and Mate read it as "cannot check" | `next` adds "so the trip may not match it" | GPT: false in 2 of 2 runs, then 0 of 3 |
+| "I don't know how quiet coffee shops are" | Mate copied a sentence of the prompt almost word for word | The sentence is gone. See the next pattern | |
+
+**4. Advice given too early is forgotten.** In these runs, the AI mostly acted on the last thing it read.
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| "Find a quiet coffee shop" | The prompt told Mate to say what it can't know, and it never did | The AI passes "quiet" in `otherWishes`, and `next` tells it to say so at that moment | Prompt alone: 0 of 6. With the field, GPT: 6 of 6 |
+| Two gas stations found, and 1 pm has passed | "Do not list them" came with the search. The save came after it and spoke only of the time | The save repeats every choice that is still open | GPT, case 11: 0 of 5, then 5 of 5. It missed once more in the full run |
+
+**5. Two owners for one thing.** When two places can say the same thing, they repeat or contradict each other.
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| "Which fuel station?" showed twice | The `reply` tool had one field for the words and another for the question | Only the words ask. The card shows a label and the choices | |
+| Avalon Mall was offered under the gas station question | The AI had to say which question each place belongs to, which code already knew | Code builds the card from its own searches | |
+| Mate could send words or the trip card, never both | Two tools could end a turn | The words end the turn, and code adds the card | 6 of agent-7's 7 wrong answers |
+
+**6. A rule built from one example.** It fixes that chat and breaks on the next one.
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| Mate asked "Which Avalon Mall?" because its food court counted as a second mall | I dropped places nearby whose name contains the mall's full name. At the airport that failed, and a car rental was offered | One general rule instead: the answer is clear when there is one place, or when only the first has exactly the name they said. "Airport" can still offer a car rental | |
+| "Home" as the destination | The rule missed "home" as the start or a stop, and the trip card showed without it | One check covers all three | Unit test only |
+| "Current location" as the start | The rule for "home" caught it too, so Mate asked for an address the app already had | CONTEXT says the trip starts where they are, and code answers that search itself | GPT, case 10: stuck in 7 of 9 runs, then 0 of 6 |
+
+**7. A passing test hides the bug.**
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| Fuel and coffee "on the way" | They were searched around the person, not along the route. The fake map could not tell the difference | Code runs the searches in the right order, and the case checks for a search along the route | All 5 runs had passed while it was wrong |
+| Location off | The card asked for the destination again, although they had named it | Mate asks only for the start first, and case 6 checks that | It had passed while it was wrong |
+| GPT's first run of agent-9 | The "current location" bug was already in the code | I repeat the risky cases five times | 19 of 19, then 17 of 19 in the next run |
+| Chat failed on my own computer | My database was missing a column, and no test runs on an old database | `npm run dev` updates the database first | |
+
+**8. A guess looks like a fact.**
+
+| Example | What went wrong | Fix | Eval |
+| --- | --- | --- | --- |
+| 15 minutes at each stop | Mate planned with it and never said it was a guess | Code marks it `isEstimate`, and `next` says "ask if that is right" | Unit test only |
+
+### Refactoring patterns
+
+| Pattern | Before | After |
+| --- | --- | --- |
+| **Design tools around the person's job, not the steps in the code** | Six tools that copied the steps | Two that copy the job: find a place, save the trip |
+| **Don't ask the AI for what code already knows** | `reply` had five fields to fill in | Code builds every card from the trip and the searches |
+| **Put each instruction where it is needed** | At its peak, the AI read 2,370 words in every round | 411 words, and `next` says the rest only when it is true |
+| **One rule in place of many cases** | Six time fields, with special cases for today, for vague times and for "in N minutes" | Two fields in the person's words, and one rule: the time must be exact and still ahead |
+| **One place that knows** | Three places in the code described the trip | One function describes it for the AI and the card. One list of what is missing feeds both `next` and the card |
+| **Make a wrong call impossible before you write an error for it** | Code refused `reply` when a question was still open. In the four refusals I looked at, Mate asked properly after only one | There is no `reply` to refuse |
+| **Store facts, recompute checks** | A saved check can go out of date | The trip is saved. "4:30 PM has passed" is worked out again for every message |
+| **Delete what no real chat needs** | "The same call failing twice ends the message" ended a real chat after 2 of its 6 rounds | It is gone. Three limits remain: rounds, map calls and time |
+
+Together these took the agent from 1,753 lines of code to 1,131, and its tests from 1,764 lines to 561.
+
+### How I fix a bug in Mate now
+
+1. **Read the real chat, call by call.** All 19 scripted cases passed while real chats still had these mistakes.
+2. **Find the first wrong step, not the last one.** In case 11, the missing question came from a save that code had refused one step earlier.
+3. **Decide who should have stopped it.** If there is one right answer, code decides. If only the person knows, Mate asks. If it depends on what a sentence means, the field's note has to be clearer.
+4. **Check the fix against the design.** My first idea for case 13 was to search for stops around the start when the destination isn't known. It would have broken the rule that stops are found along the route, so I dropped it.
+5. **Change one thing on a copy, and run that case five times.** Case 13 took four tries: 1 of 5, 2 of 5, 2 of 5, then 5 of 5.
+6. **Run every case again before quoting a score.** A new wording can change a case nobody was looking at.
 
 ## Appendix A. The two tools and the answer
 
