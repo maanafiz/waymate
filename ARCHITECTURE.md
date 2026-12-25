@@ -1203,8 +1203,9 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| State of the trip | `next` |
+| What happened | What the model reads |
 | --- | --- |
+| **The call worked: read in `next`** | |
 | No start, and their location is off | `Their location is off. Ask where they start.` The destination<br/>waits, because there is nowhere to search around yet |
 | No destination | `Ask where they want to go.` |
 | A place is "home" or the like, and its<br/>spot is not asked for above | `The stop is a place only they know. Ask for its address.` |
@@ -1217,6 +1218,13 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 | A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
 | They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
 | None of these | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
+| **It was refused: read in `error`** | |
+| An id nobody gave out | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
+| An id from a search in the same round,<br/>before the model has read its result | `You have not read the result with "p7" yet. Use the id after you`<br/>`have.` |
+| No road goes there | `No road reaches this trip, so it was not saved. Ask for another`<br/>`place.` |
+| A stop is there twice | `A stop is listed twice. List each place once.` |
+| It sends a time the driver did not say | `Their message says 11:30 PM. Send that.` |
+| It moves or removes a time that has<br/>passed | `Only the person can change arriveBy now. Ask them.` |
 
 </div>
 
@@ -1323,21 +1331,6 @@ How a time is read, on a Thursday at 2:05 pm:
 </div>
 
 If the driver has to answer, code saves the rest and asks, so a question never loses the other things they said. If the model made a mistake, code refuses the whole call and the model tries again. A trip no road reaches is never saved.
-
-When it says no, the model reads one of these:
-
-<div align="center">
-
-| When | Words |
-| --- | --- |
-| An id nobody gave out | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
-| An id from a search in the same round,<br/>before the model has read its result | `You have not read the result with "p7" yet. Use the id after you`<br/>`have.` |
-| No road goes there | `No road reaches this trip, so it was not saved. Ask for another`<br/>`place.` |
-| A stop is there twice | `A stop is listed twice. List each place once.` |
-| It sends a time the driver did not say | `Their message says 11:30 PM. Send that.` |
-| It moves or removes a time that has<br/>passed | `Only the person can change arriveBy now. Ask them.` |
-
-</div>
 
 The driver starts the trip, never the model.
 
