@@ -50,20 +50,19 @@ it('times out, or stops when the person leaves, and says where they were going',
   assert.deepEqual([slow, left].map((a) => a.state.runs[0].outcome), ['timeout', 'cancelled'])
 })
 
-it('tries the map service twice, then tells the model', async () => {
-  let failures = 0
-  const down = (times: number) => ({
+it('asks the map service once and tells the model when it fails: the provider does the retrying', async () => {
+  let calls = 0
+  const down = {
     ...fakePlaces(find).provider,
-    searchPlaces: async () => (failures++ < times ? Promise.reject(new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)) : malls),
-  })
-  for (const [times, expected] of [[1, undefined], [2, /map service is not answering/]] as const) {
-    failures = 0
-    const { llm, requests } = scriptedLlm(does(search('Avalon Mall', 'destination')), says('Done.'))
-    await testAgent({ llm, places: down(times) }).chat('go')
-    const [{ error }] = results(requests[1].messages)
-    if (expected) assert.match(error, expected)
-    else assert.equal(error, undefined)
+    searchPlaces: async () => {
+      calls++
+      throw new UpstreamError(503, 'PROVIDER_UNAVAILABLE', true)
+    },
   }
+  const { llm, requests } = scriptedLlm(does(search('Avalon Mall', 'destination')), says('Done.'))
+  await testAgent({ llm, places: down }).chat('go')
+  assert.match(results(requests[1].messages)[0].error, /map service is not answering/)
+  assert.equal(calls, 1)
 })
 
 it('saves nothing when the turn fails, and never mixes two people', async () => {
