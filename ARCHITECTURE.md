@@ -512,58 +512,6 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-#### The AI picks for the driver
-
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
-flowchart TB
-  subgraph M1["<b>Driver: 'Avalon Mall by 5:30, stop for gas', at 2:05 pm</b>"]
-    direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm,<br/>stop at <b>p2 ✗</b><br/>out: p2 blocked, the rest saved<br/><b>next: ask which gas station</b>"]
-    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
-    V1["<b>Driver sees</b><br/><br/>'Two gas stations are<br/>on your way. Which one?'<br/><b>+ Irving or Esso, to tap</b>"]
-    T11 --> T12 --> T13 --> S1 --> V1
-  end
-
-  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
-  classDef blocked fill:#EF9A9A,stroke:#B71C1C,stroke-width:3px,color:#4A0000
-  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
-  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  class T11,T12 tool
-  class T13 blocked
-  class S1 data
-  class V1 screen
-  style M1 fill:#FAFAFA,stroke:#BDBDBD
-```
-
-#### The AI invents a field
-
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
-flowchart TB
-  subgraph M1["<b>Driver: 'Avalon Mall, avoid the highway', at 2:05 pm</b>"]
-    direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, <b>avoidHighways ✗</b><br/>out: blocked<br/><b>error: unrecognized key<br/>avoidHighways</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, otherWishes:<br/>avoid the highway<br/>out: arrives 2:23 PM<br/><b>next: say the app cannot do that</b>"]
-    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
-    V1["<b>Driver sees</b><br/><br/>'You would arrive at 2:23 PM,<br/>but I cannot avoid<br/>the highway.'<br/><b>+ Trip card</b>"]
-    T11 --> T12 --> T13 --> S1 --> V1
-  end
-
-  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
-  classDef blocked fill:#EF9A9A,stroke:#B71C1C,stroke-width:3px,color:#4A0000
-  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
-  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  class T11,T13 tool
-  class T12 blocked
-  class S1 data
-  class V1 screen
-  style M1 fill:#FAFAFA,stroke:#BDBDBD
-```
-
 #### The AI calls a tool that does not exist
 
 ```mermaid
@@ -614,6 +562,8 @@ flowchart TB
   class V1 screen
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
+
+[Appendix A4](#a4-more-examples-of-how-code-validates-the-ai) has two more: the AI picks for the driver, and the AI invents a field.
 
 A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#10-how-i-know-it-works) covers part of that.
 
@@ -865,7 +815,7 @@ The LLM can still tell roughly where the driver is, because it sees nearby place
 
 **What could go wrong**
 
-[How code validates the AI](#how-code-validates-the-ai) shows what happens when the model makes up a place, changes a time or picks for the driver. These are the other risks:
+[How code validates the AI](#how-code-validates-the-ai) shows what happens when the model makes up a place, changes a time or calls a tool that does not exist. These are the other risks:
 
 | Risk | What stops it |
 | --- | --- |
@@ -1095,7 +1045,7 @@ Together these took the agent from 1,753 lines of code to 1,131, and its tests f
 
 ## Appendix A. The two tools and the answer
 
-The model picks a tool and fills in its input. Everything after that is code. A1 and A2 show what happens inside each tool, and A3 is how the answer gets its card. In the diagrams, orange marks the model and its tools, and green marks my code.
+The model picks a tool and fills in its input. Everything after that is code. A1 and A2 show what happens inside each tool, A3 is how the answer gets its card, and A4 has more examples. In the diagrams, orange marks the model and its tools, and green marks my code.
 
 The examples use the same conversation as section 4: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
@@ -1517,3 +1467,59 @@ flowchart TD
 | Trip ready? | Nothing is open, and the trip has a start and a destination |
 
 </div>
+
+### A4. More examples of how code validates the AI
+
+These belong with the examples in [section 5](#how-code-validates-the-ai), and the colours mean the same.
+
+#### The AI picks for the driver
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
+flowchart TB
+  subgraph M1["<b>Driver: 'Avalon Mall by 5:30, stop for gas', at 2:05 pm</b>"]
+    direction LR
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm,<br/>stop at <b>p2 ✗</b><br/>out: p2 blocked, the rest saved<br/><b>next: ask which gas station</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    V1["<b>Driver sees</b><br/><br/>'Two gas stations are<br/>on your way. Which one?'<br/><b>+ Irving or Esso, to tap</b>"]
+    T11 --> T12 --> T13 --> S1 --> V1
+  end
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef blocked fill:#EF9A9A,stroke:#B71C1C,stroke-width:3px,color:#4A0000
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class T11,T12 tool
+  class T13 blocked
+  class S1 data
+  class V1 screen
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+```
+
+#### The AI invents a field
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
+flowchart TB
+  subgraph M1["<b>Driver: 'Avalon Mall, avoid the highway', at 2:05 pm</b>"]
+    direction LR
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p1, <b>avoidHighways ✗</b><br/>out: blocked<br/><b>error: unrecognized key<br/>avoidHighways</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p1, otherWishes:<br/>avoid the highway<br/>out: arrives 2:23 PM<br/><b>next: say the app cannot do that</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
+    V1["<b>Driver sees</b><br/><br/>'You would arrive at 2:23 PM,<br/>but I cannot avoid<br/>the highway.'<br/><b>+ Trip card</b>"]
+    T11 --> T12 --> T13 --> S1 --> V1
+  end
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef blocked fill:#EF9A9A,stroke:#B71C1C,stroke-width:3px,color:#4A0000
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
+  class T11,T13 tool
+  class T12 blocked
+  class S1 data
+  class V1 screen
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+```
