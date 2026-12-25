@@ -332,7 +332,7 @@ flowchart LR
 | agent-6 | 4: `reply` replaced `ask_user` | 1,294 | Mate had promised cards it never showed. I forced a tool call in every round, which treated the symptom |
 | agent-7 | 4 | 1,326 | It passed 78 of 95 test runs. In 6 of its 7 wrong answers, Mate could send words or the trip card, but not both |
 | agent-8 | 3: code adds the trip card | 435 | In real chats, the question card was still a problem: code refused `reply` in 5 of 21 turns |
-| agent-9 | 2: `search_places`, `update_trip` | 257 | Code already knows what is open, so it can build that card too |
+| agent-9 | 2: `search_places`, `update_trip` | 269 | Code already knows what is open, so it can build that card too |
 
 The word count covers the prompt, the tool descriptions and the notes on each field.
 
