@@ -51,7 +51,7 @@ export async function planTrip(turn: Turn, before = turn.trip, notChosen: string
     ...needs.map((n) => n.ask),
     ...(notChosen.length ? [`${notChosen.join(', ')}: not saved, because the person has not chosen yet. Ask which one, and do not list them.`] : []),
     ...(dropped.length ? [`${dropped.join(', ')}: no longer in the trip. Say so.`] : []),
-    ...(late ? [`They would be ${late} minutes late. Say so, and offer to drop a stop or change the time.`] : []),
+    ...(late ? [`They would be ${late} minutes late. Say so, and ask what they want to change.`] : []),
     ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),
   ]
 

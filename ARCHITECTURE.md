@@ -723,7 +723,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 | A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
 | A place the person has not chosen | `p2: not saved, because the person has not chosen yet. Ask which one, and do not list them.` |
 | A place is gone since the last save | `p1: no longer in the trip. Say so.` |
-| They would be late | `They would be 25 minutes late. Say so, and offer to drop a stop or change the time.` |
+| They would be late | `They would be 25 minutes late. Say so, and ask what they want to change.` |
 | A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is right.` |
 | None of these | `Nothing is missing. The app shows the trip card once every choice is made.` |
 
