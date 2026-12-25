@@ -1038,8 +1038,9 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| What code found | `next` |
+| What happened | What the model reads |
 | --- | --- |
+| **The call worked: read in `next`** | |
 | One clear place | `Save it with update_trip.` |
 | Several | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
 | Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and`<br/>`ask if they want it.` |
@@ -1047,8 +1048,16 @@ Find real places for one part of the trip. Stops are found along the route.
 | Not searched: a place only they know,<br/>like "home" or "mom's house". Also<br/>"here", unless it is the start and<br/>their location is on | `They named a place only they know, like home. Ask for that`<br/>`address only: the other places can wait.` |
 | Not searched: "current location" or<br/>"here" as the start, with their<br/>location on | `The app knows where they are. Send startId as null.` |
 | They want something else, like<br/>"quiet". Added after the text above | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
+| **It was refused or failed: read in `error`** | |
+| The destination is not clear. The<br/>start has the same words | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
+| No location and no start | `Nowhere to search around: their location is off and there is no`<br/>`start. Ask where they start.` |
+| No road from the start to the<br/>destination | `No road reaches that place. Ask for another one.` |
+| The 12 map calls are used up | `No map calls are left for this message. Answer with what you`<br/>`have.` |
+| Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
 
 </div>
+
+A field that is missing, misspelled or out of range is refused by both tools, and the model reads which one.
 
 **Architecture**
 
@@ -1133,22 +1142,6 @@ flowchart TD
 | How clear is it? | Clear when there is one place, or when only the first one has<br/>exactly the name they said. "Avalon Mall" is clear. "Gas<br/>station" is not, so the driver picks |
 
 </div>
-
-When it says no, the model reads one of these:
-
-<div align="center">
-
-| When | Words |
-| --- | --- |
-| The destination is not clear. The<br/>start has the same words | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
-| No location and no start | `Nowhere to search around: their location is off and there is no`<br/>`start. Ask where they start.` |
-| No road from the start to the<br/>destination | `No road reaches that place. Ask for another one.` |
-| The 12 map calls are used up | `No map calls are left for this message. Answer with what you`<br/>`have.` |
-| Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
-
-</div>
-
-A field that is missing, misspelled or out of range is refused by both tools, and the model reads which one.
 
 ### A2. update_trip: save the trip, then check it
 
