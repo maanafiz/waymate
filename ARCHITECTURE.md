@@ -110,9 +110,10 @@ flowchart TB
 
 ## 4. Agent architecture
 
-Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, and green marks what my code does.
+Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, green marks what my code does, and pink marks stored data.
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 22, "nodeSpacing": 25}}}%%
 flowchart LR
   Screen["Chat screen"]
   subgraph AgentModule["Agent module"]
@@ -126,18 +127,20 @@ flowchart LR
       direction TB
       Ids["Place lookup"] ~~~ Time["Time parser"] ~~~ Trip["Trip check"] ~~~ Open["Question card"] ~~~ Maps["Map calls"]
     end
+    State["<b>Trip state</b><br/><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy"]
   end
   Model["LLM<br/>Gemini or OpenAI"]
   DB[("PostgreSQL<br/>trip drafts, chat, run log")]
   Google["Google Maps<br/>Places and Routes"]
 
-  Screen <-- "in: message<br/>out: words and a card" --> Turn
+  Screen <-- "in: message<br/>out: words, card" --> Turn
   DB <-- "load, save, log" --> Turn
   Turn --> Loop
-  Model <-- "out: prompt, CONTEXT,<br/>tool results<br/>back: tool calls or words" --> Loop
+  Model <-- "out: prompt,<br/>CONTEXT, results<br/>back: tool calls<br/>or words" --> Loop
   Loop --> Tools
   Tools --> Code
-  Turn -- "saved trip,<br/>what is still open" --> Code
+  Turn -- "saved trip,<br/>what is open" --> Code
+  Code <-- "reads,<br/>updates" --> State
   Code --> Google
 
   classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -148,7 +151,7 @@ flowchart LR
   class Screen screen
   class Model,Search,Update ai
   class Turn,Loop,Ids,Time,Trip,Open,Maps code
-  class DB data
+  class DB,State data
   class Google google
   style AgentModule fill:#FAFAFA,stroke:#9E9E9E
   style Tools fill:#FFF8EE,stroke:#E65100
@@ -169,6 +172,7 @@ flowchart LR
 | Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
 | Question card | Builds the card for what the driver still has to tap or type |
 | Map calls | The agent's only way to Google: at most 12 calls a message,<br/>and no route it already has. The Google adapter does the retrying,<br/>and its retries don't count towards the 12 |
+| Trip state | The trip being planned. It is loaded when a message arrives, only `update_trip`<br/>changes it, and it is saved once Mate has answered |
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
 | Google Maps | Finds places and works out routes, through the Place and Route adapters |
