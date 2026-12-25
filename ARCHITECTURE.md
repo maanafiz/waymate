@@ -214,7 +214,7 @@ Code writes `next` from what the search found or what the trip still needs, so t
 
 Each tool's arguments are defined as a zod schema. Zod is a TypeScript library that describes the shape of data and checks it while the app runs. The model gets the same definition as JSON Schema. Zod also checks the chat request from the browser and the answer that goes back. An answer can hold text, choices to tap or type, and the trip card.
 
-Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. `next` names a place only by its id, because a name from outside could hold orders.
+Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
 The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) shows how each tool works inside.
 
@@ -251,14 +251,16 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| Field | Meaning |
-| --- | --- |
-| `next` | What to do with these places. The table below has every text |
-| `places` | Up to 5 places, or just the one when the answer is clear |
-| `places[].id` | A short id such as `p2`. The model uses it in `update_trip` |
-| `places[].name`, `address` | From Google |
-| `places[].straightLineKm` | Straight-line distance from the trip's start, or from the<br/>driver. Left out when neither is known |
-| `places[].wheelchairParking`,<br/>`temporarilyClosed` | Only there when `true` |
+| Field | Example value | Description |
+| --- | --- | --- |
+| `next` | `"Save it with update_trip."` | What to do with these places.<br/>The table below has every text |
+| `places` | A list | Up to 5 places, or just the one<br/>when the answer is clear |
+| `places[].id` | `"p2"` | A short id, used in `update_trip` |
+| `places[].name` | `"Irving"` | From Google |
+| `places[].address` | `"120 Topsail Rd"` | From Google |
+| `places[].straightLineKm` | `3` | Straight-line distance from the trip's start,<br/>or from the driver. Left out when neither is known |
+| `places[].wheelchairParking` | `true` | Only there when Google confirms it |
+| `places[].temporarilyClosed` | `true` | Only there when it is closed for now |
 
 </div>
 
@@ -335,14 +337,20 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| Field | Meaning |
-| --- | --- |
-| `start` | The place, `"where they are"`, or `"not set"` when their<br/>location is off |
-| `destination` | The place, when set |
-| `stops` | Each with `id`, `name` and `minutes`. `isEstimate` marks the 15<br/>minutes code uses when they did not say |
-| `leaveAt`, `arriveBy` | The time as code read it, with the day when it is not today |
-| `drive` | `driveMinutes`, `km`, `totalMinutes` with the stops, and<br/>`arrives`. With a deadline, also `leaveBy`, or `lateMinutes`<br/>when they can't make it, or `spareMinutes` when they chose when<br/>to leave |
-| `next` | A list of what to do next. The table below has every text |
+| Field | Example value | Description |
+| --- | --- | --- |
+| `start` | `"where they are"` | Or the place, or `"not set"` when<br/>their location is off |
+| `destination` | `{"id":"p1","name":"Avalon Mall"}` | Only there when set |
+| `stops[]` | `{"id":"p2","name":"Irving",`<br/>`"minutes":15,"isEstimate":true}` | `isEstimate` marks the 15 minutes code<br/>uses when they did not say |
+| `leaveAt`, `arriveBy` | `"5:30 PM"` | The time as code read it, with the day<br/>when it is not today |
+| `drive.driveMinutes`, `drive.km` | `18`, `7.4` | The drive alone |
+| `drive.totalMinutes` | `33` | The drive and the stops |
+| `drive.arrives` | `"5:30 PM"` | When they get there |
+| `drive.leaveBy` | `"4:57 PM"` | With a deadline: the latest they can leave |
+| `drive.lateMinutes` | `25` | With a deadline they can't make |
+| `drive.spareMinutes` | `20` | With a deadline, when they chose<br/>when to leave |
+| `drive` | `"not known: the map service`<br/>`is not answering"` | In place of the rows above, when Google fails |
+| `next` | `["Ask where they want to go."]` | A list of what to do next.<br/>The table below has every text |
 
 </div>
 
