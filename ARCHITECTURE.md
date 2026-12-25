@@ -251,16 +251,16 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| Field | Example value | Description |
-| --- | --- | --- |
-| `next` | `"Save it with update_trip."` | What to do with these places.<br/>The table below has every text |
-| `places` | A list | Up to 5 places, or just the one<br/>when the answer is clear |
-| `places[].id` | `"p2"` | A short id, used in `update_trip` |
-| `places[].name` | `"Irving"` | From Google |
-| `places[].address` | `"120 Topsail Rd"` | From Google |
-| `places[].straightLineKm` | `3` | Straight-line distance from the trip's start,<br/>or from the driver. Left out when neither is known |
-| `places[].wheelchairParking` | `true` | Only there when Google confirms it |
-| `places[].temporarilyClosed` | `true` | Only there when it is closed for now |
+| Field | Example value |
+| --- | --- |
+| `next` | `"Save it with update_trip."` |
+| `places` | A list of up to 5 |
+| `places[].id` | `"p2"` |
+| `places[].name` | `"Irving"` |
+| `places[].address` | `"120 Topsail Rd"` |
+| `places[].straightLineKm` | `3` |
+| `places[].wheelchairParking` | `true` |
+| `places[].temporarilyClosed` | `true` |
 
 </div>
 
@@ -337,20 +337,20 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| Field | Example value | Description |
-| --- | --- | --- |
-| `start` | `"where they are"` | Or the place, or `"not set"` when<br/>their location is off |
-| `destination` | `{"id":"p1","name":"Avalon Mall"}` | Only there when set |
-| `stops[]` | `{"id":"p2","name":"Irving",`<br/>`"minutes":15,"isEstimate":true}` | `isEstimate` marks the 15 minutes code<br/>uses when they did not say |
-| `leaveAt`, `arriveBy` | `"5:30 PM"` | The time as code read it, with the day<br/>when it is not today |
-| `drive.driveMinutes`, `drive.km` | `18`, `7.4` | The drive alone |
-| `drive.totalMinutes` | `33` | The drive and the stops |
-| `drive.arrives` | `"5:30 PM"` | When they get there |
-| `drive.leaveBy` | `"4:57 PM"` | With a deadline: the latest they can leave |
-| `drive.lateMinutes` | `25` | With a deadline they can't make |
-| `drive.spareMinutes` | `20` | With a deadline, when they chose<br/>when to leave |
-| `drive` | `"not known: the map service`<br/>`is not answering"` | In place of the rows above, when Google fails |
-| `next` | `["Ask where they want to go."]` | A list of what to do next.<br/>The table below has every text |
+| Field | Example value |
+| --- | --- |
+| `start` | `"where they are"` |
+| `destination` | `{"id":"p1","name":"Avalon Mall"}` |
+| `stops[]` | `{"id":"p2","name":"Irving",`<br/>`"minutes":15,"isEstimate":true}` |
+| `leaveAt`, `arriveBy` | `"5:30 PM"` |
+| `drive.driveMinutes`, `drive.km` | `18`, `7.4` |
+| `drive.totalMinutes` | `33` |
+| `drive.arrives` | `"5:30 PM"` |
+| `drive.leaveBy` | `"4:57 PM"` |
+| `drive.lateMinutes` | `25` |
+| `drive.spareMinutes` | `20` |
+| `drive` | `"not known: the map service`<br/>`is not answering"` |
+| `next` | `["Ask where they want to go."]` |
 
 </div>
 
