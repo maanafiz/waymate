@@ -168,35 +168,43 @@ flowchart LR
   style Code fill:#F3F8F6,stroke:#0B5E48
 ```
 
-| Block | What it does | Code |
-| --- | --- | --- |
-| Chat screen | Sends the message, the local time, the location if it is shared, any place tapped on the last card, and up to 10 places Mate found earlier. Shows the words and the card that come back | `frontend/src/components/chat/` |
-| **Agent module** | | |
-| One message | Runs one `POST /api/chat` (SSE). It loads the last 10 messages and the draft, and checks the saved trip if there is one. Then it runs the loop, saves the draft and the chat, and logs the run. Only answered messages are saved. It also stops a message that takes over 25 seconds | `agent.routes`, `agent.service`, `turn` |
-| Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call. The turn ends when the model answers in words | `agent.loop`, `agent.prompts` |
-| Two tools | One file each. Every call is checked against its schema, and an unknown field is refused. Appendix A has the detail | `tools/` |
-| Place ids | Gives places short ids (p1, p2) for one message, so the model never sees coordinates | `placeRegistry` |
-| Time reader | Turns the driver's words into one exact moment, and a moment back into words for the model | `time` |
-| Trip check | Checks the whole trip: its route, its times and what is still missing. Writes `next` for `update_trip`, and builds the trip card | `trip`, `tripTimes` |
-| Open choices | Builds the card for what the driver still has to tap or type | `questions` |
-| Map calls | The agent's only way to Google: at most 12 calls a message, one retry a call, and no route it already has. The Google adapter also retries once inside each call, and those retries don't count towards the 12 | `maps` |
-| **Outside the module** | | |
-| LLM | Picks the next tool call, or answers in words. The adapter gives each model call 10 seconds to start and 30 to finish | `providers/gemini`, `providers/openai` |
-| Google Maps | Finds places and works out routes, through the Place and Route adapters | `providers/google` |
-| PostgreSQL | The draft is a `trips` row with status `draft`, reached through an interface in `shared/`. `chat_messages` holds the conversation, and `agent_runs` holds counts for each message, never text | `shared/tripDraft`, `conversationStore`, `runLog` |
+<div align="center">
+
+| Block | What it does |
+| --- | --- |
+| Chat screen | Sends the message, the local time, the location if it is shared,<br/>the places tapped on the last card, and up to 10 places Mate found earlier.<br/>Shows the words and the card that come back |
+| **Agent module** | |
+| One message | Loads the last 10 messages and the draft, and checks the saved trip.<br/>Runs the loop, then saves the draft and the chat, and logs the run.<br/>Saves only answered messages, and stops after 25 seconds |
+| Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call.<br/>The turn ends when the model answers in words |
+| Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>Appendix A has the detail |
+| Place ids | Gives places short ids (p1, p2) for one message,<br/>so the model never sees coordinates |
+| Time reader | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
+| Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
+| Open choices | Builds the card for what the driver still has to tap or type |
+| Map calls | The agent's only way to Google: at most 12 calls a message, one retry a call,<br/>and no route it already has. The Google adapter also retries once inside<br/>each call, and those retries don't count towards the 12 |
+| **Outside the module** | |
+| LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
+| Google Maps | Finds places and works out routes, through the Place and Route adapters |
+| PostgreSQL | Keeps the draft (a `trips` row with status `draft`), the chat,<br/>and a run log with counts for each message, never text |
+
+</div>
 
 ### Model, prompt and tools
 
 One setting, `AI_PROVIDER`, picks the vendor. Both use the same output limit and a low reasoning setting. The table shows what each one gets, and section 8 covers deadlines and retries.
 
+<div align="center">
+
 | Setting | Gemini (default) | OpenAI |
 | --- | --- | --- |
-| Model | gemini-3.5-flash-lite (`GEMINI_MODEL`) | gpt-6-luna (`OPENAI_MODEL`) |
-| API | Gemini API, streamed | Responses API, streamed, not asked to store the response (`store: false`) |
-| Tool use | The model chooses: a tool call or words | The model chooses: a tool call or words |
+| Model | gemini-3.5-flash-lite<br/>(`GEMINI_MODEL`) | gpt-6-luna<br/>(`OPENAI_MODEL`) |
+| API | Gemini API, streamed | Responses API, streamed, not asked<br/>to store the response (`store: false`) |
+| Tool use | The model chooses:<br/>a tool call or words | The model chooses:<br/>a tool call or words |
 | Reasoning | Thinking level low | Reasoning effort low |
 | Max output tokens | 1,000 | 1,000 |
 | Temperature | Not set (vendor default) | Not set (vendor default) |
+
+</div>
 
 In plain terms, the low reasoning setting asks the model to keep its thinking step short. Max output tokens caps how much the model can write in one answer (a token is a short piece of a word). Temperature controls how much randomness goes into the model's output, and I leave it at each vendor's default.
 
@@ -220,20 +228,28 @@ You are Mate, the trip planner in Waymate, a driving app. You plan one drive: a 
 
 The prompt stays short because each instruction sits where the model needs it:
 
+<div align="center">
+
 | When the model needs to know it | Where it goes |
 | --- | --- |
 | Always | The prompt |
 | Before a call, to fill in the fields | The tool's description |
 | After a call, to know what to do next | The tool's result, in one field called `next` |
 
+</div>
+
 Code writes `next` from what the search found or what the trip still needs, so the model only reads the case it is in. A refused call returns `error` instead, which says what to do. On later turns the model sees Mate's earlier words, but never old tool results.
 
 Each tool's arguments are defined as a zod schema. Zod is a TypeScript library that describes the shape of data and checks it while the app runs. The model gets the same definition as JSON Schema. Zod also checks the chat request from the browser and the answer that goes back. An answer can hold text, choices to tap or type, and the trip card.
 
+<div align="center">
+
 | Tool | What the model sends | What code does |
 | --- | --- | --- |
-| `search_places` | The name or kind of place, which part of the trip it is for, accessible parking if they asked, and anything else they want from it | Picks where to look, and returns up to 5 places with what to do next |
-| `update_trip` | Only what changes: start, destination, stops, times in the driver's words, and anything else they want from the trip. A change to the stops sends the full list | Checks everything, routes the trip, and returns the whole trip with its times and what to do next |
+| `search_places` | The name or kind of place, and which part<br/>of the trip it is for. Also accessible parking<br/>or anything else, if they asked | Picks where to look, and returns<br/>up to 5 places with what to do next |
+| `update_trip` | Only what changes: start, destination, stops,<br/>times in the driver's words, and anything else<br/>they want. Stops are sent as a full list | Checks everything, routes the trip,<br/>and returns the whole trip with its<br/>times and what to do next |
+
+</div>
 
 There is no tool for asking. Mate asks in plain words, and code puts the right card under them. [Appendix A](#appendix-a-the-two-tools-and-the-answer) has the detail: description, input, output, architecture and flowchart.
 
