@@ -249,22 +249,22 @@ Code checks the trip after every change, then tells the model what to do next. T
 flowchart TB
   subgraph M1["<b>1. Driver: 'Avalon Mall by 5:30, and stop for gas'</b>"]
     direction LR
-    A["<b>search_places</b><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    B["<b>search_places</b><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
-    C["<b>update_trip</b><br/>in: p1, arrive by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: ask which gas station</b>"]
-    S1["<b>Trip state</b><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    A["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    B["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
+    C["<b>Tool: update_trip</b><br/><br/>in: p1, arrive by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: ask which gas station</b>"]
+    S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     A --> B --> C --> S1
   end
   subgraph M2["<b>2. Driver taps Irving</b>"]
     direction LR
-    D["<b>update_trip</b><br/>in: stop at p2<br/>out: leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
-    S2["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+    D["<b>Tool: update_trip</b><br/><br/>in: stop at p2<br/>out: leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
+    S2["<b>Trip state</b><br/><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
     D --> S2
   end
   subgraph M3["<b>3. Driver: '10 minutes is enough'</b>"]
     direction LR
-    E["<b>update_trip</b><br/>in: stop at p2, 10 minutes<br/>out: leave by 5:02 PM<br/><b>next: nothing is missing</b>"]
-    S3["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (10 minutes) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+    E["<b>Tool: update_trip</b><br/><br/>in: stop at p2, 10 minutes<br/>out: leave by 5:02 PM<br/><b>next: nothing is missing</b>"]
+    S3["<b>Trip state</b><br/><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (10 minutes) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
     E --> S3
   end
   M1 --> M2 --> M3
