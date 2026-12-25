@@ -27,7 +27,7 @@ Each step takes one tap or a short reply, because the driver may be at the wheel
 Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map and for address lookups. Section 4 looks inside Mate, the agent module.
 
 ```mermaid
-flowchart LR
+flowchart TB
   Driver(["Driver"])
 
   subgraph FE["Frontend"]
@@ -37,13 +37,15 @@ flowchart LR
   subgraph BE["Backend"]
     Core["Shared core"]
     subgraph MOD["Feature modules"]
+      direction LR
       Agent["Mate agent (chat over SSE)"]
       Trips["Trips"]
       PR["Places and routing"]
+      Trips ~~~ PR
     end
     subgraph ADP["Provider adapters"]
-      direction TB
-      PlaceA["Place"] ~~~ RouteA["Route"] ~~~ LlmA["LLM"]
+      direction LR
+      LlmA["LLM"] ~~~ PlaceA["Place"] ~~~ RouteA["Route"]
     end
   end
 
@@ -52,16 +54,17 @@ flowchart LR
   end
 
   subgraph OUT["Outside services"]
-    Google["Google Maps Platform<br/>Places and Routes"]
+    direction LR
     LLM["LLM<br/>Gemini (default) or OpenAI"]
+    Google["Google Maps Platform<br/>Places and Routes"]
   end
 
-  Driver --> Web
+  Driver --> FE
   Web -- "REST and SSE" --> Core
-  Web -- "map, addresses (browser key)" --> Google
+  Web -- "map, addresses<br/>(browser key)" --> Google
   Core --> MOD
   Agent -. "trip drafts, via a shared port" .-> Trips
-  MOD --> DB
+  MOD ----> DATA
   MOD --> ADP
   ADP -- "server keys" ---> OUT
 
