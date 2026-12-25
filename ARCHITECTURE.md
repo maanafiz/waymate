@@ -449,7 +449,7 @@ Every message ends in an answer or a plain error, never in silence. A failed mes
 
 **What it costs**
 
-Agent-9 sends the model a little over a third of the text the older agents did. Its last row is the agent as it is now, with each case run once until the free limit stopped it.
+Agent-9 sends the model a little over a third of the text the older agents did. The last two rows are the agent as it is now, with each case run once. Google's free limit stopped Gemini's run part way.
 
 | Eval run | Agent | Median / p95 time | Tokens in / out | Cost a turn | Provider errors |
 | --- | --- | --- | --- | --- | --- |
@@ -458,9 +458,10 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 | gemini-3.5-flash-lite, 2026-12-24 | agent-7 | 8.6 s / 18.7 s | 7,801 / 92 | $0.0026 | 10 of 95 |
 | gemini-3.5-flash-lite, 2026-12-25 | agent-9, before its last fixes | 3.0 s / 10.9 s | 2,359 / 89 | $0.0009 | 17 of 95 |
 | gemini-3.5-flash-lite, 2026-12-25 | agent-9, as it is now | 6.8 s / 11.5 s | 2,924 / 97 | $0.0011 | 1 of 13 |
+| gpt-6-luna, 2026-12-25 | agent-9, as it is now | 1.7 s / 2.9 s | 2,807 / 112 | $0.0003 | 0 of 19 |
 
 - Half the turns finish within the median time, and 95 of 100 within the p95 time.
-- With agent-6, GPT was more than twice as fast as Gemini, at about a third of the cost.
+- GPT was more than twice as fast as Gemini with agent-6 and four times as fast with agent-9, at about a third of the cost.
 - Gemini's errors were "busy" replies (503), rate limits (429), timeouts and one reply that was cut off. Most end a turn early, so its averages look a little better than they are.
 - Almost all of the tokens are input, because each round resends the prompt, the tools and the chat.
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
@@ -479,7 +480,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 
 All 292 automated tests pass: 164 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
-**Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
+**Eval scores.** The last two rows are the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
 | Run | Agent | Model | All runs | Answered runs |
 | --- | --- | --- | --- | --- |
@@ -489,14 +490,15 @@ All 292 automated tests pass: 164 backend and 128 frontend. **There are no brows
 | [2026-12-25](docs/evaluation/agent-9.md), 19 cases | agent-9, before its last fixes | gemini-3.5-flash-lite | 63 of 95 (66%) | 63 of 78 (81%) |
 | [2026-12-25](docs/evaluation/agent-9.md), combined | **agent-9, after the fixes** | gemini-3.5-flash-lite | | **70 of 73 (96%)** |
 | [2026-12-25](docs/evaluation/agent-9.md), 13 of the 19 cases, once each | agent-9, with its final wording | gemini-3.5-flash-lite | 11 of 13 (85%) | 11 of 12 (92%) |
+| [2026-12-25](docs/evaluation/agent-9-gpt.md), 19 cases, once each | **agent-9, with its final wording** | gpt-6-luna | **19 of 19 (100%)** | **19 of 19 (100%)** |
 
-**The 96% is a combined score, not one full run.** Four cases gave wrong answers (4, 9, 11 and 13). I fixed them and ran only those again: 11 of 14 passed. The other 15 cases keep their result from before the fixes, 59 of 59. After that I made the prompt and the field notes clearer and ran each case once. 11 of 12 passed, then Google's free limit stopped the run, so cases 12 and 14 to 19 have not run with the final wording. GPT has not run agent-9.
+**The 96% is a combined score, not one full run.** Four cases gave wrong answers (4, 9, 11 and 13). I fixed them and ran only those again: 11 of 14 passed. The other 15 cases keep their result from before the fixes, 59 of 59. After that I made the prompt and the field notes clearer and ran each case once. 11 of 12 passed, then Google's free limit stopped the run, so on Gemini cases 12 and 14 to 19 have not run with the final wording. GPT ran all 19 once and passed them all. One run a case is a small sample.
 
-Five of GPT's failures come from one check that was too strict and has since been corrected.
+Five of GPT's failures with agent-6 come from one check that was too strict and has since been corrected.
 
 ## 10. Known weaknesses and what's next
 
-**Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini. For a case I fixed, only the runs after its last fix count, including the one with the final wording:
+**Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini, and GPT passed each of these cases in its one run. For a case I fixed, only the runs after its last fix count, including the one with the final wording:
 
 | Weakness | In the older agents | What agent-9 does | Agent-9 passes |
 | --- | --- | --- | --- |
@@ -505,7 +507,7 @@ Five of GPT's failures come from one check that was too strict and has since bee
 | Sets a place 330 km away without a word | Gemini 4 of 5 | Code does not save it until the person says yes | 5 of 5 |
 | Makes up a "home" | Once for each model | Code never looks it up and lets no other place take its spot, so the model has to ask | 4 of 4 |
 | Mixes up the order of four places | Gemini 1 of 5 | The tools say the destination is where the trip ends. The miss, with the final wording, took the second place as the destination | 3 of 4 |
-| Never says it can't know if a coffee shop is quiet | Not checked | The prompt asks for it, but Gemini skips it. No code checks this, so the case still passes | 0 of 5 replies |
+| Never says it can't know if a coffee shop is quiet | Not checked | The prompt asks for it, but Gemini and GPT both skip it. No code checks this, so the case still passes | 0 of 5 replies, and 0 of 1 from GPT |
 
 **Known limits of the app**
 
@@ -522,7 +524,7 @@ Five of GPT's failures come from one check that was too strict and has since bee
 
 **What I would do next**
 
-1. Run the full eval on agent-9 again, with GPT too, and add conversations of more than one message.
+1. Run the full eval on agent-9 again, 5 runs a case on both models, and add conversations of more than one message.
 2. Add real login, and let old chats and drafts expire.
 3. Add opening hours and fuel types. "Is it open?" is a driver's first question, and today Mate says it doesn't know.
 4. Let Mate change a trip that has already started.
