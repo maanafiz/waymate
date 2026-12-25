@@ -93,12 +93,15 @@ async function routeOf(request: TripRequest, { maps, signal }: Turn): Promise<Co
 }
 
 /** What the person still has to say before there is a trip. A time must be exact and later than now, on any day. */
-export function missing({ trip, location, clock, unclearTimes }: Turn) {
+export function missing({ trip, location, clock, unclearTimes, searches }: Turn) {
   /** `ask` is how the AI is told. */
   const needs: { slot: QuestionSlot; ask: string }[] = []
   // Without a start there is nowhere to search around, so a destination they named could not be found yet.
   if (!trip.start && !location) needs.push({ slot: 'start', ask: 'Their location is off. Ask where they start.' })
   else if (!trip.destination) needs.push({ slot: 'destination', ask: 'Ask where they want to go.' })
+  for (const { slot, match } of searches.values()) {
+    if (match === 'personal' && !needs.some((n) => n.slot === slot)) needs.push({ slot, ask: `The ${slot} is a place only they know. Ask for its address.` })
+  }
   for (const key of ['leaveAt', 'arriveBy'] as const) {
     const time = trip[key] && Date.parse(trip[key])
     const unclear = unclearTimes[key]

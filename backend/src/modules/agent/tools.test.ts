@@ -102,6 +102,13 @@ it('lets no other place become the destination once they named home', async () =
   assert.deepEqual(outputs[1].places, [])
 })
 
+it('asks where home is when it is the start or a stop too', async () => {
+  for (const slot of ['start', 'stop']) {
+    const { outputs } = await turn([does(search('home', slot), search('Toslow', 'destination')), does(update({ destinationId: 'p1' }))], { find: () => [cafes[1]] })
+    assert.deepEqual(outputs[2].next, [`The ${slot} is a place only they know. Ask for its address.`])
+  }
+})
+
 it('offers only places confirmed to have accessible parking when asked', async () => {
   const find = () => [cafes[0], place('g-ok', 'Rocket Bakery', 47.56, -52.71, { wheelchairParking: true })]
   const { outputs } = await turn([does(search('cafe', 'destination', { wheelchairParking: true }))], { find })
