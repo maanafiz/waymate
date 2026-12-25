@@ -168,7 +168,7 @@ flowchart TB
 | Time reader | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
 | Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
 | Open choices | Builds the card for what the driver still has to tap or type |
-| Map calls | The agent's only way to Google: at most 12 calls a message, one retry a call,<br/>and no route it already has. The Google adapter also retries once inside<br/>each call, and those retries don't count towards the 12 |
+| Map calls | The agent's only way to Google: at most 12 calls a message,<br/>and no route it already has. The Google adapter does the retrying,<br/>and its retries don't count towards the 12 |
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
 | Google Maps | Finds places and works out routes, through the Place and Route adapters |
@@ -432,7 +432,7 @@ Every message ends in an answer or a plain error, never in silence. A message th
 | --- | --- |
 | The model is slow | It has 10 seconds to start answering, and the whole message has 25 |
 | The model call fails | Tries once more |
-| Google is slow or fails | Each call has 5 seconds. A busy or broken service is tried up to 4 times before the model hears about it, a slow one twice. A bad request is not tried again |
+| Google is slow or fails | Each call has 5 seconds. A busy or broken service is tried up to 3 times before the model hears about it. A call that runs out of time, or a bad request, is not tried again |
 | Google stays down | Saves the trip anyway, and Mate says the drive time is not known |
 | The turn fails | Says why, and offers Try again or Open Add Trip, with the destination filled in |
 | The same trip is sent twice | Saves it once, because each new trip carries its own request id |
@@ -469,7 +469,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 294 automated tests pass: 166 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 298 automated tests pass: 170 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
