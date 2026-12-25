@@ -27,65 +27,64 @@ Each step takes one tap or a short reply, because the driver may be at the wheel
 Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map and for address lookups. Section 4 looks inside Mate, the agent module.
 
 ```mermaid
-flowchart TB
+%%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
+flowchart LR
   Driver(["Driver"])
 
   subgraph FE["Frontend"]
-    Web["React+Vite Web App"]
+    Web["React+Vite<br/>Web App"]
   end
 
   subgraph BE["Backend"]
     Core["Shared core"]
     subgraph MOD["Feature modules"]
-      direction LR
-      Agent["Mate agent (chat over SSE)"]
-      Trips["Trips"]
-      PR["Places and routing"]
-      Trips ~~~ PR
+      direction TB
+      Agent["Mate agent<br/>(chat over SSE)"] -. "trip drafts, via<br/>a shared port" .-> Trips["Trips"]
+      Trips ~~~ PR["Places and routing"]
     end
     subgraph ADP["Provider adapters"]
-      direction LR
+      direction TB
       LlmA["LLM"] ~~~ PlaceA["Place"] ~~~ RouteA["Route"]
     end
+  end
+
+  subgraph OUT["Outside services"]
+    LLM["LLM<br/>Gemini (default) or OpenAI"]
+    Google["Google Maps Platform<br/>Places and Routes"]
   end
 
   subgraph DATA["Data"]
     DB[("PostgreSQL<br/>users, trips, trip_stops,<br/>chat_messages, agent_runs")]
   end
 
-  subgraph OUT["Outside services"]
-    direction LR
-    LLM["LLM<br/>Gemini (default) or OpenAI"]
-    Google["Google Maps Platform<br/>Places and Routes"]
-  end
-
   Driver --> FE
-  Web -- "REST and SSE" --> Core
-  Web -- "map, addresses<br/>(browser key)" --> Google
+  Web -- "REST<br/>and SSE" --> Core
   Core --> MOD
-  Agent -. "trip drafts, via a shared port" .-> Trips
-  MOD ----> DATA
   MOD --> ADP
-  ADP -- "server keys" ---> OUT
+  ADP -- "server<br/>keys" --> OUT
+  MOD --> DATA
+  Web -- "map, addresses<br/>(browser key)" --> Google
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
   classDef be fill:#ECEFF1,stroke:#546E7A,color:#263238
-  classDef agent fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
-  classDef trips fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
+  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
+  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   class Driver person
   class Web fe
   class Core be
-  class Agent agent
-  class Trips trips
+  class Agent,Trips code
   class DB data
   class Google,PlaceA,RouteA,PR google
-  class LLM,LlmA openai
-  style MOD fill:#FDFBF2,stroke:#0B5E48
+  class LLM,LlmA ai
+  style MOD fill:#F1F8F1,stroke:#2E7D32
   style ADP fill:#F5F7F8,stroke:#546E7A
+  style FE fill:#FAFAFA,stroke:#9E9E9E
+  style BE fill:#FAFAFA,stroke:#9E9E9E
+  style OUT fill:#FAFAFA,stroke:#9E9E9E
+  style DATA fill:#FAFAFA,stroke:#9E9E9E
 ```
 
 <div align="center">
