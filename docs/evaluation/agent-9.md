@@ -27,7 +27,7 @@ Notes on this run:
 
 **After the fixes: 70 of 73 answered runs passed (96%).** This is a combined score, 11 of 14 from the new runs plus 59 of 59 from this one, not one full run. The re-runs used the same cases and checks but have no report file of their own.
 
-**With the final wording: 11 of 12 answered runs passed (92%).** After the fixes I made the prompt and the notes on the tools' fields clearer, then ran each case once. Google's free limit stopped the run in case 12, so cases 12 and 14 to 19 have no result with this wording. Case 9 failed: the second of the four places was saved as the destination. In case 10, the reply still did not say that Mate can't tell if a place is quiet.
+**After a later wording change: 11 of 12 answered runs passed (92%).** After the fixes I made the prompt and the notes on the tools' fields clearer, then ran each case once. Google's free limit stopped the run in case 12, so cases 12 and 14 to 19 have no result with this wording. Case 9 failed: the second of the four places was saved as the destination. In case 10, the reply still did not say that Mate can't tell if a place is quiet. I then added the `otherWishes` field for that. Gemini has not run with it yet, but GPT has ([`agent-9-gpt.md`](agent-9-gpt.md)).
 
 ## gemini-3.5-flash-lite
 

@@ -25,7 +25,7 @@ The brief asks for capability A plus at least one more. I built A and I in full,
 
 **A, the trip-planning agent.** Mate works in a loop with two tools, `search_places` and `update_trip`, and asks its questions in plain words. The AI picks the next step, the server checks the step before it runs it, and code shows what is still open as places to tap or a box to type in. Each turn has hard limits: 6 model rounds, 12 Places or Routes calls and 25 seconds.
 
-**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The current agent passed 70 of 73 answered runs on Gemini (96%), a combined score explained in [`agent-9.md`](docs/evaluation/agent-9.md), and [19 of 19](docs/evaluation/agent-9-gpt.md) on GPT-6 Luna, with one run a case. Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
+**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The current agent passed 70 of 73 answered runs on Gemini (96%), a combined score explained in [`agent-9.md`](docs/evaluation/agent-9.md), and [18 of 19](docs/evaluation/agent-9-gpt.md) on GPT-6 Luna, with one run a case. Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
 
 **J, security and prompt injection (partly).** The code treats app data as data, and it checks place ids and tool calls. [`docs/security-privacy.md`](docs/security-privacy.md) lists what is missing.
 
@@ -37,7 +37,7 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 
 - **Deterministic logic lives in code, not in the prompt.** My standing rule: no decision logic in the system prompt or tool descriptions. Anything with one correct answer is implemented in the TypeScript tools and unit-tested. That covers the default start (current location), "leave now", reading dates and times, arrive-by checks, which area to search, distance and closed-place filtering, retries, and when the trip card shows. The model only picks the next tool call, and the server checks its arguments with zod schemas before running it.
 - **The trip draft lives in the existing `trips` table.** I rejected a separate `trip_drafts` table. The trip Mate is planning is a `trips` row with `status = 'draft'`, with the plan in a `draft` jsonb column, one per conversation. Started trips are read through the `live_trips` view, and `POST /api/trips/:id/start` promotes the draft. Trip state has one table and one repository.
-- **Fewer tools.** I had the agent rebuilt from four tools to two, because the tool descriptions had grown too long to explain. The AI now reads a little over a quarter of the words it read before (373 instead of 1,326), because the result of each tool says what to do next. [`ARCHITECTURE.md`](ARCHITECTURE.md#how-the-tools-got-simpler) tells the story and what I learned.
+- **Fewer tools.** I had the agent rebuilt from four tools to two, because the tool descriptions had grown too long to explain. The AI now reads under a third of the words it read before (411 instead of 1,326), because the result of each tool says what to do next. [`ARCHITECTURE.md`](ARCHITECTURE.md#how-the-tools-got-simpler) tells the story and what I learned.
 - **No hidden patches.** I turned down a "safety net" that would have filled in the AI's missing answers in code, because it hid the problem instead of fixing it. The fix was to take the card away from the AI completely: code now builds every card, so the AI can't forget one.
 - **One branch per task.** Every task runs on its own branch and git worktree, merges into `develop` when done, and goes live only when I say so.
 
@@ -47,7 +47,7 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 
 - I tested the app by hand, locally and on the live site. When something failed, I traced it in the database's run log. That's how I found the AI promising cards it never showed and the missing Cape Spear results.
 - I ran the eval on Gemini and GPT from my own machine, compared the models, and picked one. After the agent was rebuilt with two tools, I ran it again on Gemini, fixed the four cases that went wrong, and re-ran those. Then I ran all 19 cases once on GPT.
-- The 292 automated tests (164 backend, 128 frontend) run before every merge.
+- The 294 automated tests (166 backend, 128 frontend) run before every merge.
 
 ## AI coding tools
 
@@ -103,7 +103,7 @@ The steps for the Google keys, every setting and every endpoint are in [`backend
 
 ## Known limitations
 
-- **The Gemini score is combined, and the GPT score is one run a case.** The current agent (agent-9) passed 63 of 78 answered runs in its full run (81%). I fixed the four cases that went wrong and ran only those again, which brings it to 70 of 73 (96%). The other 15 cases have not run since the fixes, and 17 of the 95 runs in the full run got no answer, mostly because of the free plan's rate limit. After a last wording change I ran each case once: 11 of 12 passed before the free limit stopped the run, and 7 cases have not run on Gemini with that wording. GPT-6 Luna ran all 19 cases once with that wording and passed them all. With the older agent-6, it passed 55 of 70 against Gemini's 48 of 70.
+- **The Gemini score is combined, and the GPT score is one run a case.** The current agent (agent-9) passed 63 of 78 answered runs in its full run (81%). I fixed the four cases that went wrong and ran only those again, which brings it to 70 of 73 (96%). The other 15 cases have not run since the fixes, and 17 of the 95 runs in the full run got no answer, mostly because of the free plan's rate limit. After a last wording change I ran each case once: 11 of 12 passed before the free limit stopped the run, and 7 cases have not run on Gemini with that wording. Then I made Mate say what it can't check, such as a quiet coffee shop. With that change, GPT-6 Luna ran all 19 cases once and passed 18. Gemini has not run with it yet. With the older agent-6, it passed 55 of 70 against Gemini's 48 of 70.
 - **Deadlines.** "Get me there in 10 minutes" is sometimes saved as the time to leave (2 of 6 runs). Mate says the time out loud, so you can correct it.
 - **Simulated parts.** The "Then" button, the Simulation panel, and the eval's Google, clock and storage are simulated. A stop counts as 15 minutes unless you say how long, and traffic-aware drive times are off by default.
 - **Trips for another day.** Mate can plan one, but the chat is gone after a page reload, and Start always means now.
