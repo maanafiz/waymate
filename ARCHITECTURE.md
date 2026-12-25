@@ -113,18 +113,18 @@ flowchart TB
 Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, and green marks what my code does.
 
 ```mermaid
-flowchart TB
+flowchart LR
   Screen["Chat screen"]
   subgraph AgentModule["Agent module"]
     Turn["Message handler"]
     Loop["Tool loop"]
     subgraph Tools["Two tools: the model chooses"]
-      direction LR
+      direction TB
       Search["search_places<br/>find"] ~~~ Update["update_trip<br/>save"]
     end
     subgraph Code["Shared code: the code decides"]
-      direction LR
-      Ids["Place ids"] ~~~ Time["Time reader"] ~~~ Trip["Trip check"] ~~~ Open["Open choices"] ~~~ Maps["Map calls"]
+      direction TB
+      Ids["Place lookup"] ~~~ Time["Time parser"] ~~~ Trip["Trip check"] ~~~ Open["Question card"] ~~~ Maps["Map calls"]
     end
   end
   Model["LLM<br/>Gemini or OpenAI"]
@@ -132,12 +132,12 @@ flowchart TB
   Google["Google Maps<br/>Places and Routes"]
 
   Screen <-- "in: message<br/>out: words and a card" --> Turn
-  Turn <-- "load, save, log" --> DB
+  DB <-- "load, save, log" --> Turn
   Turn --> Loop
-  Loop <-- "out: prompt, CONTEXT,<br/>tool results<br/>back: tool calls or words" --> Model
+  Model <-- "out: prompt, CONTEXT,<br/>tool results<br/>back: tool calls or words" --> Loop
   Loop --> Tools
   Tools --> Code
-  Turn -- "saved trip,<br/>open choices" --> Code
+  Turn -- "saved trip,<br/>what is still open" --> Code
   Code --> Google
 
   classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -164,10 +164,10 @@ flowchart TB
 | Message handler | Loads the last 10 messages and the draft, and checks the saved trip.<br/>Runs the loop, then saves the draft and the chat, and logs the run.<br/>Saves only answered messages, and stops after 25 seconds |
 | Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call.<br/>The turn ends when the model answers in words |
 | Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>Appendix A has the detail |
-| Place ids | Gives places short ids (p1, p2) for one message,<br/>so the model never sees coordinates |
-| Time reader | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
+| Place lookup | Gives each place a short id (p1, p2) for one message, and finds<br/>the place again by that id. The model never sees coordinates |
+| Time parser | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
 | Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
-| Open choices | Builds the card for what the driver still has to tap or type |
+| Question card | Builds the card for what the driver still has to tap or type |
 | Map calls | The agent's only way to Google: at most 12 calls a message,<br/>and no route it already has. The Google adapter does the retrying,<br/>and its retries don't count towards the 12 |
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
@@ -696,7 +696,7 @@ flowchart TB
   Tool["search_places"]
   subgraph Code["Code decides"]
     direction LR
-    Trip["This message's trip"] ~~~ Ids["Place ids"] ~~~ Maps["Map calls"]
+    Trip["This message's trip"] ~~~ Ids["Place lookup"] ~~~ Maps["Map calls"]
   end
   Google["Google<br/>Routes and Places APIs"]
 
@@ -873,7 +873,7 @@ flowchart TB
   Tool["update_trip"]
   subgraph Code["Code decides"]
     direction LR
-    Ids["Place ids"] ~~~ Time["Time reader"] ~~~ Check["Trip check"] ~~~ Maps["Map calls"]
+    Ids["Place lookup"] ~~~ Time["Time parser"] ~~~ Check["Trip check"] ~~~ Maps["Map calls"]
   end
   Google["Google<br/>Routes API"]
   Draft[("PostgreSQL<br/>trip draft")]
@@ -901,7 +901,7 @@ The other blocks are in [section 4](#4-agent-architecture). While the tool runs,
 | Block | What it does here |
 | --- | --- |
 | `update_trip` | Puts the changes on a copy of the trip, so a refusal changes<br/>nothing |
-| Time reader | Reads the time the model sends, and finds the exact times in the<br/>driver's whole message to compare |
+| Time parser | Reads the time the model sends, and finds the exact times in the<br/>driver's whole message to compare |
 | Routes API | Gives one route for the whole trip, stops included |
 | PostgreSQL | Holds the draft between messages. It is written once, at the<br/>end, and only when Mate has answered |
 
@@ -1053,7 +1053,7 @@ flowchart TB
   Turn["Message handler"]
   subgraph Code["Code decides"]
     direction LR
-    Open["Open choices"] ~~~ Found["This message's searches"] ~~~ Check["Trip check"]
+    Open["Question card"] ~~~ Found["This message's searches"] ~~~ Check["Trip check"]
   end
   Chat["Chat screen"]
   DB[("PostgreSQL<br/>draft and chat")]
