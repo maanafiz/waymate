@@ -232,12 +232,12 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| Field | Needed | Meaning |
+| Field | What the model reads | Limits |
 | --- | --- | --- |
-| `query` | Yes | Only the name or kind of place, like "Signal Hill", "bakery"<br/>or "home". 2 to 200 characters |
-| `slot` | Yes | `start`, `destination` or `stop`. Start is where the trip<br/>begins. The destination is where it ends, the last place they<br/>go. A stop is any place in between |
-| `wheelchairParking` | No | `true` only if they ask for accessible parking |
-| `otherWishes` | No | What else they want from the place that no other field covers,<br/>like "quiet" or "cheap". Up to 100 characters |
+| `query` | `Only the name or kind of place, like "Signal Hill", "bakery"`<br/>`or "home"` | Required,<br/>2 to 200 characters |
+| `slot` | `Start is where the trip begins. The destination is where it`<br/>`ends, the last place they go. A stop is any place in between` | Required: `start`,<br/>`destination` or `stop` |
+| `wheelchairParking` | `Only if they ask for accessible parking` | `true` or `false` |
+| `otherWishes` | `What else they want from the place that no other field covers,`<br/>`like "quiet" or "cheap"` | 1 to 100 characters |
 
 </div>
 
@@ -308,16 +308,16 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| Field | Meaning |
-| --- | --- |
-| `startId` | Id of the place they start from. Left out, or `null`, when they<br/>start where they are |
-| `destinationId` | Id of the place where the trip ends, the last place they go |
-| `stops` | Every stop in order, up to 8. This replaces the whole list |
-| `stops[].placeId` | Id from `search_places` or CONTEXT, like "p2" |
-| `stops[].minutes` | How long they stay there, 0 to 240. Only if they said so |
-| `leaveAt` | When they want to set off. The time they said, in plain English,<br/>with the day if they gave one: "3:30 pm", "tomorrow at 9 am" |
-| `arriveBy` | When they want to be at the destination, written the same way:<br/>"5 pm", "in 45 minutes" |
-| `otherWishes` | What else they want from the trip that no other field covers,<br/>like "avoid the highway" or "at the bank by 3". Up to 100<br/>characters |
+| Field | What the model reads | Limits |
+| --- | --- | --- |
+| `startId` | `Id of the place they start from. Leave out, or null, when they`<br/>`start where they are` | Text or `null` |
+| `destinationId` | `Id of the place where the trip ends, the last place they go` | Text or `null` |
+| `stops` | `Every stop in order. This replaces the list, so include the`<br/>`ones they keep` | Up to 8 |
+| `stops[].placeId` | `Id from search_places or CONTEXT, like "p2"` | Required in each stop |
+| `stops[].minutes` | `How long they stay there. Only if they said so` | Whole number, 0 to 240 |
+| `leaveAt` | `When they want to set off. The time they said, tidied into`<br/>`plain English, with the day if they gave one: "3:30 pm",`<br/>`"tomorrow at 9 am". Do not work it out` | 1 to 100 characters,<br/>or `null` |
+| `arriveBy` | `When they want to be at the destination. Written the same way:`<br/>`"5 pm", "in 45 minutes"` | 1 to 100 characters,<br/>or `null` |
+| `otherWishes` | `What else they want from the trip that no other field covers,`<br/>`like "avoid the highway" or "at the bank by 3"` | 1 to 100 characters |
 
 </div>
 
