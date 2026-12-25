@@ -71,11 +71,11 @@ flowchart TB
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
   classDef be fill:#ECEFF1,stroke:#546E7A,color:#263238
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
-  classDef trips fill:#FBF1DC,stroke:#C48A1C,color:#6B4A0C
+  classDef agent fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
+  classDef trips fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef openai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   class Driver person
   class Web fe
   class Core be
@@ -116,7 +116,7 @@ Mate is one feature module with one rule: the AI chooses, the code decides. The 
 flowchart TB
   Screen["Chat screen"]
   subgraph AgentModule["Agent module"]
-    Turn["One message"]
+    Turn["Message handler"]
     Loop["Tool loop"]
     subgraph Tools["Two tools: the model chooses"]
       direction LR
@@ -161,7 +161,7 @@ flowchart TB
 | --- | --- |
 | Chat screen | Sends the message, the local time, the location if it is shared,<br/>the places tapped on the last card, and up to 10 places Mate found earlier.<br/>Shows the words and the card that come back |
 | **Agent module** | |
-| One message | Loads the last 10 messages and the draft, and checks the saved trip.<br/>Runs the loop, then saves the draft and the chat, and logs the run.<br/>Saves only answered messages, and stops after 25 seconds |
+| Message handler | Loads the last 10 messages and the draft, and checks the saved trip.<br/>Runs the loop, then saves the draft and the chat, and logs the run.<br/>Saves only answered messages, and stops after 25 seconds |
 | Tool loop | Asks the model what to do next, at most 6 times, and runs each tool call.<br/>The turn ends when the model answers in words |
 | Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>Appendix A has the detail |
 | Place ids | Gives places short ids (p1, p2) for one message,<br/>so the model never sees coordinates |
@@ -323,7 +323,7 @@ flowchart LR
   B --> C["<b>3 tools</b><br/>code adds the trip card<br/>Dec 24"]
   C --> D["<b>2 tools</b><br/>code adds every card<br/>Dec 25"]
 
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef agent fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   class A,B,C,D agent
 ```
 
@@ -379,10 +379,10 @@ flowchart LR
   Mate -- "only this driver's rows" --> DB
 
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef agent fill:#E6F2EE,stroke:#0B5E48,color:#063D2F
+  classDef agent fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
-  classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
+  classDef openai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   class Browser fe
   class Model openai
   class Google google
@@ -1050,7 +1050,7 @@ The card goes to the app, not to the model, so it can hold coordinates. It has a
 ```mermaid
 flowchart TB
   Model["Model"]
-  Turn["One message"]
+  Turn["Message handler"]
   subgraph Code["Code decides"]
     direction LR
     Open["Open choices"] ~~~ Found["This message's searches"] ~~~ Check["Trip check"]
