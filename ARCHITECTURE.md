@@ -181,22 +181,16 @@ flowchart LR
 
 ### Model, prompt and tools
 
-One setting, `AI_PROVIDER`, picks the vendor. Both use the same output limit and a low reasoning setting. The table shows what each one gets, and section 8 covers deadlines and retries.
+`AI_PROVIDER` picks the model. Both run with low reasoning, at most 1,000 output tokens per answer, and the vendor's default temperature. Each time, the model chooses between calling a tool and answering in words.
 
 <div align="center">
 
-| Setting | Gemini (default) | OpenAI |
+| | Gemini (default) | OpenAI |
 | --- | --- | --- |
-| Model | gemini-3.5-flash-lite<br/>(`GEMINI_MODEL`) | gpt-6-luna<br/>(`OPENAI_MODEL`) |
-| API | Gemini API, streamed | Responses API, streamed, not asked<br/>to store the response (`store: false`) |
-| Tool use | The model chooses:<br/>a tool call or words | The model chooses:<br/>a tool call or words |
-| Reasoning | Thinking level low | Reasoning effort low |
-| Max output tokens | 1,000 | 1,000 |
-| Temperature | Not set (vendor default) | Not set (vendor default) |
+| Model | `gemini-3.5-flash-lite` | `gpt-6-luna` |
+| API | Gemini API | Responses API, asked not to store<br/>the response (`store: false`) |
 
 </div>
-
-In plain terms, the low reasoning setting asks the model to keep its thinking step short. Max output tokens caps how much the model can write in one answer (a token is a short piece of a word). Temperature controls how much randomness goes into the model's output, and I leave it at each vendor's default.
 
 The system prompt is the standing instruction sent to the model with every call. It is versioned, and the current version is agent-9. This is all of it, 169 words:
 
