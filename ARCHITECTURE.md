@@ -169,6 +169,8 @@ flowchart LR
 
 ## 4. Model, prompt and tools
 
+### The model
+
 `AI_PROVIDER` picks the model. Both run with low reasoning, at most 1,000 output tokens per answer, and the vendor's default temperature. Each time, the model chooses between calling a tool and answering in words.
 
 <div align="center">
@@ -179,6 +181,8 @@ flowchart LR
 | API | Gemini API | Responses API, asked not to store<br/>the response (`store: false`) |
 
 </div>
+
+### The prompt
 
 The system prompt is the standing instruction sent to the model with every call. It is versioned, and the current version is agent-9. This is all of it, 169 words:
 
@@ -212,13 +216,15 @@ The prompt stays short because each instruction sits where the model needs it:
 
 Code writes `next` from what the search found or what the trip still needs, so the model only reads the case it is in. A refused call returns `error` instead, which says what to do. On later turns the model sees Mate's earlier words, but never old tool results.
 
-Each tool's arguments are defined as a zod schema. Zod is a TypeScript library that describes the shape of data and checks it while the app runs. The model gets the same definition as JSON Schema. Zod also checks the chat request from the browser and the answer that goes back. An answer can hold text, choices to tap or type, and the trip card.
+### The two tools
+
+Zod, a TypeScript library, checks the input of every tool call, and the model gets the same definition as JSON Schema. Zod also checks the chat request and the answer that goes back.
 
 Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
 The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) shows how each tool works inside.
 
-### search_places: code chooses where to look
+#### search_places: code chooses where to look
 
 The model says what it wants and for which part of the trip. Code picks where to search and says what to do with the places it found.
 
@@ -232,39 +238,22 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| Field | Schema description | Limits |
-| --- | --- | --- |
-| `query` | `Only the name or kind of place, like "Signal Hill", "bakery"`<br/>`or "home"` | Required,<br/>2 to 200 characters |
-| `slot` | `Start is where the trip begins. The destination is where it`<br/>`ends, the last place they go. A stop is any place in between` | Required: `start`,<br/>`destination` or `stop` |
-| `wheelchairParking` | `Only if they ask for accessible parking` | `true` or `false` |
-| `otherWishes` | `What else they want from the place that no other field covers,`<br/>`like "quiet" or "cheap"` | 1 to 100 characters |
+| Field | Schema description |
+| --- | --- |
+| `query` | `Only the name or kind of place, like "Signal Hill", "bakery"`<br/>`or "home"` |
+| `slot` | `Start is where the trip begins. The destination is where it`<br/>`ends, the last place they go. A stop is any place in between` |
+| `wheelchairParking` | `Only if they ask for accessible parking` |
+| `otherWishes` | `What else they want from the place that no other field covers,`<br/>`like "quiet" or "cheap"` |
 
 </div>
 
-**Example**
+**Example: the model calls**
 
 ```json
 { "query": "gas station", "slot": "stop" }
 ```
 
-**Output**
-
-<div align="center">
-
-| Field | Example value |
-| --- | --- |
-| `next` | `"Save it with update_trip."` |
-| `places` | A list of up to 5 |
-| `places[].id` | `"p2"` |
-| `places[].name` | `"Irving"` |
-| `places[].address` | `"120 Topsail Rd"` |
-| `places[].straightLineKm` | `3` |
-| `places[].wheelchairParking` | `true` |
-| `places[].temporarilyClosed` | `true` |
-
-</div>
-
-**Example**
+**Code returns**
 
 ```json
 {
@@ -276,32 +265,24 @@ Find real places for one part of the trip. Stops are found along the route.
 }
 ```
 
+A place can also have `wheelchairParking` or `temporarilyClosed`, each only there when `true`.
+
+**What code tells the model.** These are 4 of the 12 results. [Appendix A](#all-search_places-results) has them all.
+
 <div align="center">
 
-| What happened | Tool result |
-| --- | --- |
-| **The call worked: read in `next`** | |
-| One clear place | `Save it with update_trip.` |
-| Several | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
-| Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and`<br/>`ask if they want it.` |
-| None | `Nothing was found. Say so, and ask for another name or an`<br/>`address.` |
-| Not searched: a place only they know,<br/>like "home" or "mom's house". Also<br/>"here", unless it is the start and<br/>their location is on | `They named a place only they know, like home. Ask for that`<br/>`address only: the other places can wait.` |
-| Not searched: "current location" or<br/>"here" as the start, with their<br/>location on | `The app knows where they are. Send startId as null.` |
-| They want something else, like<br/>"quiet". Added after the text above | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
-| **It was refused or failed: read in `error`** | |
-| The destination is not clear. The<br/>start has the same words | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
-| No location and no start | `Nowhere to search around: their location is off and there is no`<br/>`start. Ask where they start.` |
-| No road from the start to the<br/>destination | `No road reaches that place. Ask for another one.` |
-| The 12 map calls are used up | `No map calls are left for this message. Answer with what you`<br/>`have.` |
-| Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
+| What happened | Sent in | Tool result |
+| --- | --- | --- |
+| One clear place | `next` | `Save it with update_trip.` |
+| Several | `next` | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
+| None | `next` | `Nothing was found. Say so, and ask for another name or an`<br/>`address.` |
+| The destination is not clear. The<br/>start has the same words | `error` | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
 
 </div>
 
-A field that is missing, misspelled or out of range is refused by both tools, and the model reads which one.
+#### update_trip: save the trip, then check it
 
-### update_trip: save the trip, then check it
-
-The model sends only the places the driver named or picked, and their times. Code saves them, checks the whole trip, and says what to do next.
+The model sends only the places the driver named or picked, and their times. Code saves them, checks the whole trip, and returns all of it with what to do next.
 
 **Tool description**
 
@@ -314,47 +295,26 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| Field | Schema description | Limits |
-| --- | --- | --- |
-| `startId` | `Id of the place they start from. Leave out, or null, when they`<br/>`start where they are` | Text or `null` |
-| `destinationId` | `Id of the place where the trip ends, the last place they go` | Text or `null` |
-| `stops` | `Every stop in order. This replaces the list, so include the`<br/>`ones they keep` | Up to 8 |
-| `stops[].placeId` | `Id from search_places or CONTEXT, like "p2"` | Required in each stop |
-| `stops[].minutes` | `How long they stay there. Only if they said so` | Whole number, 0 to 240 |
-| `leaveAt` | `When they want to set off. The time they said, tidied into`<br/>`plain English, with the day if they gave one: "3:30 pm",`<br/>`"tomorrow at 9 am". Do not work it out` | 1 to 100 characters,<br/>or `null` |
-| `arriveBy` | `When they want to be at the destination. Written the same way:`<br/>`"5 pm", "in 45 minutes"` | 1 to 100 characters,<br/>or `null` |
-| `otherWishes` | `What else they want from the trip that no other field covers,`<br/>`like "avoid the highway" or "at the bank by 3"` | 1 to 100 characters |
+| Field | Schema description |
+| --- | --- |
+| `startId` | `Id of the place they start from. Leave out, or null, when they`<br/>`start where they are` |
+| `destinationId` | `Id of the place where the trip ends, the last place they go` |
+| `stops` | `Every stop in order. This replaces the list, so include the`<br/>`ones they keep` |
+| `stops[].placeId` | `Id from search_places or CONTEXT, like "p2"` |
+| `stops[].minutes` | `How long they stay there. Only if they said so` |
+| `leaveAt` | `When they want to set off. The time they said, tidied into`<br/>`plain English, with the day if they gave one: "3:30 pm",`<br/>`"tomorrow at 9 am". Do not work it out` |
+| `arriveBy` | `When they want to be at the destination. Written the same way:`<br/>`"5 pm", "in 45 minutes"` |
+| `otherWishes` | `What else they want from the trip that no other field covers,`<br/>`like "avoid the highway" or "at the bank by 3"` |
 
 </div>
 
-**Example**
+**Example: the model calls**
 
 ```json
 { "stops": [{ "placeId": "p2" }] }
 ```
 
-**Output.** The whole trip, not only what changed:
-
-<div align="center">
-
-| Field | Example value |
-| --- | --- |
-| `start` | `"where they are"` |
-| `destination` | `{"id":"p1","name":"Avalon Mall"}` |
-| `stops[]` | `{"id":"p2","name":"Irving",`<br/>`"minutes":15,"isEstimate":true}` |
-| `leaveAt`, `arriveBy` | `"5:30 PM"` |
-| `drive.driveMinutes`, `drive.km` | `18`, `7.4` |
-| `drive.totalMinutes` | `33` |
-| `drive.arrives` | `"5:30 PM"` |
-| `drive.leaveBy` | `"4:57 PM"` |
-| `drive.lateMinutes` | `25` |
-| `drive.spareMinutes` | `20` |
-| `drive` | `"not known: the map service`<br/>`is not answering"` |
-| `next` | `["Ask where they want to go."]` |
-
-</div>
-
-**Example**
+**Code returns**
 
 ```json
 {
@@ -367,30 +327,18 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 }
 ```
 
+It can also return `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinutes`. When Google fails, `drive` says `"not known: the map service is not answering"`.
+
+**What code tells the model.** These are 4 of the 18 results. [Appendix A](#all-update_trip-results) has them all.
+
 <div align="center">
 
-| What happened | Tool result |
-| --- | --- |
-| **The call worked: read in `next`** | |
-| No start, and their location is off | `Their location is off. Ask where they start.` The destination<br/>waits, because there is nowhere to search around yet |
-| No destination | `Ask where they want to go.` |
-| A place is "home" or the like, and its<br/>spot is not asked for above | `The stop is a place only they know. Ask for its address.` |
-| No road reaches the saved trip, for<br/>example from where they are now | `No road reaches this trip. Ask for another place.` |
-| A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
-| A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it`<br/>`like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
-| The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p2, p3: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
-| A place is gone since the last save | `p1: no longer in the trip. Say so.` |
-| They would be late | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
-| A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
-| They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
-| None of these | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
-| **It was refused: read in `error`** | |
-| An id nobody gave out | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
-| An id from a search in the same round,<br/>before the model has read its result | `You have not read the result with "p7" yet. Use the id after you`<br/>`have.` |
-| No road goes there | `No road reaches this trip, so it was not saved. Ask for another`<br/>`place.` |
-| A stop is there twice | `A stop is listed twice. List each place once.` |
-| It sends a time the driver did not say | `Their message says 11:30 PM. Send that.` |
-| It moves or removes a time that has<br/>passed | `Only the person can change arriveBy now. Ask them.` |
+| What happened | Sent in | Tool result |
+| --- | --- | --- |
+| A new stop with no time given | `next` | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
+| They would be late | `next` | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
+| The trip is complete | `next` | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
+| It sends a time the driver did not say | `error` | `Their message says 11:30 PM. Send that.` |
 
 </div>
 
@@ -400,7 +348,7 @@ The AI chooses the next step, and my code controls what comes of it, in three wa
 
 In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. A grey dashed box is a step where Google or the AI failed. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
 
-The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. The full outputs are [above](#search_places-code-chooses-where-to-look). A start that is not set means the trip starts where the driver is.
+The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts. A start that is not set means the trip starts where the driver is.
 
 ### How code guides the AI
 
@@ -1153,7 +1101,45 @@ The examples use the same conversation as section 4: "Avalon Mall by 5:30, and s
 
 ### A1. Inside search_places
 
-[Section 4](#search_places-code-chooses-where-to-look) has its description, input and output.
+[Section 4](#search_places-code-chooses-where-to-look) has its description, input and an example.
+
+#### All search_places results
+
+<div align="center">
+
+| What happened | Tool result |
+| --- | --- |
+| **The call worked: read in `next`** | |
+| One clear place | `Save it with update_trip.` |
+| Several | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
+| Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and`<br/>`ask if they want it.` |
+| None | `Nothing was found. Say so, and ask for another name or an`<br/>`address.` |
+| Not searched: a place only they know,<br/>like "home" or "mom's house". Also<br/>"here", unless it is the start and<br/>their location is on | `They named a place only they know, like home. Ask for that`<br/>`address only: the other places can wait.` |
+| Not searched: "current location" or<br/>"here" as the start, with their<br/>location on | `The app knows where they are. Send startId as null.` |
+| They want something else, like<br/>"quiet". Added after the text above | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
+| **It was refused or failed: read in `error`** | |
+| The destination is not clear. The<br/>start has the same words | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
+| No location and no start | `Nowhere to search around: their location is off and there is no`<br/>`start. Ask where they start.` |
+| No road from the start to the<br/>destination | `No road reaches that place. Ask for another one.` |
+| The 12 map calls are used up | `No map calls are left for this message. Answer with what you`<br/>`have.` |
+| Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
+
+</div>
+
+#### search_places input limits
+
+<div align="center">
+
+| Field | Limits |
+| --- | --- |
+| `query` | Required,<br/>2 to 200 characters |
+| `slot` | Required: `start`,<br/>`destination` or `stop` |
+| `wheelchairParking` | `true` or `false` |
+| `otherWishes` | 1 to 100 characters |
+
+</div>
+
+Both tools refuse a field that is missing, misspelled or out of range, and the model reads which one.
 
 **Architecture**
 
@@ -1241,7 +1227,53 @@ flowchart TD
 
 ### A2. Inside update_trip
 
-[Section 4](#update_trip-save-the-trip-then-check-it) has its description, input and output.
+[Section 4](#update_trip-save-the-trip-then-check-it) has its description, input and an example.
+
+#### All update_trip results
+
+<div align="center">
+
+| What happened | Tool result |
+| --- | --- |
+| **The call worked: read in `next`** | |
+| No start, and their location is off | `Their location is off. Ask where they start.` The destination<br/>waits, because there is nowhere to search around yet |
+| No destination | `Ask where they want to go.` |
+| A place is "home" or the like, and its<br/>spot is not asked for above | `The stop is a place only they know. Ask for its address.` |
+| No road reaches the saved trip, for<br/>example from where they are now | `No road reaches this trip. Ask for another place.` |
+| A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
+| A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it`<br/>`like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
+| The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p2, p3: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
+| A place is gone since the last save | `p1: no longer in the trip. Say so.` |
+| They would be late | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
+| A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
+| They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
+| None of these | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
+| **It was refused: read in `error`** | |
+| An id nobody gave out | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
+| An id from a search in the same round,<br/>before the model has read its result | `You have not read the result with "p7" yet. Use the id after you`<br/>`have.` |
+| No road goes there | `No road reaches this trip, so it was not saved. Ask for another`<br/>`place.` |
+| A stop is there twice | `A stop is listed twice. List each place once.` |
+| It sends a time the driver did not say | `Their message says 11:30 PM. Send that.` |
+| It moves or removes a time that has<br/>passed | `Only the person can change arriveBy now. Ask them.` |
+
+</div>
+
+#### update_trip input limits
+
+<div align="center">
+
+| Field | Limits |
+| --- | --- |
+| `startId` | Text or `null` |
+| `destinationId` | Text or `null` |
+| `stops` | Up to 8 |
+| `stops[].placeId` | Required in each stop |
+| `stops[].minutes` | Whole number, 0 to 240 |
+| `leaveAt` | 1 to 100 characters,<br/>or `null` |
+| `arriveBy` | 1 to 100 characters,<br/>or `null` |
+| `otherWishes` | 1 to 100 characters |
+
+</div>
 
 **Architecture**
 
