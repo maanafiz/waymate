@@ -41,7 +41,7 @@ it('leaves out a place the person has not chosen, and saves the rest', async () 
     ],
     { find: (text) => (text === 'cafe' ? cafes : [place('g-mall', 'Avalon Mall')]) },
   )
-  assert.match(outputs[2].next.join(), /1:00 PM has passed.*p2: not saved, because the person has not chosen yet/)
+  assert.match(outputs[2].next.join(), /1:00 PM has passed.*p2, p3: not saved, because the person has not chosen yet/)
   assert.deepEqual(draft, { destination: mall, stops: [], arriveBy: '2026-12-24T16:30:00.000Z' })
 })
 
@@ -113,6 +113,20 @@ it('offers only places confirmed to have accessible parking when asked', async (
   const find = () => [cafes[0], place('g-ok', 'Rocket Bakery', 47.56, -52.71, { wheelchairParking: true })]
   const { outputs } = await turn([does(search('cafe', 'destination', { wheelchairParking: true }))], { find })
   assert.deepEqual(outputs[0].places.map((p: { name: string }) => p.name), ['Rocket Bakery'])
+})
+
+it('says so when they want something the app cannot check or do', async () => {
+  const { outputs } = await turn([does(search('Toslow', 'destination', { otherWishes: 'quiet' })), does(update({ destinationId: 'p1' }))], { find: () => [cafes[1]] })
+  assert.match(outputs[0].next, /^Save it.*cannot check/)
+  assert.match(outputs[1].next.join(), /cannot check/)
+  const trip = await turn([does(update({ otherWishes: 'by bus' }))], { draft: { destination: mall, stops: [] } })
+  assert.match(trip.outputs[0].next.join(), /cannot check/)
+})
+
+it('starts where they are when the model searches for "current location"', async () => {
+  const { outputs } = await turn([does(search('current location', 'start'), search('Avalon Mall', 'destination'), search('Toslow', 'stop'))], { find: () => [cafes[1]] })
+  assert.match(outputs[0].next, /Send startId as null/)
+  assert.match(outputs[2].next, /^Save it/)
 })
 
 it('works out when the trip arrives, and how early or late that is', async () => {

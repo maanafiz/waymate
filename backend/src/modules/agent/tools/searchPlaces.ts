@@ -4,13 +4,14 @@ import type { PlaceCandidate } from '../../../providers/placeProvider.js'
 import { distanceM } from '../../../shared/geo.js'
 import { placeSlot, type PlaceSlot } from '../agent.schemas.js'
 import { Refused } from '../refused.js'
-import { routeRequest } from '../trip.js'
+import { CANNOT, routeRequest } from '../trip.js'
 import type { Match, Turn } from '../turn.js'
 import { defineTool } from './defineTool.js'
 
 const NEAR_M = 50_000
+const HERE = /^(here|(my )?(current )?location)$/i
 /** Only the person knows where these are: the map service would find some shop. Once the app can save places, look them up here. */
-const PERSONAL = /^(here|current location|(my |.+['’]s )?(home|house|place|work|office))$/i
+const PERSONAL = /^(my |.+['’]s )?(home|house|place|work|office)$/i
 
 /** What the AI reads with the places: what to do next. */
 const NEXT: Record<Match, string> = {
@@ -25,20 +26,23 @@ export const searchPlaces = defineTool({
   name: 'search_places',
   description: 'Find real places for one part of the trip. Stops are found along the route.',
   args: z.strictObject({
-    query: z.string().trim().min(2).max(200).describe('What they called it, like "Signal Hill", "bakery" or "home"'),
+    query: z.string().trim().min(2).max(200).describe('Only the name or kind of place, like "Signal Hill", "bakery" or "home"'),
     slot: placeSlot.describe('Start is where the trip begins. The destination is where it ends, the last place they go. A stop is any place in between'),
     wheelchairParking: z.boolean().optional().describe('Only if they ask for accessible parking'),
+    otherWishes: z.string().trim().min(1).max(100).optional().describe('What else they want from the place that no other field covers, like "quiet" or "cheap"'),
   }),
-  async run({ query, slot, wheelchairParking }, turn) {
+  async run({ query, slot, wheelchairParking, otherWishes }, turn) {
+    if (otherWishes) turn.otherWishes = true
+    if (slot === 'start' && turn.location && HERE.test(query)) return { next: 'The app knows where they are. Send startId as null.', places: [] }
     turn.status('Searching for places…')
     // Once they named home as the destination, no other place can become it in this message.
-    const personal = PERSONAL.test(query) || turn.searches.get(slot)?.match === 'personal'
+    const personal = HERE.test(query) || PERSONAL.test(query) || turn.searches.get(slot)?.match === 'personal'
     const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn)
     const fit = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
     const match = personal ? 'personal' : matchOf(query, fit, far)
     const places = match === 'one' ? fit.slice(0, 1) : fit
     turn.searches.set(slot === 'stop' ? `stop: ${query}` : slot, { slot, query, match, places })
-    return { next: NEXT[match], places: places.map((p) => describe(p, turn)) }
+    return { next: otherWishes ? `${NEXT[match]} ${CANNOT}` : NEXT[match], places: places.map((p) => describe(p, turn)) }
   },
 })
 

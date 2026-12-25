@@ -45,6 +45,8 @@ export interface Turn {
   readonly mustAsk: Set<'leaveAt' | 'arriveBy'>
   /** The latest search for the start and the destination, and every search for a stop. A place they tapped counts as a search with one match. */
   searches: Map<string, Search>
+  /** They asked for something code cannot check or do, like a quiet place. */
+  otherWishes?: boolean
 }
 
 export const tripPlaces = ({ start, destination, stops }: TripDraft): DraftPlace[] =>

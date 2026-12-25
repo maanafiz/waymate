@@ -30,9 +30,11 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
     leaveAt: time.describe(
       'When they want to set off. The time they said, tidied into plain English, with the day if they gave one: "3:30 pm", "tomorrow at 9 am". Do not work it out',
     ),
-    arriveBy: time.describe('When they want to be there. Written the same way: "5 pm", "in 45 minutes"'),
+    arriveBy: time.describe('When they want to be at the destination. Written the same way: "5 pm", "in 45 minutes"'),
+    otherWishes: z.string().trim().min(1).max(100).optional().describe('What else they want from the trip that no other field covers, like "avoid the highway" or "at the bank by 3"'),
   }),
-  async run({ startId, destinationId, stops, ...times }, turn) {
+  async run({ startId, destinationId, stops, otherWishes, ...times }, turn) {
+    if (otherWishes) turn.otherWishes = true
     turn.status('Working out the trip…')
     const before = turn.trip
     const next = structuredClone(before)

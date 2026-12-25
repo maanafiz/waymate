@@ -13,6 +13,9 @@ import { isInTrip, tripPlaces, type TripPlan, type Turn } from './turn.js'
 /** How long a stop takes when the person did not say. */
 const STOP_MINUTES = 15
 
+/** What the AI reads when they asked for more than the app can do. */
+export const CANNOT = 'They also asked for something the app cannot check or do, so the trip may not match it. Say what, and that you cannot.'
+
 const point = ({ name, lat, lng }: DraftPlace) => ({ label: name, lat, lng })
 
 /** The drive to ask the map service for, once the start and the destination are known. */
@@ -45,14 +48,17 @@ export async function planTrip(turn: Turn, before = turn.trip, notChosen: string
 
   // Written by code only. A place goes in by its id, never its name: a name could give orders.
   const dropped = tripPlaces(before).filter((p) => !isInTrip(p, trip)).map((p) => places.add(p))
+  const toChoose = [...turn.searches.values()].filter((s) => s.match === 'several' && !s.places.some((p) => isInTrip(p, trip)))
+  const open = [...new Set([...notChosen, ...toChoose.flatMap((s) => s.places.map((p) => places.add(p)))])]
   const guessed = stops.filter((s) => s.isEstimate && !before.stops.some((b) => b.placeId === s.placeId)).map((s) => places.add(s))
   const late = !needs.length && times?.arrival.lateMinutes
   const next = [
     ...needs.map((n) => n.ask),
-    ...(notChosen.length ? [`${notChosen.join(', ')}: not saved, because the person has not chosen yet. Ask which one, and do not list them.`] : []),
+    ...(open.length ? [`${open.join(', ')}: not saved, because the person has not chosen yet. The app shows them. Ask which one, and do not list them.`] : []),
     ...(dropped.length ? [`${dropped.join(', ')}: no longer in the trip. Say so.`] : []),
     ...(late ? [`They would be ${late} minutes late. Say so, and ask what they want to change.`] : []),
     ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),
+    ...(turn.otherWishes ? [CANNOT] : []),
   ]
 
   return {
