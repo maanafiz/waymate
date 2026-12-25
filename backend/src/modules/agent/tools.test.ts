@@ -88,11 +88,18 @@ it('says what to do with a search, and never sends "home" to the map service', a
     'near and far': [cafes[0], far],
     Zorblax: [],
     home: cafes,
+    "my mom's house": cafes,
   }
   const queries = Object.keys(found)
   const { outputs } = await turn([does(...queries.map((q) => search(q, 'destination')))], { find: (text) => found[text] })
-  const expected = [[/^Save it/, 1], [/Ask which one/, 2], [/Ask which one/, 2], [/within 50 km/, 1], [/^Save it/, 1], [/^Nothing was found/, 0], [/^Nothing was found/, 0]] as const
+  const expected = [[/^Save it/, 1], [/Ask which one/, 2], [/Ask which one/, 2], [/within 50 km/, 1], [/^Save it/, 1], [/^Nothing was found/, 0], [/only they know/, 0], [/only they know/, 0]] as const
   expected.forEach(([next, count], i) => (assert.match(outputs[i].next, next, queries[i]), assert.equal(outputs[i].places.length, count, queries[i])))
+})
+
+it('lets no other place become the destination once they named home', async () => {
+  const { outputs } = await turn([does(search('home', 'destination')), does(search('Toslow', 'destination'))], { find: () => [cafes[1]] })
+  assert.match(outputs[1].next, /only they know/)
+  assert.deepEqual(outputs[1].places, [])
 })
 
 it('offers only places confirmed to have accessible parking when asked', async () => {

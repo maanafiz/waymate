@@ -332,7 +332,7 @@ flowchart LR
 | agent-6 | 4: `reply` replaced `ask_user` | 1,294 | Mate had promised cards it never showed. I forced a tool call in every round, which treated the symptom |
 | agent-7 | 4 | 1,326 | It passed 78 of 95 test runs. In 6 of its 7 wrong answers, Mate could send words or the trip card, but not both |
 | agent-8 | 3: code adds the trip card | 435 | In real chats, the question card was still a problem: code refused `reply` in 5 of 21 turns |
-| agent-9 | 2: `search_places`, `update_trip` | 269 | Code already knows what is open, so it can build that card too |
+| agent-9 | 2: `search_places`, `update_trip` | 294 | Code already knows what is open, so it can build that card too |
 
 The word count covers the prompt, the tool descriptions and the notes on each field.
 
@@ -473,7 +473,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 290 automated tests pass: 162 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 291 automated tests pass: 163 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** They describe the older agents, not the code as it is now:
 
@@ -495,7 +495,7 @@ A provider error counts as a failed run, and that is 15 of Gemini's 22 failures 
 | Moves a deadline nobody can meet, such as "in 10 minutes" for a 40-minute drive | GPT 5 of 5, Gemini 1 of 5 in each run | The model passes on the words, and code works out how late they would be |
 | Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code puts both on the card, whatever the model says |
 | Sets a place 330 km away without a word | Gemini 4 of 5 | Code does not save it until the person says yes |
-| Makes up a "home" | Once for each model | "Home" is never searched, so the model has to ask |
+| Makes up a "home" | Once for each model | Code never looks it up and lets no other place take its spot, so the model has to ask |
 | Mixes up the order of four places | Gemini 1 of 5 | Nothing yet |
 
 **Known limits of the app**
@@ -538,8 +538,8 @@ Find real places for one part of the trip. Stops are found along the route.
 
 | Field | Needed | Meaning |
 | --- | --- | --- |
-| `query` | Yes | What the person called it, like "Signal Hill" or "bakery". 2 to 200 characters |
-| `slot` | Yes | The part of the trip it is for: `start`, `destination` or `stop` |
+| `query` | Yes | What the person called it, like "Signal Hill", "bakery" or "home". 2 to 200 characters |
+| `slot` | Yes | The part of the trip it is for: `start`, `destination` or `stop`. The destination is where the trip ends, the last place they go |
 | `wheelchairParking` | No | `true` only if they ask for accessible parking |
 
 ```json
@@ -550,7 +550,7 @@ Find real places for one part of the trip. Stops are found along the route.
 
 | Field | Meaning |
 | --- | --- |
-| `next` | What to do with these places. The table below has all four |
+| `next` | What to do with these places. The table below has all five |
 | `places` | Up to 5 places, or just the one when the answer is clear |
 | `places[].id` | A short id such as `p2`. The model uses it in the other tools |
 | `places[].name`, `address` | From Google |
@@ -573,6 +573,7 @@ Find real places for one part of the trip. Stops are found along the route.
 | Several | `The app shows these to the person. Ask which one, and do not list them.` |
 | Only places over 50 km away | `Nothing is within 50 km. The app shows these. Say how far, and ask if they want it.` |
 | None | `Nothing was found. Say so, and ask for another name or an address.` |
+| Not searched: a place only they know, like "home" or "mom's house" | `They named a place only they know, like home. Ask for that address only: the other places can wait.` |
 
 **Architecture**
 
@@ -621,8 +622,8 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  Call["search_places call"] --> Home{"A word like 'home'<br/>or 'work'?"}
-  Home -- "yes" --> None["Nothing found"]
+  Call["search_places call"] --> Home{"A place only they know,<br/>like 'home'?"}
+  Home -- "yes" --> None["Not searched"]
   Home -- "no" --> Slot{"Which slot?"}
   Slot -- "stop" --> Clear{"Start and destination<br/>clear?"}
   Clear -- "no" --> Wait["Refused:<br/>ask that first"]
@@ -649,7 +650,7 @@ flowchart TD
 
 | Choice | How code decides |
 | --- | --- |
-| A word like "home"? | "Home", "work", "here" and the like never go to Google, which would find some shop with that name |
+| A place only they know? | "Home", "my office", "mom's house" and the like never go to Google, which would find some shop. Once "home" is the destination, no other place can take that spot in the same message. When the app can save places, code will look them up here |
 | Start and destination clear? | Stops are found along the route, so these must be settled first. In one round, code runs those searches before the searches for stops |
 | Which centre? | The trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, it keeps the far ones and Mate asks first |
@@ -680,12 +681,12 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 | Field | Meaning |
 | --- | --- |
 | `startId` | A place id. Left out, or `null`, when they start where they are |
-| `destinationId` | A place id |
+| `destinationId` | A place id. Where the trip ends, the last place they go |
 | `stops` | Every stop in order, up to 8. This replaces the whole list |
 | `stops[].placeId` | A place id |
 | `stops[].minutes` | 0 to 240, only if they said how long |
-| `leaveAt` | When they want to leave, in their words: "3:30 pm", "in 45 minutes", "tomorrow at 9 am" |
-| `arriveBy` | When they must be there, written the same way |
+| `leaveAt` | When they want to set off, in their words: "3:30 pm", "tomorrow at 9 am" |
+| `arriveBy` | When they want to be there, written the same way: "5 pm", "in 45 minutes" |
 
 ```json
 { "stops": [{ "placeId": "p2" }] }

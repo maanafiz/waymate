@@ -5,8 +5,8 @@ import type { Maps } from './maps.js'
 import type { PlaceRegistry } from './placeRegistry.js'
 import type { Clock } from './time.js'
 
-/** What a search found. `far`: nothing within 50 km. */
-export type Match = 'one' | 'several' | 'far' | 'none'
+/** What a search found. `far`: nothing within 50 km. `personal`: a place only the person knows, like home. */
+export type Match = 'one' | 'several' | 'far' | 'none' | 'personal'
 
 export interface Search {
   slot: PlaceSlot

@@ -9,8 +9,8 @@ import type { Match, Turn } from '../turn.js'
 import { defineTool } from './defineTool.js'
 
 const NEAR_M = 50_000
-/** The map service would find some shop with that name. */
-const NOT_A_PLACE_NAME = /^(my )?(home|house|work|office|here|current location)$/i
+/** Only the person knows where these are: the map service would find some shop. Once the app can save places, look them up here. */
+const PERSONAL = /^(here|current location|(my |.+['’]s )?(home|house|place|work|office))$/i
 
 /** What the AI reads with the places: what to do next. */
 const NEXT: Record<Match, string> = {
@@ -18,21 +18,24 @@ const NEXT: Record<Match, string> = {
   several: 'The app shows these to the person. Ask which one, and do not list them.',
   far: 'Nothing is within 50 km. The app shows these. Say how far, and ask if they want it.',
   none: 'Nothing was found. Say so, and ask for another name or an address.',
+  personal: 'They named a place only they know, like home. Ask for that address only: the other places can wait.',
 }
 
 export const searchPlaces = defineTool({
   name: 'search_places',
   description: 'Find real places for one part of the trip. Stops are found along the route.',
   args: z.strictObject({
-    query: z.string().trim().min(2).max(200).describe('What they called it, like "Signal Hill" or "bakery"'),
-    slot: placeSlot.describe('The part of the trip it is for'),
+    query: z.string().trim().min(2).max(200).describe('What they called it, like "Signal Hill", "bakery" or "home"'),
+    slot: placeSlot.describe('The part of the trip it is for. The destination is where the trip ends, the last place they go'),
     wheelchairParking: z.boolean().optional().describe('Only if they ask for accessible parking'),
   }),
   async run({ query, slot, wheelchairParking }, turn) {
     turn.status('Searching for places…')
-    const { found, far } = NOT_A_PLACE_NAME.test(query) ? { found: [], far: false } : await look(query, slot, turn)
+    // Once they named home as the destination, no other place can become it in this message.
+    const personal = PERSONAL.test(query) || turn.searches.get(slot)?.match === 'personal'
+    const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn)
     const fit = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
-    const match = matchOf(query, fit, far)
+    const match = personal ? 'personal' : matchOf(query, fit, far)
     const places = match === 'one' ? fit.slice(0, 1) : fit
     turn.searches.set(slot === 'stop' ? `stop: ${query}` : slot, { slot, query, match, places })
     return { next: NEXT[match], places: places.map((p) => describe(p, turn)) }

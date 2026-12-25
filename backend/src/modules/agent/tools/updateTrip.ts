@@ -16,16 +16,16 @@ export const updateTrip = defineTool({
 Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}`,
   args: z.strictObject({
     startId: placeId.nullable().optional().describe('Leave out, or null, when they start where they are'),
-    destinationId: placeId.nullable().optional(),
+    destinationId: placeId.nullable().optional().describe('Where the trip ends, the last place they go'),
     stops: z
       .array(z.strictObject({ placeId, minutes: stopMinutes.optional().describe('Only if they said how long') }))
       .max(8)
       .optional()
       .describe('Every stop in order. This replaces the list, so include the ones they keep'),
     leaveAt: time.describe(
-      'When they want to set off. The time they said, tidied into plain English, with the day if they gave one: "3:30 pm", "in 45 minutes", "tomorrow at 9 am". Do not work it out',
+      'When they want to set off. The time they said, tidied into plain English, with the day if they gave one: "3:30 pm", "tomorrow at 9 am". Do not work it out',
     ),
-    arriveBy: time.describe('When they want to be there. Written like leaveAt'),
+    arriveBy: time.describe('When they want to be there. Written the same way: "5 pm", "in 45 minutes"'),
   }),
   async run({ startId, destinationId, stops, ...times }, turn) {
     turn.status('Working out the trip…')
