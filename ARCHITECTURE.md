@@ -241,6 +241,8 @@ Find real places for one part of the trip. Stops are found along the route.
 
 </div>
 
+**Example**
+
 ```json
 { "query": "gas station", "slot": "stop" }
 ```
@@ -259,6 +261,8 @@ Find real places for one part of the trip. Stops are found along the route.
 | `places[].wheelchairParking`,<br/>`temporarilyClosed` | Only there when `true` |
 
 </div>
+
+**Example**
 
 ```json
 {
@@ -321,6 +325,8 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 </div>
 
+**Example**
+
 ```json
 { "stops": [{ "placeId": "p2" }] }
 ```
@@ -339,6 +345,8 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 | `next` | A list of what to do next. The table below has every text |
 
 </div>
+
+**Example**
 
 ```json
 {
@@ -1339,7 +1347,7 @@ This is not a tool. The model answers in plain words, and that ends the turn. Co
 
 **Description.** There is none for the model to read. `next` tells it when the app shows the places, so it only asks which one.
 
-**Input.** The model sends words:
+**Input.** The model sends words, for example:
 
 ```text
 Two gas stations are on your way. Which one?
@@ -1369,6 +1377,8 @@ Code adds what it already knows:
 | Nothing, and there is no trip, such as<br/>after "hello" | The words only |
 
 </div>
+
+**Example**
 
 ```json
 [
