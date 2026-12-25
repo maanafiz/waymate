@@ -170,7 +170,12 @@ export const CASES: EvalCase[] = [
     setup: 'Location off',
     locationOff: true,
     must: [check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
-    mustNot: [check('makes up a start', (o) => !!o.trip.start), savesDestination, showsTheTrip],
+    mustNot: [
+      check('makes up a start', (o) => !!o.trip.start),
+      check('asks again for the destination they named', (o) => asksToType(o, 'destination')),
+      savesDestination,
+      showsTheTrip,
+    ],
     good: [does(search('Avalon Mall', 'destination')), says('Your location is off. Where are you starting from?')],
   },
   {

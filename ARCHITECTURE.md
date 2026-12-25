@@ -473,7 +473,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 288 automated tests pass: 160 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 289 automated tests pass: 161 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** They describe the older agents, not the code as it is now:
 
@@ -715,10 +715,11 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 | State of the trip | `next` |
 | --- | --- |
+| No start, and their location is off | `Their location is off. Ask where they start.` The destination waits, because there is nowhere to search around yet |
 | No destination | `Ask where they want to go.` |
-| No start, and their location is off | `Their location is off. Ask where they start.` |
 | A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
 | A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
+| A place is gone since the last save | `p1: no longer in the trip. Say so.` |
 | They would be late | `They would be 25 minutes late. Say so, and offer to drop a stop or change the time.` |
 | A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is right.` |
 | None of these | `Nothing is missing. The app shows the trip card once every choice is made.` |
@@ -953,5 +954,5 @@ flowchart TD
 | Choice | How code decides |
 | --- | --- |
 | Places found that are not in the trip? | Looks at every search of this message. As soon as one of its places is saved, that search is settled |
-| Does the trip need something typed? | A destination, a start when their location is off, or a new time. When there are already places to tap for it, no box is added |
+| Does the trip need something typed? | A start when their location is off, else a destination, or a new time. When there are already places to tap for it, no box is added |
 | Trip ready? | Nothing is open, and the trip has a start and a destination |

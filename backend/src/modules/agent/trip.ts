@@ -8,7 +8,7 @@ import type { QuestionSlot } from './agent.schemas.js'
 import { Refused } from './refused.js'
 import { clockTime, isToday, timeLabel } from './time.js'
 import { forTheAi, tripTimes } from './tripTimes.js'
-import { isInTrip, type TripPlan, type Turn } from './turn.js'
+import { isInTrip, tripPlaces, type TripPlan, type Turn } from './turn.js'
 
 /** How long a stop takes when the person did not say. */
 const STOP_MINUTES = 15
@@ -44,10 +44,12 @@ export async function planTrip(turn: Turn, before = turn.trip): Promise<TripPlan
   }
 
   // Written by code only. A place goes in by its id, never its name: a name could give orders.
-  const guessed = stops.filter((s) => s.isEstimate && !isInTrip(s, before)).map((s) => places.add(s))
+  const dropped = tripPlaces(before).filter((p) => !isInTrip(p, trip)).map((p) => places.add(p))
+  const guessed = stops.filter((s) => s.isEstimate && !before.stops.some((b) => b.placeId === s.placeId)).map((s) => places.add(s))
   const late = !needs.length && times?.arrival.lateMinutes
   const next = [
     ...needs.map((n) => n.ask),
+    ...(dropped.length ? [`${dropped.join(', ')}: no longer in the trip. Say so.`] : []),
     ...(late ? [`They would be ${late} minutes late. Say so, and offer to drop a stop or change the time.`] : []),
     ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),
   ]
@@ -93,8 +95,9 @@ async function routeOf(request: TripRequest, { maps, signal }: Turn): Promise<Co
 export function missing({ trip, location, clock, unclearTimes }: Turn) {
   /** `ask` is how the AI is told. */
   const needs: { slot: QuestionSlot; ask: string }[] = []
-  if (!trip.destination) needs.push({ slot: 'destination', ask: 'Ask where they want to go.' })
+  // Without a start there is nowhere to search around, so a destination they named could not be found yet.
   if (!trip.start && !location) needs.push({ slot: 'start', ask: 'Their location is off. Ask where they start.' })
+  else if (!trip.destination) needs.push({ slot: 'destination', ask: 'Ask where they want to go.' })
   for (const key of ['leaveAt', 'arriveBy'] as const) {
     const time = trip[key] && Date.parse(trip[key])
     const unclear = unclearTimes[key]

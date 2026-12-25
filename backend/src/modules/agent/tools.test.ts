@@ -47,6 +47,12 @@ it('changes only what is sent: the rest stays, null removes, stops replace the l
   assert.deepEqual(after.outputs[1].next, ['p3: 15 minutes each is a guess. Say it, and ask if that is right.'])
 })
 
+it('says which place left the trip, and that a new stop is a guess, also when it was the destination', async () => {
+  const draft = { destination: mall, stops: [{ ...irving, minutes: 10 }] }
+  const { outputs } = await turn([does(search('Toslow', 'destination')), does(update({ destinationId: 'p3', stops: [{ placeId: 'p1' }] }))], { draft, find: () => [cafes[1]] })
+  assert.deepEqual(outputs[1].next, ['p2: no longer in the trip. Say so.', 'p1: 15 minutes each is a guess. Say it, and ask if that is right.'])
+})
+
 it('saves nothing when no road reaches the trip', async () => {
   const routes = { computeRoute: async () => Promise.reject(new NoRouteError()) }
   const { draft, outputs } = await turn([does(search('Toslow', 'destination')), does(update({ destinationId: 'p1' }))], { routes, find: () => [cafes[1]] })
