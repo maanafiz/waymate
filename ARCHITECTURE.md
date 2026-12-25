@@ -242,88 +242,40 @@ There is no tool for asking. Mate asks in plain words, and code puts the right c
 
 ### How state drives the agent
 
-Code checks the trip after every change, then tells the model what to do next. This is one conversation of three messages. Each purple box is one message from the driver, with every tool call it took. A round is one pass through the tool loop, and one round can hold more than one call. Orange is what the model sends, green is what my code sends back, and ✱ marks what changed in the trip.
+Code checks the trip after every change, then tells the model what to do next. This is one conversation of three messages. Each orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. The pink box is the trip after that message, and ✱ marks what changed.
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 25, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 14}, "wrappingWidth": 420}}}%%
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 20, "subGraphTitleMargin": {"top": 4, "bottom": 12}, "wrappingWidth": 300}}}%%
 flowchart TB
-  subgraph M1["<b>Message 1. Driver: 'Avalon Mall by 5:30, and stop for gas'</b>"]
-    direction TB
-    subgraph R1["Round 1, first call: find the mall"]
-      direction LR
-      subgraph T1["Tool: search_places"]
-        direction LR
-        I1["<b>Input</b><br/>query: Avalon Mall<br/>slot: destination"] --> O1["<b>Output</b><br/><b>places</b>: p1 Avalon Mall<br/><b>next</b>: 'Save it'"]
-      end
-      S1["<b>Trip state, unchanged</b><br/>start: not set<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
-      T1 ~~~ S1
-    end
-    subgraph R2["Round 1, second call: find gas along the route"]
-      direction LR
-      subgraph T2["Tool: search_places"]
-        direction LR
-        I2["<b>Input</b><br/>query: gas station<br/>slot: stop"] --> O2["<b>Output</b><br/><b>places</b>: p2 Irving, p3 Esso<br/><b>next</b>: 'Ask which one'"]
-      end
-      S2["<b>Trip state, unchanged</b><br/>start: not set<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
-      T2 ~~~ S2
-    end
-    subgraph R3["Round 2: save the mall and the time"]
-      direction LR
-      subgraph T3["Tool: update_trip"]
-        direction LR
-        I3["<b>Input</b><br/>destination: p1<br/>arriveBy: 5:30 pm"] --> O3["<b>Output</b><br/><b>drive</b>: 18 min, leave by 5:12 PM<br/><b>next</b>: 'p2, p3 not saved.<br/>Ask which one'"]
-      end
-      S3["<b>Trip state</b><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
-      T3 -- updates --> S3
-    end
-    R1 --> R2 --> R3
+  subgraph M1["<b>1. Driver: 'Avalon Mall by 5:30, and stop for gas'</b>"]
+    direction LR
+    A["<b>search_places</b><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    B["<b>search_places</b><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
+    C["<b>update_trip</b><br/>in: p1, arrive by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: ask which gas station</b>"]
+    S1["<b>Trip state</b><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    A --> B --> C --> S1
   end
-  subgraph M2["<b>Message 2. Driver taps Irving</b>"]
-    direction TB
-    subgraph R4["Round 1: save the stop"]
-      direction LR
-      subgraph T4["Tool: update_trip"]
-        direction LR
-        I4["<b>Input</b><br/>stops: p2"] --> O4["<b>Output</b><br/><b>drive</b>: 18 min + 15 min stop,<br/>leave by 4:57 PM<br/><b>next</b>: '15 minutes is a guess.<br/>Ask if it is right'"]
-      end
-      S4["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
-      T4 -- updates --> S4
-    end
+  subgraph M2["<b>2. Driver taps Irving</b>"]
+    direction LR
+    D["<b>update_trip</b><br/>in: stop at p2<br/>out: leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
+    S2["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+    D --> S2
   end
-  subgraph M3["<b>Message 3. Driver: '10 minutes is enough'</b>"]
-    direction TB
-    subgraph R5["Round 1: save the minutes"]
-      direction LR
-      subgraph T5["Tool: update_trip"]
-        direction LR
-        I5["<b>Input</b><br/>stops: p2, 10 minutes"] --> O5["<b>Output</b><br/><b>drive</b>: 18 min + 10 min stop,<br/>leave by 5:02 PM<br/><b>next</b>: 'Nothing is missing'"]
-      end
-      S5["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (10 minutes) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
-      T5 -- updates --> S5
-    end
+  subgraph M3["<b>3. Driver: '10 minutes is enough'</b>"]
+    direction LR
+    E["<b>update_trip</b><br/>in: stop at p2, 10 minutes<br/>out: leave by 5:02 PM<br/><b>next: nothing is missing</b>"]
+    S3["<b>Trip state</b><br/>start: not set<br/>destination: Avalon Mall<br/><b>stops: Irving (10 minutes) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+    E --> S3
   end
-  M1 -- "Mate: 'Which gas station?'" --> M2
-  M2 -- "Mate: 'Is 15 minutes right?'" --> M3
+  M1 --> M2 --> M3
 
-  classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
-  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
-  class I1,I2,I3,I4,I5 ai
-  class O1,O2,O3,O4,O5 code
-  class S1,S2,S3,S4,S5 data
-  style M1 fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px
-  style M2 fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px
-  style M3 fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px
-  style R1 fill:#FAFAFA,stroke:#9E9E9E
-  style T1 fill:#FFFFFF,stroke:#546E7A
-  style R2 fill:#FAFAFA,stroke:#9E9E9E
-  style T2 fill:#FFFFFF,stroke:#546E7A
-  style R3 fill:#FAFAFA,stroke:#9E9E9E
-  style T3 fill:#FFFFFF,stroke:#546E7A
-  style R4 fill:#FAFAFA,stroke:#9E9E9E
-  style T4 fill:#FFFFFF,stroke:#546E7A
-  style R5 fill:#FAFAFA,stroke:#9E9E9E
-  style T5 fill:#FFFFFF,stroke:#546E7A
+  class A,B,C,D,E tool
+  class S1,S2,S3 data
+  style M1 fill:#FAFAFA,stroke:#BDBDBD
+  style M2 fill:#FAFAFA,stroke:#BDBDBD
+  style M3 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
 The outputs are shortened here. [Appendix A](#appendix-a-the-two-tools-and-the-answer) shows the full ones. A start that is not set means the trip starts where the driver is.
