@@ -222,7 +222,7 @@ The examples come from running the code with made-up Google data on one conversa
 
 The model says what it wants and for which part of the trip. Code picks where to search and says what to do with the places it found.
 
-**Description**, as the model reads it:
+**Tool description**
 
 ```text
 Find real places for one part of the trip. Stops are found along the route.
@@ -232,7 +232,7 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| Field | What the model reads | Limits |
+| Field | Schema description | Limits |
 | --- | --- | --- |
 | `query` | `Only the name or kind of place, like "Signal Hill", "bakery"`<br/>`or "home"` | Required,<br/>2 to 200 characters |
 | `slot` | `Start is where the trip begins. The destination is where it`<br/>`ends, the last place they go. A stop is any place in between` | Required: `start`,<br/>`destination` or `stop` |
@@ -276,7 +276,7 @@ Find real places for one part of the trip. Stops are found along the route.
 
 <div align="center">
 
-| What happened | What the model reads |
+| What happened | Tool result |
 | --- | --- |
 | **The call worked: read in `next`** | |
 | One clear place | `Save it with update_trip.` |
@@ -301,7 +301,7 @@ A field that is missing, misspelled or out of range is refused by both tools, an
 
 The model sends only the places the driver named or picked, and their times. Code saves them, checks the whole trip, and says what to do next.
 
-**Description**, as the model reads it:
+**Tool description**
 
 ```text
 Save the places they named or picked, and their times, and get the whole trip back. Send only what changes; null removes it.
@@ -312,7 +312,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| Field | What the model reads | Limits |
+| Field | Schema description | Limits |
 | --- | --- | --- |
 | `startId` | `Id of the place they start from. Leave out, or null, when they`<br/>`start where they are` | Text or `null` |
 | `destinationId` | `Id of the place where the trip ends, the last place they go` | Text or `null` |
@@ -361,7 +361,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 <div align="center">
 
-| What happened | What the model reads |
+| What happened | Tool result |
 | --- | --- |
 | **The call worked: read in `next`** | |
 | No start, and their location is off | `Their location is off. Ask where they start.` The destination<br/>waits, because there is nowhere to search around yet |
