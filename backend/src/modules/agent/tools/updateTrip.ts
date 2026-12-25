@@ -12,13 +12,18 @@ const time = z.string().trim().min(1).max(100).nullable().optional()
 
 export const updateTrip = defineTool({
   name: 'update_trip',
-  description: `Save what is settled and get the whole trip back. Send only what changes; null removes it.
+  description: `Save the places they named or picked, and their times, and get the whole trip back. Send only what changes; null removes it.
 Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}`,
   args: z.strictObject({
-    startId: placeId.nullable().optional().describe('Leave out, or null, when they start where they are'),
-    destinationId: placeId.nullable().optional().describe('Where the trip ends, the last place they go'),
+    startId: placeId.nullable().optional().describe('Id of the place they start from. Leave out, or null, when they start where they are'),
+    destinationId: placeId.nullable().optional().describe('Id of the place where the trip ends, the last place they go'),
     stops: z
-      .array(z.strictObject({ placeId, minutes: stopMinutes.optional().describe('Only if they said how long') }))
+      .array(
+        z.strictObject({
+          placeId: placeId.describe('Id from search_places or CONTEXT, like "p2"'),
+          minutes: stopMinutes.optional().describe('How long they stay there. Only if they said so'),
+        }),
+      )
       .max(8)
       .optional()
       .describe('Every stop in order. This replaces the list, so include the ones they keep'),

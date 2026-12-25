@@ -26,7 +26,7 @@ export const searchPlaces = defineTool({
   description: 'Find real places for one part of the trip. Stops are found along the route.',
   args: z.strictObject({
     query: z.string().trim().min(2).max(200).describe('What they called it, like "Signal Hill", "bakery" or "home"'),
-    slot: placeSlot.describe('The part of the trip it is for. The destination is where the trip ends, the last place they go'),
+    slot: placeSlot.describe('Start is where the trip begins. The destination is where it ends, the last place they go. A stop is any place in between'),
     wheelchairParking: z.boolean().optional().describe('Only if they ask for accessible parking'),
   }),
   async run({ query, slot, wheelchairParking }, turn) {
