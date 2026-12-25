@@ -18,33 +18,7 @@ const results = (messages: LlmMessage[]) => {
   return last?.role === 'tool' ? last.results.map((r) => r.output as any) : assert.fail('no tool results')
 }
 
-it('finds the destination first and the stop along the route to it, and answers in the order asked', async () => {
-  const { llm, requests } = scriptedLlm(does(search('Irving', 'stop'), search('Avalon Mall', 'destination')), says('Done.'))
-  const { provider, searches } = fakePlaces(find)
-  await testAgent({ llm, places: provider }).chat('go')
-  assert.deepEqual(searches, [{ text: 'Avalon Mall', where: 'around' }, { text: 'Irving', where: 'route' }])
-  assert.deepEqual(results(requests[1].messages).map((o) => o.places[0].name), ['Irving', 'Avalon Mall'])
-})
-
-it('makes stops wait until the destination is clear', async () => {
-  const { llm, requests } = scriptedLlm(does(search('mall', 'destination'), search('Irving', 'stop')), says('Which?', [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }]))
-  await testAgent({ llm, places: fakePlaces(find).provider }).chat('go')
-  assert.match(results(requests[1].messages)[1].error, /Ask about the destination first/)
-})
-
-it('sends a reply back once when it forgets something, and never twice', async () => {
-  const { llm, requests } = scriptedLlm(does(search('mall', 'destination')), says('On our way!'), says('On our way, really!'))
-  const reply = await testAgent({ llm, places: fakePlaces(find).provider }).chat('to the mall')
-  assert.match(results(requests[2].messages)[0].error, /^Not sent yet. Still open: a choice for "mall" \(2 matches\)/)
-  assert.deepEqual(reply.parts, [{ type: 'text', text: 'On our way, really!' }])
-})
-
-it('gives up on a call that fails twice, after too many rounds or map calls, and on a fault of our own', async () => {
-  const wrong = () => does(update({ arriveInMinutes: 10 }))
-  const again = testAgent({ llm: scriptedLlm(wrong(), wrong()).llm })
-  await assert.rejects(again.chat('go'), { code: 'PROVIDER_BAD_RESPONSE' })
-  assert.equal(again.state.runs[0].outcome, 'bad_args')
-
+it('gives up after too many rounds or map calls, and on a fault of our own', async () => {
   const endless = testAgent({ llm: scriptedLlm(...Array.from({ length: MAX_ROUNDS }, () => does(update({})))).llm })
   await assert.rejects(endless.chat('go'), { code: 'PROVIDER_BAD_RESPONSE' })
   assert.equal(endless.state.runs[0].outcome, 'limit')
@@ -118,14 +92,14 @@ it('keeps a place name that gives orders as data, and logs no words or places', 
   assert.doesNotMatch(JSON.stringify(state.runs), /Ignore|where am I|47\.5/)
 })
 
-it('carries a trip through a conversation: a question, a tap, a stop on the way and the card', async () => {
+it('carries a trip through a conversation: a choice, a tap, a stop on the way and the trip card', async () => {
   const { llm, requests } = scriptedLlm(
     does(search('mall', 'destination')),
-    says('There are two.', [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }]),
+    says('There are two. Which one?'),
     does(update({ destinationId: 'p1', arriveBy: '4 pm' })),
     says('Here is your trip.'),
     does(search('fuel', 'stop')),
-    says('Two are on your way.', [{ slot: 'time', question: 'Still 4 pm?' }, { slot: 'stop', question: 'Which one?', placeIds: ['p3', 'p4'] }]),
+    says('Two are on your way. Which one?'),
     does(update({ stops: [{ placeId: 'p2', minutes: 5 }] })),
     says('Added.'),
   )
@@ -133,13 +107,13 @@ it('carries a trip through a conversation: a question, a tap, a stop on the way 
 
   const asked = await chat('to the mall by 4')
   assert.equal(state.runs[0].outcome, 'asked')
-  assert.equal(state.messages[1].content, 'There are two.\n\n(Asked: destination: Avalon Mall / Village Mall)')
+  assert.equal(state.messages[1].content, 'There are two. Which one?\n\n(Asked: Mall: Avalon Mall / Village Mall)')
   const [, card] = asked.parts
   assert.ok(card.type === 'place-choices')
 
-  const planned = await chat('Avalon Mall', { places: asked.places, placeChoices: [{ slot: 'destination', place: card.questions[0].places[0] }] })
+  const planned = await chat('Mall: Avalon Mall', { places: asked.places, placeChoices: [{ slot: 'destination', place: card.questions[0].places[0] }] })
   const told = requests[2].messages.at(-1) as { content: string }
-  assert.match(told.content, /"picked":\[{"slot":"destination","id":"p1","name":"Avalon Mall"}\]/)
+  assert.match(told.content, /"next":\["They tapped p1 for the destination. Save it with update_trip."\]/)
   const [words, plan] = planned.parts
   assert.deepEqual(words, { type: 'text', text: 'Here is your trip.' })
   assert.ok(plan.type === 'trip-plan')
@@ -148,9 +122,9 @@ it('carries a trip through a conversation: a question, a tap, a stop on the way 
   const stops = await chat('stop for fuel', { places: planned.places })
   const [, choices] = stops.parts
   assert.ok(choices.type === 'place-choices')
-  assert.deepEqual(choices.questions.map((q) => q.slot), ['stop', 'time'])
+  assert.deepEqual(choices.questions.map((q) => [q.slot, q.label, q.places.length]), [['stop', 'Fuel', 2]])
 
-  const done = await chat('Irving, 5 minutes', { places: stops.places, placeChoices: [{ slot: 'stop', place: irving }] })
+  const done = await chat('Fuel: Irving, 5 minutes', { places: stops.places, placeChoices: [{ slot: 'stop', place: irving }] })
   const [, last] = done.parts
   assert.ok(last.type === 'trip-plan')
   assert.deepEqual(last.request.stops.map((s) => [s.label, s.minutes]), [['Irving', 5]])

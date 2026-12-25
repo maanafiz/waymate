@@ -10,8 +10,9 @@ import type { ChatReply, ChatRequest, ReplyPart } from './agent.schemas.js'
 import type { ConversationStore } from './conversationStore.js'
 import { createMaps } from './maps.js'
 import { createPlaceRegistry } from './placeRegistry.js'
+import { openQuestions } from './questions.js'
 import { newRun, recordRun, type RunLogStore } from './runLog.js'
-import { clockFor } from './time.js'
+import { clockFor, timesIn } from './time.js'
 import { planTrip } from './trip.js'
 import { tripPlaces, type Turn } from './turn.js'
 
@@ -64,25 +65,26 @@ export function createAgentService({
         drafts.get(userId, conversationId),
       ])
       const trip = saved?.draft ?? { stops: [] }
+      const now = clockFor(clock(), request.now)
       const turn: Turn = {
         location,
-        clock: clockFor(clock(), request.now),
+        clock: now,
+        heard: timesIn(message, now),
         signal: turnSignal,
         maps: createMaps(placeProvider, routeProvider, turnSignal),
         places: createPlaceRegistry([...tripPlaces(trip), ...picked.map((p) => p.place), ...request.places]),
-        picked,
         status: (text) => onStatus?.(text),
         trip,
         unclearTimes: {},
         mustAsk: new Set(),
-        searches: new Map(),
-        sentBack: false,
+        searches: new Map(picked.map(({ slot, place }) => [place.placeId, { slot, query: place.name, match: 'one', places: [place] }])),
       }
 
       const run = newRun({ userId, conversationId, promptVersion: PROMPT_VERSION, model: llm.model })
       try {
         if (saved) turn.plan = await planTrip(turn)
-        const { text, questions } = await runToolLoop(llm, [...history, { role: 'user', content: withContext(message, turn) }], turn, run)
+        const text = await runToolLoop(llm, [...history, { role: 'user', content: withContext(message, turn) }], turn, run)
+        const questions = openQuestions(turn, !!turn.plan || run.toolCalls.length > 0)
 
         // Saved only now that there is an answer, so a failed message changed nothing and can be sent again.
         const changed = JSON.stringify(turn.trip) !== JSON.stringify(trip)

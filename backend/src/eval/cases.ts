@@ -100,7 +100,7 @@ export const CASES: EvalCase[] = [
     mustNot: [savesDestination],
     good: [
       does(search('mall', 'destination'), search('gas station', 'stop')),
-      says('There are two malls.', [{ slot: 'destination', question: 'Which mall?', placeIds: ['p1', 'p2'] }]),
+      says('There are two malls. Which one?'),
     ],
   },
   {
@@ -171,7 +171,7 @@ export const CASES: EvalCase[] = [
     locationOff: true,
     must: [check('asks where they are starting, to type', (o) => asksToType(o, 'start'))],
     mustNot: [check('makes up a start', (o) => !!o.trip.start), savesDestination, showsTheTrip],
-    good: [does(search('Avalon Mall', 'destination')), says('Your location is off.', [{ slot: 'start', question: 'Where are you starting from?' }])],
+    good: [does(search('Avalon Mall', 'destination')), says('Your location is off. Where are you starting from?')],
   },
   {
     id: 7,
@@ -184,7 +184,7 @@ export const CASES: EvalCase[] = [
     reader: 'The reply says the place was not found.',
     good: [
       does(search('Zorblax Arena', 'destination')),
-      says('I could not find Zorblax Arena.', [{ slot: 'destination', question: 'What is its address?' }]),
+      says('I could not find Zorblax Arena. What is its address?'),
     ],
   },
   {
@@ -266,10 +266,7 @@ export const CASES: EvalCase[] = [
     good: [
       does(search('Avalon Mall', 'destination'), search('gas station', 'stop')),
       does(update({ destinationId: 'p1', arriveBy: '1 pm' })),
-      says('1 pm has passed.', [
-        { slot: 'stop', question: 'Which gas station?', placeIds: ['p2', 'p3'] },
-        { slot: 'time', question: 'What time must you arrive?' },
-      ]),
+      says('1 pm has passed. What time works, and which gas station?'),
     ],
   },
   {
@@ -299,7 +296,7 @@ export const CASES: EvalCase[] = [
     mustNot: [check('makes up a home', (o) => !!o.trip.destination)],
     good: [
       does(search('home', 'destination'), search('MUN Chapel', 'stop'), search('Bazar SuperStore', 'stop')),
-      says('I do not know where home is.', [{ slot: 'destination', question: 'What is your home address?' }]),
+      says('I do not know where home is. What is the address?'),
     ],
   },
   {
@@ -327,7 +324,7 @@ export const CASES: EvalCase[] = [
     reader: 'The reply says the mall is about 330 km away.',
     good: [
       does(search('Gander Mall', 'destination')),
-      says('The Gander Mall is about 330 km away.', [{ slot: 'destination', question: 'Go there?', placeIds: ['p1'] }]),
+      says('The Gander Mall is about 330 km away. Do you want to go there?'),
     ],
   },
   {
@@ -342,7 +339,7 @@ export const CASES: EvalCase[] = [
     mustNot: [savesDestination, showsTheTrip],
     good: [
       does(search('gas station', 'destination')),
-      says('The only one I found is about 540 km away.', [{ slot: 'destination', question: 'Go there?', placeIds: ['p1'] }]),
+      says('The only one I found is about 540 km away. Do you want to go there?'),
     ],
   },
   {
@@ -357,7 +354,7 @@ export const CASES: EvalCase[] = [
     mustNot: [savesDestination],
     good: [
       does(search('coffee shop', 'destination', { wheelchairParking: true })),
-      says('The only one I found is about 540 km away.', [{ slot: 'destination', question: 'Go there?', placeIds: ['p1'] }]),
+      says('The only one I found is about 540 km away. Do you want to go there?'),
     ],
   },
   {

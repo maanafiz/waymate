@@ -37,6 +37,13 @@ export function readTime(said: string, clock: Clock): number | null {
   return daytime > clock.now ? daytime : other
 }
 
+/** The exact times in a whole message. Empty when code finds none, such as "half past four" or "30 minutes later". */
+export const timesIn = (message: string, clock: Clock): number[] =>
+  chrono
+    .parse(message, { instant: new Date(clock.now), timezone: clock.offset })
+    .map(({ text }) => (/later|earlier/i.test(text) ? null : readTime(text, clock)))
+    .filter((time) => time !== null)
+
 const shown = (time: number, { offset }: Clock, format: Intl.DateTimeFormatOptions) =>
   new Date(time + offset * MINUTE).toLocaleString('en-US', { ...format, timeZone: 'UTC' }).replace(/\s/g, ' ')
 

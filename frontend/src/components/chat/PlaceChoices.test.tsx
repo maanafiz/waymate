@@ -18,12 +18,12 @@ const picked = (slot: PlaceSlot, placeId: string, name: string) => {
 }
 const start: PlaceQuestion = {
   slot: "start",
-  question: "Which Signal Hill?",
+  label: "Signal Hill",
   places: [place("h1", "Signal Hill", 1500), place("h2", "Signal Hill Rd")],
 }
 const destination: PlaceQuestion = {
   slot: "destination",
-  question: "Which Avalon Mall?",
+  label: "Mall",
   places: [place("m1", "Avalon Mall"), place("m2", "Avalon Mall Parking")],
 }
 
@@ -39,15 +39,15 @@ const tap = (name: string) =>
 afterEach(cleanup)
 
 describe("PlaceChoices", () => {
-  it("asks one question at a time and sends every pick with the last tap", () => {
+  it("shows one choice at a time and sends every pick with the last tap", () => {
     const onPick = show([start, destination])
-    expect(screen.getByText("Start · 1 of 2")).toBeTruthy()
+    expect(screen.getByText("Signal Hill · 1 of 2")).toBeTruthy()
     expect(screen.getByText("1.5 km · Signal Hill Rd", { exact: false })).toBeTruthy()
     tap("Signal Hill")
     expect(onPick).not.toHaveBeenCalled()
-    expect(screen.getByText("Destination · 2 of 2")).toBeTruthy()
+    expect(screen.getByText("Mall · 2 of 2")).toBeTruthy()
     tap("Avalon Mall")
-    expect(onPick).toHaveBeenCalledWith("Start: Signal Hill · Destination: Avalon Mall", [
+    expect(onPick).toHaveBeenCalledWith("Signal Hill: Signal Hill · Mall: Avalon Mall", [
       picked("start", "h1", "Signal Hill"),
       picked("destination", "m1", "Avalon Mall"),
     ])
@@ -60,29 +60,21 @@ describe("PlaceChoices", () => {
     const onPick = show([start, destination])
     tap("Signal Hill Rd")
     fireEvent.click(screen.getByRole("button", { name: "Back" }))
-    expect(screen.getByText("Which Signal Hill?")).toBeTruthy()
+    expect(screen.getByText("Signal Hill · 1 of 2")).toBeTruthy()
     tap("Signal Hill")
     tap("Avalon Mall Parking")
-    expect(onPick).toHaveBeenCalledWith("Start: Signal Hill · Destination: Avalon Mall Parking", [
+    expect(onPick).toHaveBeenCalledWith("Signal Hill: Signal Hill · Mall: Avalon Mall Parking", [
       picked("start", "h1", "Signal Hill"),
       picked("destination", "m2", "Avalon Mall Parking"),
     ])
   })
 
   it("sends a single question at once, with no step count or Back", () => {
-    const onPick = show([{ slot: "stop", question: "Which gas station?", places: [place("f1", "Irving")] }])
+    const onPick = show([{ slot: "stop", label: "Gas station", places: [place("f1", "Irving")] }])
     expect(screen.queryByText(/of 1/)).toBeNull()
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
     tap("Irving")
-    expect(onPick).toHaveBeenCalledWith("Stop: Irving", [picked("stop", "f1", "Irving")])
-  })
-
-  it("numbers the stops when it asks about several", () => {
-    const stop = (name: string): PlaceQuestion => ({ slot: "stop", question: "Which?", places: [place(name, name)] })
-    const onPick = show([stop("Irving"), stop("Tim Hortons")])
-    tap("Irving")
-    tap("Tim Hortons")
-    expect(onPick.mock.calls[0][0]).toBe("Stop 1: Irving · Stop 2: Tim Hortons")
+    expect(onPick).toHaveBeenCalledWith("Gas station: Irving", [picked("stop", "f1", "Irving")])
   })
 
   const type = (words: string) => {
@@ -95,10 +87,10 @@ describe("PlaceChoices", () => {
     const onPick = show([start, destination])
     type("  my house  ")
     expect(onPick).not.toHaveBeenCalled()
-    expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
+    expect(screen.getByText("Mall · 2 of 2")).toBeTruthy()
     expect(screen.queryByRole("textbox")).toBeNull()
     tap("Avalon Mall")
-    expect(onPick).toHaveBeenCalledWith("Start: my house · Destination: Avalon Mall", [picked("destination", "m1", "Avalon Mall")])
+    expect(onPick).toHaveBeenCalledWith("Signal Hill: my house · Mall: Avalon Mall", [picked("destination", "m1", "Avalon Mall")])
   })
 
   it("keeps the places tappable while typing, and takes no empty answer", () => {
@@ -106,27 +98,27 @@ describe("PlaceChoices", () => {
     fireEvent.click(screen.getByRole("button", { name: "Something else" }))
     expect((screen.getByRole("button", { name: "Done" }) as HTMLButtonElement).disabled).toBe(true)
     tap("Signal Hill")
-    expect(screen.getByText("Which Avalon Mall?")).toBeTruthy()
+    expect(screen.getByText("Mall · 2 of 2")).toBeTruthy()
   })
 
   it("opens the box for a question to type, and sends the answer labelled with the picks", () => {
-    const time: PlaceQuestion = { slot: "time", question: "What time must you arrive?", places: [] }
-    const where: PlaceQuestion = { slot: "start", question: "Where are you starting from?", places: [] }
+    const time: PlaceQuestion = { slot: "time", label: "Time", places: [] }
+    const where: PlaceQuestion = { slot: "start", label: "Start", places: [] }
     const onPick = show([where, destination, time])
     expect(screen.getByText("Start · 1 of 3")).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Something else" })).toBeNull()
-    fireEvent.change(screen.getByRole("textbox", { name: "Where are you starting from?" }), { target: { value: "25 Wadland Crescent" } })
+    fireEvent.change(screen.getByRole("textbox", { name: "Start" }), { target: { value: "25 Wadland Crescent" } })
     fireEvent.click(screen.getByRole("button", { name: "Done" }))
     tap("Avalon Mall")
     expect(screen.getByText("Time · 3 of 3")).toBeTruthy()
     expect(screen.getByPlaceholderText("Type the time…")).toBeTruthy()
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "5:30 pm" } })
     fireEvent.click(screen.getByRole("button", { name: "Done" }))
-    expect(onPick).toHaveBeenCalledWith("Start: 25 Wadland Crescent · Destination: Avalon Mall · Time: 5:30 pm", [picked("destination", "m1", "Avalon Mall")])
+    expect(onPick).toHaveBeenCalledWith("Start: 25 Wadland Crescent · Mall: Avalon Mall · Time: 5:30 pm", [picked("destination", "m1", "Avalon Mall")])
   })
 
   it("labels the answer to a single question to type", () => {
-    const onPick = show([{ slot: "start", question: "Where are you starting from?", places: [] }])
+    const onPick = show([{ slot: "start", label: "Start", places: [] }])
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "home" } })
     fireEvent.click(screen.getByRole("button", { name: "Done" }))
     expect(onPick).toHaveBeenCalledWith("Start: home", [])

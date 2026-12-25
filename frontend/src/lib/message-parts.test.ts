@@ -75,7 +75,7 @@ describe("parseMessageParts", () => {
 const found = (name: string, extra: object = {}) => ({ placeId: `id-${name}`, name, address: "48 Kenmount Rd", lat: 47.55, lng: -52.77, ...extra })
 
 describe("parseMessageParts: place choices", () => {
-  const question = (extra: object = {}) => ({ slot: "destination", question: "Which one?", places: [found("A", { distanceM: 120 })], ...extra })
+  const question = (extra: object = {}) => ({ slot: "destination", label: "Mall", places: [found("A", { distanceM: 120 })], ...extra })
   const choices = (questions: object[]) => ({ type: "place-choices", source: "google", questions })
   const first = (part: ReturnType<typeof parseMessageParts>[number]) => (part.type === "place-choices" ? part.questions[0] : undefined)
 
@@ -106,7 +106,7 @@ describe("parseMessageParts: place choices", () => {
   })
 
   it("turns a card with anything unusable into plain text", () => {
-    for (const bad of [{ places: "A" }, { question: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }]) {
+    for (const bad of [{ places: "A" }, { label: "" }, { slot: "home" }, { places: [found("A", { placeId: "" })] }]) {
       expect(parseMessageParts([choices([question(), question(bad)])])[0].type, JSON.stringify(bad)).toBe("text")
     }
     expect(parseMessageParts([choices([])])[0].type).toBe("text")

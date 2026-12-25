@@ -17,10 +17,11 @@ export interface PlaceChoice extends ChatPlace {
 /** Which part of the trip a place is for. */
 export type PlaceSlot = "start" | "destination" | "stop"
 
-/** One question on the place choices card. With places the person taps one; without, they type the answer. */
+/** One row on the place choices card. With places the person taps one; without, they type the answer. Mate asks in words. */
 export interface PlaceQuestion {
   slot: PlaceSlot | "time"
-  question: string
+  /** What it is about, such as "Gas station" or "Time". */
+  label: string
   places: PlaceChoice[]
 }
 
@@ -49,7 +50,7 @@ export interface ArrivalCheck {
  */
 export type MessagePart =
   | { type: "text"; text: string }
-  /** Up to nine questions, asked one at a time on one card. The picks go with the next message. */
+  /** Up to nine choices, shown one at a time on one card. The picks go with the next message. */
   | { type: "place-choices"; questions: PlaceQuestion[]; source: string }
   /**
    * A trip Mate suggests. Places and times only: the app resolves the route

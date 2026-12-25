@@ -40,11 +40,11 @@ export type ChatRequest = z.infer<typeof chatRequest>
 
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(MAX_REPLY) })
 
-/** Questions in the order to ask them. With places, the person taps one. Without, they type the answer. */
+/** What is still open, in the order to settle it. With places, the person taps one. Without, they type the answer. */
 const placeChoicesPart = z.object({
   type: z.literal('place-choices'),
   questions: z
-    .array(z.object({ slot: questionSlot, question: z.string().min(1), places: z.array(placeResult).max(MAX_CHOICES) }))
+    .array(z.object({ slot: questionSlot, label: z.string().min(1), places: z.array(placeResult).max(MAX_CHOICES) }))
     .min(1)
     .max(MAX_QUESTIONS),
   /** Who the places come from, e.g. "google". */

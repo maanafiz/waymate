@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { clockFor, dayAndTime, readTime } from './time.js'
+import { clockFor, dayAndTime, readTime, timesIn } from './time.js'
 
 const at = (theirTime: string) => clockFor(new Date(theirTime), theirTime)
 const afternoon = at('2026-12-24T14:05:40-03:30')
@@ -41,4 +41,16 @@ it('reads the same words by the clock of the person who says them', () => {
   assert.equal(read('in 10 minutes'), 'Thu, Dec 24, 2:15 AM')
   assert.equal(read('at 7'), 'Thu, Dec 24, 7:00 AM')
   assert.equal(read('at 3'), 'Thu, Dec 24, 3:00 PM')
+})
+
+it('finds the exact times in a whole message, and no others', () => {
+  const expected: Record<string, string[]> = {
+    'Gas station: Esso · Time: 5:30 pm': ['Thu, Dec 24, 5:30 PM'],
+    'leave at 3 pm and be there by 4:15 pm': ['Thu, Dec 24, 3:00 PM', 'Thu, Dec 24, 4:15 PM'],
+    '16a burke place, 10 minutes, then 36 ridge road tomorrow at 9': ['Fri, Dec 25, 9:00 AM'],
+    'make it 30 minutes later': [],
+  }
+  for (const [message, times] of Object.entries(expected)) {
+    assert.deepEqual(timesIn(message, afternoon).map((t) => dayAndTime(t, afternoon)), times, message)
+  }
 })

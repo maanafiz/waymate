@@ -3,7 +3,7 @@ import type { Database } from '../../core/db/kysely.js'
 import type { Logger } from '../../core/logger.js'
 
 /** How a turn ended. */
-export type RunOutcome = 'answered' | 'asked' | 'proposed' | 'timeout' | 'cancelled' | 'limit' | 'bad_args' | 'model_error' | 'error'
+export type RunOutcome = 'answered' | 'asked' | 'proposed' | 'timeout' | 'cancelled' | 'limit' | 'model_error' | 'error'
 
 /** Filled in while the turn goes on, so a failed turn has its counts too. */
 export interface AgentRun {

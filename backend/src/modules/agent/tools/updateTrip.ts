@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { stopMinutes } from '../../../shared/schemas.js'
 import type { DraftPlace } from '../../../shared/tripDraft.js'
 import { Refused } from '../refused.js'
-import { readTime } from '../time.js'
+import { readTime, timeLabel } from '../time.js'
 import { planTrip } from '../trip.js'
 import type { Turn } from '../turn.js'
 import { defineTool } from './defineTool.js'
@@ -13,11 +13,8 @@ const time = z.string().trim().min(1).max(100).nullable().optional()
 
 export const updateTrip = defineTool({
   name: 'update_trip',
-  description: `Save what is settled and get the whole trip back, with its route and times. needs lists what to ask for before it is ready. Send only what changes; null removes it.
-Examples
-A new trip: {"destinationId":"p1","arriveBy":"3:30 pm"}
-A 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}
-No arrival time any more: {"arriveBy":null}`,
+  description: `Save what is settled and get the whole trip back. Send only what changes; null removes it.
+Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}`,
   args: z.strictObject({
     startId: placeId.nullable().optional().describe('Leave out, or null, when they start where they are'),
     destinationId: placeId.nullable().optional(),
@@ -48,10 +45,13 @@ No arrival time any more: {"arriveBy":null}`,
     for (const key of ['leaveAt', 'arriveBy'] as const) {
       const said = times[key]
       if (said === undefined) continue
-      if (said === null && turn.mustAsk.has(key)) {
-        throw new Refused(`They gave ${key} in this message, so it cannot be dropped. Ask them for another time.`)
-      }
+      // One that cannot be read may be sent again in other words. One that has passed is theirs to change.
+      if (turn.mustAsk.has(key) && (said === null || !turn.unclearTimes[key])) throw new Refused(`Only the person can change ${key} now. Ask them.`)
       const moment = said === null ? turn.clock.now : readTime(said, turn.clock)
+      const theirs = [turn.clock.now, Date.parse(before[key] ?? ''), ...turn.heard]
+      if (moment !== null && turn.heard.length && !theirs.includes(moment)) {
+        throw new Refused(`Their message says ${turn.heard.map((t) => timeLabel(t, turn.clock)).join(' and ')}. Send that.`)
+      }
       if (moment === null || moment < turn.clock.now) turn.mustAsk.add(key)
       turn.unclearTimes[key] = moment === null ? said! : undefined
       // Leaving now is no time at all: a saved "now" would have passed a minute later.
@@ -59,7 +59,7 @@ No arrival time any more: {"arriveBy":null}`,
     }
 
     turn.trip = next
-    const plan = await planTrip(turn)
+    const plan = await planTrip(turn, before)
     if (plan.noRoad) {
       turn.trip = before
       throw new Refused('No road reaches this trip, so it was not saved. Ask for another place.')
@@ -74,7 +74,7 @@ function chosen(id: string, turn: Turn): DraftPlace {
   const place = turn.places.get(id)
   const foundBy = [...turn.searches.values()].filter((s) => s.places.some((p) => p.placeId === place.placeId))
   if (turn.places.isNew(id) && !foundBy.some((s) => s.match === 'one')) {
-    throw new Refused(`The person has not chosen "${id}" yet. Ask with reply.`)
+    throw new Refused(`The person has not chosen "${id}" yet. Ask them.`)
   }
   return place
 }

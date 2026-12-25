@@ -4,10 +4,11 @@ import type { ComputedRoute } from '../../providers/routeProvider.js'
 import type { LatLng } from '../../shared/geo.js'
 import type { TripRequest } from '../../shared/schemas.js'
 import type { DraftPlace, TripDraft } from '../../shared/tripDraft.js'
+import type { QuestionSlot } from './agent.schemas.js'
 import { Refused } from './refused.js'
 import { clockTime, isToday, timeLabel } from './time.js'
 import { forTheAi, tripTimes } from './tripTimes.js'
-import type { TripPlan, Turn } from './turn.js'
+import { isInTrip, type TripPlan, type Turn } from './turn.js'
 
 /** How long a stop takes when the person did not say. */
 const STOP_MINUTES = 15
@@ -20,7 +21,8 @@ export function routeRequest({ start, destination, stops }: TripDraft, location?
   return from && destination && { from, stops: stops.map(point), to: point(destination) }
 }
 
-export async function planTrip(turn: Turn): Promise<TripPlan> {
+/** `before` is the trip without the change being made: what the app assumes about a new stop is said once. */
+export async function planTrip(turn: Turn, before = turn.trip): Promise<TripPlan> {
   const { trip, location, clock, places } = turn
   const named = (place: DraftPlace) => ({ id: places.add(place), name: place.name })
   const stops = trip.stops.map((s) => ({ ...s, minutes: s.minutes ?? STOP_MINUTES, isEstimate: s.minutes === undefined }))
@@ -30,7 +32,7 @@ export async function planTrip(turn: Turn): Promise<TripPlan> {
   const request = routeRequest(trip, location)
   const route = request && (await routeOf(request, turn))
   const needs = missing(turn)
-  if (route === 'no road') needs.push({ slot: 'destination', text: 'another place: no road reaches this trip', question: 'No road goes there. Where else?' })
+  if (route === 'no road') needs.push({ slot: 'destination', ask: 'No road reaches this trip. Ask for another place.' })
 
   let drive: object | string | undefined
   let times: ReturnType<typeof tripTimes> | undefined
@@ -41,6 +43,15 @@ export async function planTrip(turn: Turn): Promise<TripPlan> {
     drive = { driveMinutes, km: route.totalKm, totalMinutes: driveMinutes + stopMinutes, ...forTheAi(times.arrival, clock) }
   }
 
+  // Written by code only. A place goes in by its id, never its name: a name could give orders.
+  const guessed = stops.filter((s) => s.isEstimate && !isInTrip(s, before)).map((s) => places.add(s))
+  const late = !needs.length && times?.arrival.lateMinutes
+  const next = [
+    ...needs.map((n) => n.ask),
+    ...(late ? [`They would be ${late} minutes late. Say so, and offer to drop a stop or change the time.`] : []),
+    ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),
+  ]
+
   return {
     view: {
       start: trip.start ? named(trip.start) : location ? 'where they are' : 'not set',
@@ -49,9 +60,8 @@ export async function planTrip(turn: Turn): Promise<TripPlan> {
       ...(trip.leaveAt && { leaveAt: timeLabel(Date.parse(trip.leaveAt), clock) }),
       ...(arriveBy && { arriveBy: timeLabel(arriveBy, clock) }),
       ...(drive && { drive }),
-      needs: needs.map((n) => n.text),
+      next: next.length ? next : ['Nothing is missing. The app shows the trip card once every choice is made.'],
     },
-    needs,
     noRoad: route === 'no road',
     ...(request &&
       !needs.length && {
@@ -80,19 +90,18 @@ async function routeOf(request: TripRequest, { maps, signal }: Turn): Promise<Co
 }
 
 /** What the person still has to say before there is a trip. A time must be exact and later than now, on any day. */
-function missing({ trip, location, clock, unclearTimes }: Turn): TripPlan['needs'] {
-  const needs: TripPlan['needs'] = []
-  if (!trip.destination) needs.push({ slot: 'destination', text: 'a destination', question: 'Where do you want to go?' })
-  if (!trip.start && !location) needs.push({ slot: 'start', text: 'a start: their location is off', question: 'Where are you starting from?' })
+export function missing({ trip, location, clock, unclearTimes }: Turn) {
+  /** `ask` is how the AI is told. */
+  const needs: { slot: QuestionSlot; ask: string }[] = []
+  if (!trip.destination) needs.push({ slot: 'destination', ask: 'Ask where they want to go.' })
+  if (!trip.start && !location) needs.push({ slot: 'start', ask: 'Their location is off. Ask where they start.' })
   for (const key of ['leaveAt', 'arriveBy'] as const) {
     const time = trip[key] && Date.parse(trip[key])
     const unclear = unclearTimes[key]
     if (unclear) {
-      const text = `an exact ${key}: "${unclear}" cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask`
-      needs.push({ slot: 'time', text, question: `What exact time do you mean by "${unclear}"?` })
+      needs.push({ slot: 'time', ask: `${key} cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask for one.` })
     } else if (time && time <= clock.now) {
-      const passed = `${timeLabel(time, clock)} has passed`
-      needs.push({ slot: 'time', text: `${key} in the future: ${passed}`, question: `${passed}. What time works instead?` })
+      needs.push({ slot: 'time', ask: `${key}: ${timeLabel(time, clock)} has passed. Say so, and ask for another time.` })
     }
   }
   return needs

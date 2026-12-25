@@ -64,12 +64,12 @@ const SLOTS: readonly PlaceQuestion["slot"][] = ["start", "destination", "stop",
 function parseQuestion(v: unknown): PlaceQuestion | null {
   if (!isRecord(v) || !Array.isArray(v.places)) return null
   const slot = SLOTS.find((s) => s === v.slot)
-  const { question } = v
+  const { label } = v
   const places = v.places.flatMap((p) => parseChoice(p) ?? []).slice(0, MAX_CHOICES)
-  if (!slot || typeof question !== "string" || !question.trim()) return null
+  if (!slot || typeof label !== "string" || !label.trim()) return null
   // No places means the person types; places that cannot be read do not.
   if (v.places.length > 0 && places.length === 0) return null
-  return { slot, question: question.slice(0, MAX_TEXT), places }
+  return { slot, label: label.slice(0, MAX_PLACE), places }
 }
 
 function parseChoice(v: unknown): PlaceChoice | null {

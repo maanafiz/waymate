@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react"
 import type { MessagePart, PlaceChoice, PlaceChoiceAnswer } from "@/domain/chat"
 import { Button } from "@/components/ui/button"
 import { formatDistance } from "@/lib/format"
-import { placeAnswer, slotLabel } from "./place-choices"
+import { placeAnswer } from "./place-choices"
 
 type ChoicesPart = Extract<MessagePart, { type: "place-choices" }>
 
@@ -33,7 +33,6 @@ export function PlaceChoices({
   const [typed, setTyped] = useState<string | null>(null)
   const step = Math.min(picks.length, questions.length - 1)
   const q = questions[step]
-  const several = questions.length > 1
   const typedOnly = q.places.length === 0
   // A question to type keeps its box open.
   const typing = typedOnly ? (typed ?? "") : typed
@@ -56,12 +55,10 @@ export function PlaceChoices({
 
   return (
     <div className="flex flex-col gap-2">
-      {several && (
-        <p className="px-1 type-meta text-muted-foreground">
-          {slotLabel(q, questions)} · {step + 1} of {questions.length}
-        </p>
-      )}
-      <p className="type-body">{q.question}</p>
+      <p className="px-1 type-meta text-muted-foreground">
+        {q.label}
+        {questions.length > 1 && ` · ${step + 1} of ${questions.length}`}
+      </p>
       {q.places.map((p, i) => (
         <Button
           key={`${step}-${p.placeId}-${i}`}
@@ -100,7 +97,7 @@ export function PlaceChoices({
                 onChange={(e) => setTyped(e.target.value)}
                 maxLength={MAX_TYPED}
                 placeholder={q.slot === "time" ? "Type the time…" : "Type the place…"}
-                aria-label={typedOnly ? q.question : "Something else"}
+                aria-label={typedOnly ? q.label : "Something else"}
                 className="h-8 min-w-0 flex-1 rounded-lg bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button type="submit" disabled={disabled || !typing.trim()}>
@@ -110,7 +107,7 @@ export function PlaceChoices({
           )}
         </div>
       )}
-      {part.source === "google" && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
+      {part.source === "google" && !typedOnly && <p className="px-1 type-meta text-muted-foreground">Results from Google Maps</p>}
     </div>
   )
 }

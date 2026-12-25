@@ -1,6 +1,6 @@
 import type { LatLng } from '../../shared/geo.js'
 import type { DraftPlace, TripDraft } from '../../shared/tripDraft.js'
-import type { PlacePick, PlaceSlot, QuestionSlot, ReplyPart } from './agent.schemas.js'
+import type { PlaceSlot, ReplyPart } from './agent.schemas.js'
 import type { Maps } from './maps.js'
 import type { PlaceRegistry } from './placeRegistry.js'
 import type { Clock } from './time.js'
@@ -19,8 +19,6 @@ export interface Search {
 export interface TripPlan {
   /** What the AI reads. */
   view: Record<string, unknown>
-  /** What to ask for before the trip is ready: in words for the AI, and as a question for when the AI forgets to ask. */
-  needs: { slot: QuestionSlot; text: string; question: string }[]
   noRoad: boolean
   /** What the person sees, once nothing is needed. */
   card?: Extract<ReplyPart, { type: 'trip-plan' }>
@@ -33,8 +31,8 @@ export interface Turn {
   readonly signal: AbortSignal
   readonly maps: Maps
   readonly places: PlaceRegistry
-  /** Places the person just tapped. */
-  readonly picked: PlacePick[]
+  /** The exact times code found in the person's message. */
+  readonly heard: number[]
   /** Tells the person what Mate is doing. */
   status(text: string): void
 
@@ -45,12 +43,8 @@ export interface Turn {
   unclearTimes: { leaveAt?: string; arriveBy?: string }
   /** Times from this message that have passed or cannot be read. Only the person can take them back. */
   readonly mustAsk: Set<'leaveAt' | 'arriveBy'>
-  /** The latest search for the start and the destination, and every search for a stop. */
+  /** The latest search for the start and the destination, and every search for a stop. A place they tapped counts as a search with one match. */
   searches: Map<string, Search>
-  /** A reply was sent back once already. */
-  sentBack: boolean
-  /** Set by the reply tool: the turn is over. */
-  answer?: { text: string; questions?: Extract<ReplyPart, { type: 'place-choices' }> }
 }
 
 export const tripPlaces = ({ start, destination, stops }: TripDraft): DraftPlace[] =>

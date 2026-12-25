@@ -24,7 +24,7 @@ export const call = (name: string, args: unknown = {}) => ({ id: `call-${++callI
 /** One round of the model: these tool calls. */
 export const does = (...toolCalls: ReturnType<typeof call>[]): Partial<LlmReply> => ({ toolCalls })
 /** The round that ends the turn. */
-export const says = (text: string, questions?: object[]) => does(call('reply', { text, ...(questions && { questions }) }))
+export const says = (text: string): Partial<LlmReply> => ({ text })
 
 /** A model that gives these replies in order. `requests` is what it was asked each time. */
 export function scriptedLlm(...steps: Step[]) {

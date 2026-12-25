@@ -56,7 +56,7 @@ export function createOpenAiLlmProvider({
 
   return {
     model,
-    async reply({ instructions, messages, tools, requireTool }, { signal } = {}) {
+    async reply({ instructions, messages, tools }, { signal } = {}) {
       const deadline = llmDeadline(signal, firstTextMs, totalMs)
       let text = ''
       const add = (piece: string) => {
@@ -80,7 +80,6 @@ export function createOpenAiLlmProvider({
                   tools: tools.map((t) => ({ type: 'function' as const, name: t.name, description: t.description, parameters: t.parameters, strict: false })),
                   // Without this the reasoning cannot be sent back with the tool results.
                   include: ['reasoning.encrypted_content' as const],
-                  ...(requireTool && { tool_choice: 'required' as const }),
                 }
               : {}),
             // Do not keep the conversation on OpenAI's side: our database is the only history.
