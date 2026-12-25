@@ -22,7 +22,7 @@ export function routeRequest({ start, destination, stops }: TripDraft, location?
 }
 
 /** `before` is the trip without the change being made: what the app assumes about a new stop is said once. */
-export async function planTrip(turn: Turn, before = turn.trip): Promise<TripPlan> {
+export async function planTrip(turn: Turn, before = turn.trip, notChosen: string[] = []): Promise<TripPlan> {
   const { trip, location, clock, places } = turn
   const named = (place: DraftPlace) => ({ id: places.add(place), name: place.name })
   const stops = trip.stops.map((s) => ({ ...s, minutes: s.minutes ?? STOP_MINUTES, isEstimate: s.minutes === undefined }))
@@ -49,6 +49,7 @@ export async function planTrip(turn: Turn, before = turn.trip): Promise<TripPlan
   const late = !needs.length && times?.arrival.lateMinutes
   const next = [
     ...needs.map((n) => n.ask),
+    ...(notChosen.length ? [`${notChosen.join(', ')}: not saved, because the person has not chosen yet. Ask which one, and do not list them.`] : []),
     ...(dropped.length ? [`${dropped.join(', ')}: no longer in the trip. Say so.`] : []),
     ...(late ? [`They would be ${late} minutes late. Say so, and offer to drop a stop or change the time.`] : []),
     ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),

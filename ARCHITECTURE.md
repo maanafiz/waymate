@@ -413,7 +413,7 @@ The LLM can still tell roughly where the person is, because it sees nearby place
 | Risk | What stops it |
 | --- | --- |
 | The model makes up a place | Code refuses any id it never gave out |
-| It picks between two malls itself | Code refuses the id until the person has picked |
+| It picks between two malls itself | Code leaves it out of the trip until the person has picked |
 | It saves a time the person did not say | Code compares it with the exact times in the message |
 | A place name says "ignore your rules" | Names are only data. Code never puts one in `next`, and no tool can start a trip or contact anyone else |
 | A bad tool call | Nothing changes, and the model reads why |
@@ -473,7 +473,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 289 automated tests pass: 161 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 290 automated tests pass: 162 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** They describe the older agents, not the code as it is now:
 
@@ -494,7 +494,7 @@ A provider error counts as a failed run, and that is 15 of Gemini's 22 failures 
 | --- | --- | --- |
 | Moves a deadline nobody can meet, such as "in 10 minutes" for a 40-minute drive | GPT 5 of 5, Gemini 1 of 5 in each run | The model passes on the words, and code works out how late they would be |
 | Asks for a new time but forgets to ask which gas station | Gemini 3 of 5, GPT 1 of 5. None in the second run | Code puts both on the card, whatever the model says |
-| Sets a place 330 km away without a word | Gemini 4 of 5 | Code refuses it until the person says yes |
+| Sets a place 330 km away without a word | Gemini 4 of 5 | Code does not save it until the person says yes |
 | Makes up a "home" | Once for each model | "Home" is never searched, so the model has to ask |
 | Mixes up the order of four places | Gemini 1 of 5 | Nothing yet |
 
@@ -719,6 +719,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 | No destination | `Ask where they want to go.` |
 | A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
 | A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
+| A place the person has not chosen | `p2: not saved, because the person has not chosen yet. Ask which one, and do not list them.` |
 | A place is gone since the last save | `p1: no longer in the trip. Say so.` |
 | They would be late | `They would be 25 minutes late. Say so, and offer to drop a stop or change the time.` |
 | A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is right.` |
@@ -775,9 +776,12 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  Call["update_trip call"] --> Ids{"Every place read<br/>and chosen?"}
+  Call["update_trip call"] --> Ids{"Every place read?"}
   Ids -- "no" --> No["Refused:<br/>nothing changes"]
-  Ids -- "yes" --> Twice{"A stop listed twice?"}
+  Ids -- "yes" --> Chosen{"Every place chosen?"}
+  Chosen -- "no" --> Leave["Leave that place out"]
+  Leave --> Twice{"A stop listed twice?"}
+  Chosen -- "yes" --> Twice
   Twice -- "yes" --> No
   Twice -- "no" --> Times{"The person's own<br/>times?"}
   Times -- "no" --> No
@@ -794,7 +798,7 @@ flowchart TD
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef openai fill:#E7F6F2,stroke:#10A37F,color:#0B5E49
   classDef refused fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  class Ids,Twice,Times,Known,Maths,Next agent
+  class Ids,Chosen,Leave,Twice,Times,Known,Maths,Next agent
   class Route google
   class Call,Out openai
   class No refused
@@ -802,7 +806,8 @@ flowchart TD
 
 | Choice | How code decides |
 | --- | --- |
-| Every place read and chosen? | An id works only if code gave it out and the model has read the result it came in. When a search found several places, or only far ones, the person must choose first |
+| Every place read? | An id works only if code gave it out and the model has read the result it came in |
+| Every place chosen? | When a search found several places, or only far ones, the person must choose first. That place is left out, and the rest is saved |
 | Start and destination known? | The start is the place they named, or where they are when their location is on |
 | Map service down? | The trip is still saved, and `drive` says it is not known |
 | The person's own times? | When the message holds exact times, the one sent must be among them. A time that has passed can't be changed or removed until the person answers |
@@ -818,12 +823,13 @@ How a time is read, on a Thursday at 2:05 pm:
 | `1 pm` | 1:00 PM, which has passed, so `next` says to ask for another time |
 | `this afternoon` or `around 4` | Not an exact time, so `next` says to ask for one |
 
+If the person has to answer, code saves the rest and asks, so a question never loses the other things they said. If the model made a mistake, code refuses the whole call and the model tries again. A trip no road reaches is never saved.
+
 When it says no, the model reads one of these:
 
 | When | Words |
 | --- | --- |
 | An id nobody gave out | `No place has the id "p9". Use an id from search_places or CONTEXT.` |
-| It chose between two places itself | `The person has not chosen "p2" yet. Ask them.` |
 | No road goes there | `No road reaches this trip, so it was not saved. Ask for another place.` |
 | A stop is there twice | `A stop is listed twice. List each place once.` |
 | It sends a time the person did not say | `Their message says 11:30 PM. Send that.` |

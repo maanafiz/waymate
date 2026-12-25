@@ -1,7 +1,6 @@
 // Saves what the person settled and checks the whole trip. Every check runs before anything changes.
 import { z } from 'zod'
 import { stopMinutes } from '../../../shared/schemas.js'
-import type { DraftPlace } from '../../../shared/tripDraft.js'
 import { Refused } from '../refused.js'
 import { readTime, timeLabel } from '../time.js'
 import { planTrip } from '../trip.js'
@@ -32,15 +31,18 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
     turn.status('Working out the trip…')
     const before = turn.trip
     const next = structuredClone(before)
-    if (startId !== undefined) next.start = startId === null ? undefined : chosen(startId, turn)
-    if (destinationId !== undefined) next.destination = destinationId === null ? undefined : chosen(destinationId, turn)
+    // A place the person has not chosen is left out, and the rest is still saved.
+    const notChosen: string[] = []
+    const pick = (id: string) => (isChosen(id, turn) ? turn.places.get(id) : void notChosen.push(id))
+    if (startId !== undefined) next.start = startId === null ? undefined : (pick(startId) ?? before.start)
+    if (destinationId !== undefined) next.destination = destinationId === null ? undefined : (pick(destinationId) ?? before.destination)
     if (stops) {
-      next.stops = stops.map((stop) => {
-        const place = chosen(stop.placeId, turn)
-        const kept = before.stops.find((s) => s.placeId === place.placeId)
-        return { ...place, minutes: stop.minutes ?? kept?.minutes }
+      next.stops = stops.flatMap((stop) => {
+        const place = pick(stop.placeId)
+        const kept = before.stops.find((s) => s.placeId === place?.placeId)
+        return place ? [{ ...place, minutes: stop.minutes ?? kept?.minutes }] : []
       })
-      if (new Set(next.stops.map((s) => s.placeId)).size < stops.length) throw new Refused('A stop is listed twice. List each place once.')
+      if (new Set(next.stops.map((s) => s.placeId)).size < next.stops.length) throw new Refused('A stop is listed twice. List each place once.')
     }
     for (const key of ['leaveAt', 'arriveBy'] as const) {
       const said = times[key]
@@ -59,7 +61,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
     }
 
     turn.trip = next
-    const plan = await planTrip(turn, before)
+    const plan = await planTrip(turn, before, notChosen)
     if (plan.noRoad) {
       turn.trip = before
       throw new Refused('No road reaches this trip, so it was not saved. Ask for another place.')
@@ -69,12 +71,8 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
   },
 })
 
-/** The place to save. When this message's search found several, or only far ones, the person chooses, not the AI. */
-function chosen(id: string, turn: Turn): DraftPlace {
-  const place = turn.places.get(id)
-  const foundBy = [...turn.searches.values()].filter((s) => s.places.some((p) => p.placeId === place.placeId))
-  if (turn.places.isNew(id) && !foundBy.some((s) => s.match === 'one')) {
-    throw new Refused(`The person has not chosen "${id}" yet. Ask them.`)
-  }
-  return place
+/** When this message's search found several places, or only far ones, the person chooses, not the AI. */
+function isChosen(id: string, turn: Turn): boolean {
+  const { placeId } = turn.places.get(id)
+  return !turn.places.isNew(id) || [...turn.searches.values()].some((s) => s.match === 'one' && s.places.some((p) => p.placeId === placeId))
 }

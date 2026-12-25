@@ -261,7 +261,7 @@ When an outside provider fails, the error has the standard shape plus `details.r
 Mate has two tools, one file each in `modules/agent/tools/`. The result of each one says what to do next, in a field called `next`:
 
 - `search_places` finds actual places by name, address or kind. Code decides where to look: a stop along the route, anything else around the start or the person. `next` tells the model to save the place, or to ask when there are several, none, or only places over 50 km away. It can ask for confirmed wheelchair-accessible parking only, and it leaves out closed places and transit stops.
-- `update_trip` saves what the person settled, checks the whole trip, and returns its times. `next` says what to ask for and what to tell the person. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A passed time is asked again, and when the message holds an exact time, a different one is refused.
+- `update_trip` saves what the person settled, checks the whole trip, and returns its times. `next` says what to ask for and what to tell the person. Times are passed in the person's words ("tomorrow at 9 am"), and `time.ts` reads them. A place the person has not chosen is left out and the rest is saved. A passed time is asked again, and when the message holds an exact time, a different one is refused.
 
 Mate asks and answers in plain words, which ends the turn. `questions.ts` then builds the card from what is still open: places to tap or a box to type in. When nothing is open and the trip is ready, code adds the trip card.
 

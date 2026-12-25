@@ -20,19 +20,29 @@ async function turn(rounds: ReturnType<typeof does>[], { draft, find = () => [],
   return { draft: state.draft, outputs }
 }
 
-it('refuses an id that is made up, not read yet or not chosen, and saves nothing', async () => {
+it('refuses an id that is made up or not read yet, and saves nothing', async () => {
   const { draft, outputs } = await turn(
     [
       does(update({ destinationId: 'p9' })),
       does(search('cafe', 'destination'), update({ destinationId: 'p1' })),
-      does(update({ destinationId: 'p2' })),
     ],
     { find: () => cafes },
   )
   assert.match(outputs[0].error, /No place has the id "p9"/)
   assert.match(outputs[2].error, /not read the result with "p1"/)
-  assert.match(outputs[3].error, /has not chosen "p2"/)
   assert.equal(draft, undefined)
+})
+
+it('leaves out a place the person has not chosen, and saves the rest', async () => {
+  const { draft, outputs } = await turn(
+    [
+      does(search('Avalon Mall', 'destination'), search('cafe', 'stop')),
+      does(update({ destinationId: 'p1', stops: [{ placeId: 'p2' }], arriveBy: '1 pm' })),
+    ],
+    { find: (text) => (text === 'cafe' ? cafes : [place('g-mall', 'Avalon Mall')]) },
+  )
+  assert.match(outputs[2].next.join(), /1:00 PM has passed.*p2: not saved, because the person has not chosen yet/)
+  assert.deepEqual(draft, { destination: mall, stops: [], arriveBy: '2026-12-24T16:30:00.000Z' })
 })
 
 it('changes only what is sent: the rest stays, null removes, stops replace the list', async () => {
