@@ -335,10 +335,10 @@ It can also return `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinute
 
 | What happened | Sent in | Tool result |
 | --- | --- | --- |
-| A new stop with no time given | `next` | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
-| They would be late | `next` | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
-| The trip is complete | `next` | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
-| It sends a time the driver did not say | `error` | `Their message says 11:30 PM. Send that.` |
+| No start, and their location is off | `next` | `Their location is off. Ask where they start.` |
+| No destination | `next` | `Ask where they want to go.` |
+| A stop is "home" or the like | `next` | `The stop is a place only they know. Ask for its address.` |
+| An id nobody gave out | `error` | `No place has the id "p9". Use an id from search_places or`<br/>`CONTEXT.` |
 
 </div>
 
