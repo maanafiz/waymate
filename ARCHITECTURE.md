@@ -128,7 +128,7 @@ flowchart LR
   Model <-- "out: prompt,<br/>CONTEXT, results<br/>back: tool calls<br/>or words" --> Loop
   Loop --> Tools
   Tools --> Code
-  Turn -- "saved trip,<br/>what is open" --> Code
+  Turn -- "trip state,<br/>loaded" --> Code
   Code --> Google
 
   classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -158,14 +158,14 @@ flowchart LR
 | Two tools | Every call is checked against its schema, and an unknown field is refused.<br/>Section 4 has the detail |
 | Place lookup | Gives each place a short id (p1, p2) for one message, and finds<br/>the place again by that id. The model never sees coordinates |
 | Time parser | Turns the driver's words into one exact moment,<br/>and a moment back into words for the model |
-| Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
-| Question card | Builds the card for what the driver still has to tap or type |
+| Trip check | Reads the loaded trip state and checks its route, its times and what is missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
+| Question card | Reads the trip state and builds the card for what the driver<br/>still has to tap or type |
 | Map calls | The agent's only way to Google: at most 12 calls a message,<br/>and no route it already has. The Google adapter does the retrying,<br/>and its retries don't count towards the 12 |
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
 | Google Maps | Finds places and works out routes, through the Place and Route adapters |
 | PostgreSQL | Keeps the trip state, the chat, and a run log with counts for each message<br/>that reaches the model, never its text |
-| Trip state | The trip being planned, kept as a `trips` row with status `draft`. It is loaded<br/>when a message arrives, only `update_trip` changes it, and it is saved<br/>once Mate has answered |
+| Trip state | The trip being planned, kept as a `trips` row with status `draft`. The message<br/>handler loads it once and shares that copy with the tools and the code.<br/>Only `update_trip` changes it, and it is saved once Mate has answered |
 
 </div>
 
