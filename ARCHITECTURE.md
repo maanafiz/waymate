@@ -346,7 +346,7 @@ The AI chooses the next step, and my code controls what comes of it, in three wa
 
 In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. A grey dashed box is a step where Google or the AI failed. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
 
-The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts.
+The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts. In every example the drive takes 18 minutes, and the gas stations are right on the way.
 
 ### The trip state
 
@@ -508,7 +508,7 @@ flowchart TB
     T12["<b>Tool: update_trip</b><br/><br/>in: p1, by <b>4:30 pm ✗</b><br/>out: blocked<br/><b>error: their message says<br/>11:30 PM, send that</b>"]
     T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 11:30 pm<br/>out: leave by 11:12 PM<br/><b>next: nothing is missing</b>"]
     S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 11:30 PM ✱</b>"]
-    V1["<b>Driver sees</b><br/><br/>'Leave by 11:12 PM to get to<br/>Avalon Mall by 11:30.'<br/><b>+ Trip card</b>"]
+    V1["<b>Driver sees</b><br/><br/>'Leave by 11:12 PM to get to<br/>Avalon Mall by 11:30 PM.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
 
@@ -615,9 +615,9 @@ flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
     T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: drive not known, the map<br/>service is not answering<br/><b>the trip is saved anyway</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: drive not known, the map<br/>service is not answering<br/><b>next: nothing is missing</b>"]
     S1["<b>Trip state</b><br/><br/>start: not set<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
-    V1["<b>Driver sees</b><br/><br/>'Avalon Mall is saved, but I<br/>cannot get the drive time now.'<br/><b>+ No route for this plan yet</b>"]
+    V1["<b>Driver sees</b><br/><br/>'Avalon Mall is saved, but I<br/>cannot get the drive time now.'<br/><b>+ Could not find a route</b>"]
     T11 --> T12 --> S1 --> V1
   end
 
