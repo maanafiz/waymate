@@ -158,6 +158,8 @@ flowchart LR
 
 </div>
 
+[Appendix A5](#a5-one-turn-step-by-step) follows one message through these blocks, step by step.
+
 ## 4. Model, prompt and tools
 
 ### The model
@@ -213,7 +215,7 @@ Zod, a TypeScript library, checks the input of every tool call, and the model ge
 
 Every result guides the model: `next` says what to do when the call worked, and `{"error": "..."}` says what was wrong, or what to do, when it was refused or failed. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
-The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) has the input fields, and shows how each tool works inside.
+The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-the-answer-and-one-turn) has the input fields, and shows how each tool works inside.
 
 #### search_places: code chooses where to look
 
@@ -522,7 +524,7 @@ flowchart TB
 
 [Appendix A4](#a4-more-examples-of-how-code-validates-the-ai) has two more: the AI picks for the driver, and the AI invents a field.
 
-A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#10-how-i-know-it-works) covers part of that.
+A message also gets at most 6 rounds, 12 map calls and 25 seconds, so the AI can't go round in circles. What my code can't check is the wording of Mate's reply. The [eval](#9-how-i-know-it-works) covers part of that.
 
 ### How code recovers from failures
 
@@ -604,43 +606,7 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-## 6. One turn, step by step
-
-Every message goes through the same pipeline: the server loads the trip, lets the model call tools within hard limits, then saves and logs.
-
-```mermaid
-sequenceDiagram
-    participant P as Driver (app)
-    participant S as Chat API and agent
-    participant DB as Postgres
-    participant M as Model (Gemini or OpenAI)
-    participant T as Tools
-    participant G as Google Places and Routes
-
-    P->>S: Message, location, time, places tapped
-    S->>DB: Load last 10 messages + draft
-    S->>G: Check the saved trip, if there is one
-    S->>M: Prompt + CONTEXT line (trip, times, next)
-    loop Max 6 rounds, 25 s
-        M->>T: Schema-checked tool call
-        T->>G: Search or route (12 per message in all)
-        T-->>M: Results and next, no coordinates
-    end
-    Note over P,S: Status lines show live
-    M-->>S: Words end the turn
-    S->>DB: Save draft, then chat
-    S->>DB: Log run (counts only)
-    S-->>P: Words, and the open choices or the trip card
-```
-
-1. The server loads the last 10 messages and the trip draft.
-2. If there is a trip, code checks it once up front, so Mate can answer "how long?" or "will I make it?" without a tool call.
-3. Ahead of the driver's message, the server adds one JSON line of facts, the CONTEXT line: the local time, whether the location is on, the places already known, what the driver just tapped, and the trip with its drive.
-4. Each round, the model calls tools or answers in words. The server checks each call, runs it and sends the result back. Searches for the start and the destination run before searches for stops, because stops are found along the route.
-5. Status lines like "Searching for places…" appear live, streamed to the browser over SSE (server-sent events, a one-way stream from the server). The first answer in words ends the turn. Code then looks at what is still open and puts one card under the words: places to tap, a box to type in, or the trip card when nothing is open. The model never describes a card, so it can't forget one or promise one that isn't there.
-6. The server saves a turn only if Mate answered it, writing the draft first and then the chat. A turn that fails before this point saves nothing, so it is safe to resend the message. The two writes are separate, so if the chat can't be saved, the new draft stays. Every turn that reached the model, including failed ones, logs one `agent_runs` row of counts.
-
-## 7. Design principles
+## 6. Design principles
 
 Mate is one agent that calls tools in a loop until it answers. I wrote the loop myself on the vendor SDKs, with no agent framework. Six principles keep it predictable:
 
@@ -699,9 +665,9 @@ The assessment's example tools are all still there, as jobs:
 | `compute_route`, `estimate_stop_duration` | Code inside `update_trip`, so the AI can't forget them |
 | `save_trip` | The Start button. Only the driver can start a trip |
 
-[Section 12](#12-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
+[Section 11](#11-what-i-learned) lists the mistakes behind these changes, how I fixed each one, and what the eval said.
 
-## 8. Safety and trust
+## 7. Safety and trust
 
 The model can only ask. Everything that comes from outside is checked on the server before Mate uses it.
 
@@ -774,7 +740,7 @@ The LLM can still tell roughly where the driver is, because it sees nearby place
 
 Drivers can delete one chat, or everything once login is real. The [security and privacy note](docs/security-privacy.md) has the detail.
 
-## 9. Reliability and cost
+## 8. Reliability and cost
 
 Every message ends in an answer or a plain error, never in silence. A message that fails before the save changes nothing, so it is safe to send again.
 
@@ -807,7 +773,7 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
 - Gemini's thinking tokens are not counted, so its actual cost may be higher. OpenAI's count includes its reasoning tokens.
 
-## 10. How I know it works
+## 9. How I know it works
 
 Tests check what the code does with the model's choices. The eval scores the choices a real model makes.
 
@@ -837,7 +803,7 @@ All 298 automated tests pass: 170 backend and 128 frontend. **There are no brows
 
 Five of GPT's failures with agent-6 come from one check that was too strict and has since been corrected.
 
-## 11. Known weaknesses and what's next
+## 10. Known weaknesses and what's next
 
 **Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini unless the row says GPT. In its last run, GPT passed all of these cases except the gas station one. For a case I fixed, only the runs after its last fix count:
 
@@ -890,7 +856,7 @@ I built the trip-planning agent and the evaluation, and part of the security wor
 4. Use more of Google's own filters: `includedType` for the kind of place, nearest first, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
 5. Let Mate change a trip that has already started.
 
-## 12. What I learned
+## 11. What I learned
 
 I went back over the chats, bugs and fixes from rebuilding Mate on December 24 and 25. The same few mistakes kept coming back in new forms, so this section groups them into patterns. Each one has a real example, the fix, and the eval score where there is one. "3 of 5" means that 3 of 5 runs passed. Scores are from Gemini unless the row says GPT, and most of them are small samples.
 
@@ -982,9 +948,9 @@ Together these took the agent from 1,753 lines of code to 1,131, and its tests f
 5. **Change one thing on a copy, and run that case five times.** Case 13 took four tries: 1 of 5, 2 of 5, 2 of 5, then 5 of 5.
 6. **Run every case again before quoting a score.** A new wording can change a case nobody was looking at.
 
-## Appendix A. The two tools and the answer
+## Appendix A. The two tools, the answer and one turn
 
-The model picks a tool and fills in its input. Everything after that is code. A1 and A2 show what happens inside each tool, A3 is how the answer gets its card, and A4 has more examples. In the diagrams, orange marks the model and its tools, and green marks my code.
+The model picks a tool and fills in its input. Everything after that is code. A1 and A2 show what happens inside each tool, A3 is how the answer gets its card, A4 has more examples, and A5 follows one turn from start to end. In the diagrams, orange marks the model and its tools, and green marks my code.
 
 The examples use the same conversation as section 4: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm.
 
@@ -1468,3 +1434,39 @@ flowchart TB
   class V1 screen
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
+
+### A5. One turn, step by step
+
+Every message goes through the same pipeline: the server loads the trip, lets the model call tools within hard limits, then saves and logs.
+
+```mermaid
+sequenceDiagram
+    participant P as Driver (app)
+    participant S as Chat API and agent
+    participant DB as Postgres
+    participant M as Model (Gemini or OpenAI)
+    participant T as Tools
+    participant G as Google Places and Routes
+
+    P->>S: Message, location, time, places tapped
+    S->>DB: Load last 10 messages + draft
+    S->>G: Check the saved trip, if there is one
+    S->>M: Prompt + CONTEXT line (trip, times, next)
+    loop Max 6 rounds, 25 s
+        M->>T: Schema-checked tool call
+        T->>G: Search or route (12 per message in all)
+        T-->>M: Results and next, no coordinates
+    end
+    Note over P,S: Status lines show live
+    M-->>S: Words end the turn
+    S->>DB: Save draft, then chat
+    S->>DB: Log run (counts only)
+    S-->>P: Words, and the open choices or the trip card
+```
+
+1. The server loads the last 10 messages and the trip draft.
+2. If there is a trip, code checks it once up front, so Mate can answer "how long?" or "will I make it?" without a tool call.
+3. Ahead of the driver's message, the server adds one JSON line of facts, the CONTEXT line: the local time, whether the location is on, the places already known, what the driver just tapped, and the trip with its drive.
+4. Each round, the model calls tools or answers in words. The server checks each call, runs it and sends the result back. Searches for the start and the destination run before searches for stops, because stops are found along the route.
+5. Status lines like "Searching for places…" appear live, streamed to the browser over SSE (server-sent events, a one-way stream from the server). The first answer in words ends the turn. Code then looks at what is still open and puts one card under the words: places to tap, a box to type in, or the trip card when nothing is open. The model never describes a card, so it can't forget one or promise one that isn't there.
+6. The server saves a turn only if Mate answered it, writing the draft first and then the chat. A turn that fails before this point saves nothing, so it is safe to resend the message. The two writes are separate, so if the chat can't be saved, the new draft stays. Every turn that reached the model, including failed ones, logs one `agent_runs` row of counts.
