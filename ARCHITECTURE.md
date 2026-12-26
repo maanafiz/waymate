@@ -116,10 +116,7 @@ flowchart LR
     end
   end
   Model["LLM<br/>Gemini or OpenAI"]
-  subgraph DB["PostgreSQL"]
-    direction TB
-    State["<b>Trip state</b><br/><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy"] ~~~ Chat["Chat messages"] ~~~ Log["Run log"]
-  end
+  DB[("<b>PostgreSQL</b><br/><br/><b>Trip state</b><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy<br/><br/><b>Chat messages</b><br/><br/><b>Run log</b>")]
   Google["Google Maps<br/>Places and Routes"]
 
   Screen <-- "in: message<br/>out: words, card" --> Turn
@@ -138,12 +135,11 @@ flowchart LR
   class Screen screen
   class Model,Search,Update ai
   class Turn,Loop,Ids,Time,Trip,Open,Maps code
-  class State,Chat,Log data
+  class DB data
   class Google google
   style AgentModule fill:#FAFAFA,stroke:#9E9E9E
   style Tools fill:#FFF8EE,stroke:#E65100
   style Code fill:#F1F8F1,stroke:#2E7D32
-  style DB fill:#FFF5F8,stroke:#AD1457
 ```
 
 <div align="center">
