@@ -37,7 +37,7 @@ flowchart LR
   end
 
   subgraph OUT["Outside services"]
-    LLM["LLM<br/>Gemini (default) or OpenAI"]
+    LLM{{"LLM<br/>Gemini (default) or OpenAI"}}
     Google["Google Maps Platform<br/>Places and Routes"]
   end
 
@@ -97,12 +97,12 @@ flowchart LR
 
 ## 3. Agent architecture
 
-Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, green marks what my code does, and pink marks stored data.
+Mate is one feature module with one rule: the AI chooses, the code decides. The model can act only through two tools. A tool is a function the model can ask the server to run, such as a place search. Code holds the trip, the place ids and every call to an outside service. In the diagram, CONTEXT is one line of facts that the server puts before the driver's message, such as the time and the saved trip. Orange marks what the model chooses, green marks what my code does, and pink marks stored data. The hexagon is the LLM, the only part that chooses.
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 22, "nodeSpacing": 25}}}%%
 flowchart LR
-  Screen["Chat screen"]
+  Screen(["Chat screen"])
   subgraph AgentModule["Agent module"]
     Turn["Message handler"]
     Loop["Tool loop"]
@@ -115,7 +115,7 @@ flowchart LR
       Ids["Place lookup"] ~~~ Time["Time parser"] ~~~ Trip["Trip check"] ~~~ Open["Question card"] ~~~ Maps["Map calls"]
     end
   end
-  Model["LLM<br/>Gemini or OpenAI"]
+  Model{{"LLM<br/>Gemini or OpenAI"}}
   DB[("<b>PostgreSQL</b><br/><br/><b>Trip state</b><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy<br/><br/><b>Chat messages</b><br/><br/><b>Run log</b>")]
   Google["Google Maps<br/>Places and Routes"]
 
