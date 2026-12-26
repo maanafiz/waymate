@@ -265,8 +265,6 @@ Find real places for one part of the trip. Stops are found along the route.
 }
 ```
 
-A place can also have `wheelchairParking` or `temporarilyClosed`, each only there when `true`.
-
 **What code tells the model.** These are 4 of the 12 results. [Appendix A](#all-search_places-results) has them all.
 
 <div align="center">
