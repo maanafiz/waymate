@@ -12,7 +12,7 @@ I built Mate around one idea: **the AI chooses, the code decides.** The AI reads
 
 ## 2. Architecture at a glance
 
-Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map and for address lookups. Section 3 looks inside Mate, the agent module.
+Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map, for address lookups and for the place suggestions in the Add Trip form. Section 3 looks inside Mate, the agent module.
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
@@ -51,7 +51,7 @@ flowchart LR
   MOD --> ADP
   ADP -- "server<br/>keys" --> OUT
   MOD --> DATA
-  Web -- "map, addresses<br/>(browser key)" --> Google
+  Web -- "map, addresses,<br/>suggestions (browser key)" --> Google
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
   classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -83,14 +83,14 @@ flowchart LR
 | React+Vite Web App | Plan by chat or form, review past trips,<br/>drive with live GPS | React, Vite,<br/>Google Maps JavaScript API |
 | **Backend** (Express API) | | |
 | Shared core | Demo login, rate limits, errors,<br/>logging, API docs | Express, zod, OpenAPI |
-| Mate agent | Turns a chat message into a checked trip plan | TypeScript, zod |
+| Mate agent | Turns a chat message into a checked trip plan | TypeScript, zod, Kysely |
 | Trips | Creates, lists, edits, starts, reroutes<br/>and deletes trips | TypeScript, Kysely |
 | Places and routing | Place search and route previews | TypeScript |
 | Provider adapters | Wrap Google, Gemini and OpenAI,<br/>with timeouts and retries | `fetch`, `@google/genai`,<br/>`openai` |
 | **Data** | | |
 | PostgreSQL | Users, trips, chat history and a run log<br/>([schema](backend/README.md#tables)) | PostgreSQL 17 locally,<br/>Supabase in production |
 | **Outside services** | | |
-| Google Maps Platform | Places and routes for the server,<br/>the map and address lookups for the browser | Places API (New), Routes API,<br/>Maps JavaScript API, Geocoding API |
+| Google Maps Platform | Places and routes for the server. The map,<br/>address lookups and place suggestions<br/>for the browser | Places API (New), Routes API,<br/>Maps JavaScript API, Geocoding API |
 | LLM | Picks Mate's next tool call,<br/>or answers in words | Gemini (default) or OpenAI |
 
 </div>
@@ -163,7 +163,7 @@ flowchart LR
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
 | Google Maps | Finds places and works out routes, through the Place and Route adapters |
-| PostgreSQL | Keeps the draft (a `trips` row with status `draft`), the chat,<br/>and a run log with counts for each message, never text |
+| PostgreSQL | Keeps the draft (a `trips` row with status `draft`), the chat,<br/>and a run log with counts for each message<br/>that reaches the model, never its text |
 
 </div>
 
@@ -209,18 +209,18 @@ The prompt stays short because each instruction sits where the model needs it:
 | When the model needs to know it | Where it goes |
 | --- | --- |
 | Always | The prompt |
-| Before a call, to fill in the fields | The tool's description |
+| Before a call, to fill in the fields | The descriptions of the tool and its fields |
 | After a call, to know what to do next | The tool's result, in one field called `next` |
 
 </div>
 
-Code writes `next` from what the search found or what the trip still needs, so the model only reads the case it is in. A refused call returns `error` instead, which says what to do. On later turns the model sees Mate's earlier words, but never old tool results.
+Code writes `next` from what the search found or what the trip still needs, so the model only reads the case it is in. A refused or failed call returns `error` instead, which says what was wrong or what to do. On later turns the model sees Mate's earlier words, but never old tool results.
 
 ### The two tools
 
 Zod, a TypeScript library, checks the input of every tool call, and the model gets the same definition as JSON Schema. Zod also checks the chat request and the answer that goes back.
 
-Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
+Every result guides the model: `next` says what to do when the call worked, and `{"error": "..."}` says what was wrong, or what to do, when it was refused or failed. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
 The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) has the input fields, and shows how each tool works inside.
 
@@ -314,7 +314,7 @@ flowchart LR
   class State data
 ```
 
-`start` and `leaveAt` are missing because they are not set: the trip starts where the driver is. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
+`start` and `leaveAt` are missing because they are not set: the trip starts where the driver is, and code works out when to leave. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
 
 ### How code guides the AI
 
