@@ -645,24 +645,6 @@ flowchart TB
   style M1 fill:#FAFAFA,stroke:#BDBDBD
 ```
 
-### What is saved, and what is not
-
-The trip is Mate's memory. It lives in the database, so it stays complete when old messages drop out of the chat. I only save facts. The simple trip and the late one above save exactly the same thing, and only the clock makes the second one late. The 15 minutes at Irving is a guess my code makes, so the trip still says the minutes are not set.
-
-<div align="center">
-
-| What | Where it lives | How long |
-| --- | --- | --- |
-| The trip, with its places and times | Database | Until the driver deletes it |
-| The chat text | Database | Until the driver deletes it |
-| The last 10 places Mate found,<br/>so it can use them without a new search | The browser, which sends<br/>them with each message | Until the page reloads<br/>or the driver starts over |
-| Notes for the checks,<br/>such as what each search found | Server memory | One message |
-| The result of a check,<br/>such as "4:30 PM has passed" | Never saved | Worked out again<br/>for every message |
-
-</div>
-
-A saved check result can go out of date. A new check can't.
-
 ## 6. One turn, step by step
 
 Every message goes through the same pipeline: the server loads the trip, lets the model call tools within hard limits, then saves and logs.
