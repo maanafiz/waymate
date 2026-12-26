@@ -12,18 +12,15 @@ I built Mate around one idea: **the AI chooses, the code decides.** The AI reads
 
 ## 2. Architecture at a glance
 
-Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map, for address lookups and for the place suggestions in the Add Trip form. Section 3 looks inside Mate, the agent module.
+Waymate is a React web app, one Express API and a Postgres database. The API reaches Google and the LLM (the large language model behind Mate) only through adapters, which are small wrappers that put each outside service behind a common interface. The browser talks to Google directly only for the map, for address lookups and for the place suggestions in the Add Trip form. Section 3 looks inside Mate, the agent module. The colours are the same in every diagram: green is my code, orange is the LLM and the tools it calls, blue is Google, pink is stored data, and purple is what the driver uses.
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 35, "nodeSpacing": 25}}}%%
+%%{init: {"flowchart": {"rankSpacing": 65, "nodeSpacing": 25}}}%%
 flowchart LR
   Driver(["Driver"])
+  Web(["Web app<br/>React+Vite"])
 
-  subgraph FE["Frontend"]
-    Web["React+Vite<br/>Web App"]
-  end
-
-  subgraph BE["Backend"]
+  subgraph BE["Backend: one Express API"]
     Core["Shared core"]
     subgraph MOD["Feature modules"]
       direction TB
@@ -32,7 +29,7 @@ flowchart LR
     end
     subgraph ADP["Provider adapters"]
       direction TB
-      LlmA["LLM"] ~~~ PlaceA["Place"] ~~~ RouteA["Route"]
+      LlmA["LLM adapter"] ~~~ PlaceA["Place adapter"] ~~~ RouteA["Route adapter"]
     end
   end
 
@@ -41,38 +38,35 @@ flowchart LR
     Google["Google Maps Platform<br/>Places and Routes"]
   end
 
-  subgraph DATA["Data"]
-    DB[("PostgreSQL<br/>users, trips, trip_stops,<br/>chat_messages, agent_runs")]
+  subgraph DATA[" "]
+    DB[("<b>PostgreSQL</b><br/><br/>users<br/>trips, trip_stops<br/>chat_messages<br/>agent_runs")]
   end
 
-  Driver --> FE
+  Driver --> Web
   Web -- "REST<br/>and SSE" --> Core
   Core --> MOD
   MOD --> ADP
   ADP -- "server<br/>keys" --> OUT
-  MOD --> DATA
+  MOD --> DB
   Web -- "map, addresses,<br/>suggestions (browser key)" --> Google
 
   classDef person fill:#FFFFFF,stroke:#9E9E9E,color:#212121
-  classDef fe fill:#EDE7F6,stroke:#5E35B1,color:#311B92
-  classDef be fill:#ECEFF1,stroke:#546E7A,color:#263238
+  classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
   classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
   classDef google fill:#E8F0FE,stroke:#4285F4,color:#174EA6
   classDef ai fill:#FFE0B2,stroke:#E65100,color:#7A2E00
   class Driver person
-  class Web fe
-  class Core be
-  class Agent,Trips code
+  class Web screen
+  class Core,Agent,Trips,PR,LlmA,PlaceA,RouteA code
   class DB data
-  class Google,PlaceA,RouteA,PR google
-  class LLM,LlmA ai
-  style MOD fill:#F1F8F1,stroke:#2E7D32
-  style ADP fill:#F5F7F8,stroke:#546E7A
-  style FE fill:#FAFAFA,stroke:#9E9E9E
+  class Google google
+  class LLM ai
   style BE fill:#FAFAFA,stroke:#9E9E9E
+  style MOD fill:#F1F8F1,stroke:#2E7D32
+  style ADP fill:#F1F8F1,stroke:#2E7D32
   style OUT fill:#FAFAFA,stroke:#9E9E9E
-  style DATA fill:#FAFAFA,stroke:#9E9E9E
+  style DATA fill:none,stroke:none
 ```
 
 <div align="center">
@@ -80,7 +74,7 @@ flowchart LR
 | Building block | What it does | Built with |
 | --- | --- | --- |
 | **Frontend** | | |
-| React+Vite Web App | Plan by chat or form, review past trips,<br/>drive with live GPS | React, Vite,<br/>Google Maps JavaScript API |
+| Web app | Plan by chat or form, review past trips,<br/>drive with live GPS | React, Vite,<br/>Google Maps JavaScript API |
 | **Backend** (Express API) | | |
 | Shared core | Demo login, rate limits, errors,<br/>logging, API docs | Express, zod, OpenAPI |
 | Mate agent | Turns a chat message into a checked trip plan | TypeScript, zod, Kysely |
