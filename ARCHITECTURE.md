@@ -275,8 +275,8 @@ A place can also have `wheelchairParking` or `temporarilyClosed`, each only ther
 | --- | --- | --- |
 | One clear place | `next` | `Save it with update_trip.` |
 | Several | `next` | `The app shows these to the person. Ask which one, and do not`<br/>`list them.` |
-| None | `next` | `Nothing was found. Say so, and ask for another name or an`<br/>`address.` |
-| The destination is not clear. The<br/>start has the same words | `error` | `Stops are found along the route, and the destination is not`<br/>`clear yet. Ask about the destination first.` |
+| Only places over 50 km away | `next` | `Nothing is within 50 km. The app shows these. Say how far, and`<br/>`ask if they want it.` |
+| Google is down | `error` | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
 
 </div>
 
