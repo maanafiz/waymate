@@ -222,28 +222,30 @@ Zod, a TypeScript library, checks the input of every tool call, and the model ge
 
 Every result tells the model what to do next: in `next` when the call worked, or in `{"error": "..."}` when it was refused. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
-The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) has the definitions, and shows how each tool works inside.
+The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-and-the-answer) has the input fields, and shows how each tool works inside.
 
 #### search_places: code chooses where to look
 
 The model says what it wants and for which part of the trip. Code picks where to search and says what to do with the places it found.
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 25, "wrappingWidth": 340}}}%%
-flowchart LR
-  In["<b>The model sends</b><br/><br/>query: gas station<br/>slot: stop"]
-  Code["<b>search_places</b><br/><br/>looks along the route<br/>keeps up to 5 places<br/>gives each one an id"]
-  Out["<b>Code returns</b><br/><br/>p2 Irving, 120 Topsail Rd, 3 km<br/>p3 Esso, 7 Freshwater Rd, 1.4 km<br/><b>next: ask which one,<br/>and do not list them</b>"]
+**Tool description**
 
-  In --> Code --> Out
-
-  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
-  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
-  class In tool
-  class Code,Out code
+```text
+Find real places for one part of the trip. Stops are found along the route.
 ```
 
-**What code tells the model.** These are 4 of the 12 results. Appendix A has [all of them](#all-search_places-results) and the [full definition](#search_places-definition).
+**Example**
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
+flowchart LR
+  Tool["<b>Tool: search_places</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;query#quot;: #quot;gas station#quot;,<br/>&nbsp;&nbsp;#quot;slot#quot;: #quot;stop#quot;<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;next#quot;: #quot;The app shows these to the person. Ask which one, and do not list them.#quot;,<br/>&nbsp;&nbsp;#quot;places#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p2#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;, #quot;straightLineKm#quot;: 3 },<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p3#quot;, #quot;name#quot;: #quot;Esso#quot;, #quot;address#quot;: #quot;7 Freshwater Rd#quot;, #quot;straightLineKm#quot;: 1.4 }<br/>&nbsp;&nbsp;]<br/>}"]
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#4A1C00,text-align:left,font-family:monospace,font-size:16px
+  class Tool tool
+```
+
+**What code tells the model.** These are 4 of the 12 results. Appendix A has [all of them](#all-search_places-results) and the [input fields](#search_places-input).
 
 <div align="center">
 
@@ -260,22 +262,25 @@ flowchart LR
 
 The model sends only the places the driver named or picked, and their times. Code saves them, checks the whole trip, and returns all of it with what to do next.
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 25, "wrappingWidth": 340}}}%%
-flowchart LR
-  In["<b>The model sends</b><br/><br/>stops: p2"]
-  Code["<b>update_trip</b><br/><br/>checks p2 is allowed<br/>routes the whole trip<br/>works out the times"]
-  Out["<b>Code returns</b><br/><br/>destination: Avalon Mall<br/>stops: Irving, 15 minutes<br/>arrive by: 5:30 PM<br/>drive: 18 min, leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
+**Tool description**
 
-  In --> Code --> Out
-
-  classDef tool fill:#FFE0B2,stroke:#E65100,color:#7A2E00
-  classDef code fill:#C8E6C9,stroke:#2E7D32,color:#1B4D1F
-  class In tool
-  class Code,Out code
+```text
+Save the places they named or picked, and their times, and get the whole trip back. Send only what changes; null removes it.
+Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}
 ```
 
-**What code tells the model.** These are 4 of the 18 results. Appendix A has [all of them](#all-update_trip-results) and the [full definition](#update_trip-definition).
+**Example**
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
+flowchart LR
+  Tool["<b>Tool: update_trip</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;placeId#quot;: #quot;p2#quot; }]<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: #quot;where they are#quot;,<br/>&nbsp;&nbsp;#quot;destination#quot;: { #quot;id#quot;: #quot;p1#quot;, #quot;name#quot;: #quot;Avalon Mall#quot; },<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;id#quot;: #quot;p2#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;minutes#quot;: 15, #quot;isEstimate#quot;: true }],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;5:30 PM#quot;,<br/>&nbsp;&nbsp;#quot;drive#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;driveMinutes#quot;: 18, #quot;km#quot;: 7.4, #quot;totalMinutes#quot;: 33,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;arrives#quot;: #quot;5:30 PM#quot;, #quot;leaveBy#quot;: #quot;4:57 PM#quot;<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;next#quot;: [#quot;p2: 15 minutes each is a guess. Say it, and ask if that is right.#quot;]<br/>}"]
+
+  classDef tool fill:#FFE0B2,stroke:#E65100,color:#4A1C00,text-align:left,font-family:monospace,font-size:16px
+  class Tool tool
+```
+
+**What code tells the model.** These are 4 of the 18 results. Appendix A has [all of them](#all-update_trip-results) and the [input fields](#update_trip-input).
 
 <div align="center">
 
@@ -992,15 +997,9 @@ The examples use the same conversation as section 4: "Avalon Mall by 5:30, and s
 
 ### A1. Inside search_places
 
-#### search_places definition
+#### search_places input
 
-This is what the model gets, with a full example from the conversation in [section 4](#search_places-code-chooses-where-to-look).
-
-**Tool description**
-
-```text
-Find real places for one part of the trip. Stops are found along the route.
-```
+These are the input fields, as the model gets them. The tool description and an example are in [section 4](#search_places-code-chooses-where-to-look).
 
 **Input**
 
@@ -1014,24 +1013,6 @@ Find real places for one part of the trip. Stops are found along the route.
 | `otherWishes` | `What else they want from the place that no other field covers,`<br/>`like "quiet" or "cheap"` | 1 to 100 characters |
 
 </div>
-
-**Example: the model calls**
-
-```json
-{ "query": "gas station", "slot": "stop" }
-```
-
-**Code returns**
-
-```json
-{
-  "next": "The app shows these to the person. Ask which one, and do not list them.",
-  "places": [
-    { "id": "p2", "name": "Irving", "address": "120 Topsail Rd", "straightLineKm": 3 },
-    { "id": "p3", "name": "Esso", "address": "7 Freshwater Rd", "straightLineKm": 1.4 }
-  ]
-}
-```
 
 #### All search_places results
 
@@ -1144,16 +1125,9 @@ flowchart TD
 
 ### A2. Inside update_trip
 
-#### update_trip definition
+#### update_trip input
 
-This is what the model gets, with a full example from the conversation in [section 4](#update_trip-save-the-trip-then-check-it).
-
-**Tool description**
-
-```text
-Save the places they named or picked, and their times, and get the whole trip back. Send only what changes; null removes it.
-Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7","minutes":20},{"placeId":"p2"}]}
-```
+These are the input fields, as the model gets them. The tool description and an example are in [section 4](#update_trip-save-the-trip-then-check-it).
 
 **Input.** Every field is optional. A field left out stays as it was.
 
@@ -1172,26 +1146,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 
 </div>
 
-**Example: the model calls**
-
-```json
-{ "stops": [{ "placeId": "p2" }] }
-```
-
-**Code returns**
-
-```json
-{
-  "start": "where they are",
-  "destination": { "id": "p1", "name": "Avalon Mall" },
-  "stops": [{ "id": "p2", "name": "Irving", "minutes": 15, "isEstimate": true }],
-  "arriveBy": "5:30 PM",
-  "drive": { "driveMinutes": 18, "km": 7.4, "totalMinutes": 33, "arrives": "5:30 PM", "leaveBy": "4:57 PM" },
-  "next": ["p2: 15 minutes each is a guess. Say it, and ask if that is right."]
-}
-```
-
-It can also return `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinutes`. When Google fails, `drive` says `"not known: the map service is not answering"`.
+Besides what the example shows, the result can hold `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinutes`. When Google fails, `drive` says `"not known: the map service is not answering"`.
 
 #### All update_trip results
 
