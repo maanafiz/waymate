@@ -128,7 +128,6 @@ flowchart LR
   Model <-- "out: prompt,<br/>CONTEXT, results<br/>back: tool calls<br/>or words" --> Loop
   Loop --> Tools
   Tools --> Code
-  Turn -- "trip state,<br/>loaded" --> Code
   Code --> Google
 
   classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
