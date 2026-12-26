@@ -303,16 +303,18 @@ The outputs are shortened, and Mate's words are examples, because the model writ
 
 ### The trip state
 
-The trip state is Mate's memory: five facts about the trip, saved in the database. Only `update_trip` can change them.
+The trip state is Mate's memory: the start, the destination, the stops, and when to leave or arrive, saved in the database. Only `update_trip` can change it.
 
 ```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
 flowchart LR
-  State["<b>Trip state</b><br/><br/>start: not set (where the driver is)<br/>destination: Avalon Mall<br/>stops: Irving (10 minutes)<br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+  State["<b>Trip state</b><br/><br/>{<br/>&nbsp;&nbsp;#quot;destination#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…m#quot;, #quot;name#quot;: #quot;Avalon Mall#quot;, #quot;address#quot;: #quot;48 Kenmount Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5578, #quot;lng#quot;: -52.7391<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;stops#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…a#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.545, #quot;lng#quot;: -52.746, #quot;minutes#quot;: 10<br/>&nbsp;&nbsp;&nbsp;&nbsp;}<br/>&nbsp;&nbsp;],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;2026-12-24T21:00:00.000Z#quot;<br/>}"]
 
-  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027,text-align:left,font-family:monospace,font-size:16px
   class State data
 ```
+
+`start` and `leaveAt` are missing because they are not set: the trip starts where the driver is. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
 
 ### How code guides the AI
 
