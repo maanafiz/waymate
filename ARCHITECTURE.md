@@ -346,7 +346,20 @@ The AI chooses the next step, and my code controls what comes of it, in three wa
 
 In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. A grey dashed box is a step where Google or the AI failed. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
 
-The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts. A start that is not set means the trip starts where the driver is.
+The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts.
+
+### The trip state
+
+The trip state is Mate's memory: five facts about the trip, saved in the database. Only `update_trip` can change them.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
+flowchart LR
+  State["<b>Trip state</b><br/><br/>start: not set (where the driver is)<br/>destination: Avalon Mall<br/>stops: Irving (10 minutes)<br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+
+  classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027
+  class State data
+```
 
 ### How code guides the AI
 
