@@ -114,10 +114,12 @@ flowchart LR
       direction TB
       Ids["Place lookup"] ~~~ Time["Time parser"] ~~~ Trip["Trip check"] ~~~ Open["Question card"] ~~~ Maps["Map calls"]
     end
-    State["<b>Trip state</b><br/><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy"]
   end
   Model["LLM<br/>Gemini or OpenAI"]
-  DB[("PostgreSQL<br/>trip drafts, chat, run log")]
+  subgraph DB["PostgreSQL"]
+    direction TB
+    State["<b>Trip state</b><br/><br/>start<br/>destination<br/>stops<br/>leaveAt<br/>arriveBy"] ~~~ Chat["Chat messages"] ~~~ Log["Run log"]
+  end
   Google["Google Maps<br/>Places and Routes"]
 
   Screen <-- "in: message<br/>out: words, card" --> Turn
@@ -127,7 +129,6 @@ flowchart LR
   Loop --> Tools
   Tools --> Code
   Turn -- "saved trip,<br/>what is open" --> Code
-  Code <-- "reads,<br/>updates" --> State
   Code --> Google
 
   classDef screen fill:#EDE7F6,stroke:#5E35B1,color:#311B92
@@ -138,11 +139,12 @@ flowchart LR
   class Screen screen
   class Model,Search,Update ai
   class Turn,Loop,Ids,Time,Trip,Open,Maps code
-  class DB,State data
+  class State,Chat,Log data
   class Google google
   style AgentModule fill:#FAFAFA,stroke:#9E9E9E
   style Tools fill:#FFF8EE,stroke:#E65100
   style Code fill:#F1F8F1,stroke:#2E7D32
+  style DB fill:#FFF5F8,stroke:#AD1457
 ```
 
 <div align="center">
@@ -159,11 +161,11 @@ flowchart LR
 | Trip check | Checks the whole trip: its route, its times and what is still missing.<br/>Writes `next` for `update_trip`, and builds the trip card |
 | Question card | Builds the card for what the driver still has to tap or type |
 | Map calls | The agent's only way to Google: at most 12 calls a message,<br/>and no route it already has. The Google adapter does the retrying,<br/>and its retries don't count towards the 12 |
-| Trip state | The trip being planned. It is loaded when a message arrives, only `update_trip`<br/>changes it, and it is saved once Mate has answered |
 | **Outside the module** | |
 | LLM | Picks the next tool call, or answers in words.<br/>Each call has 10 seconds to start and 30 to finish |
 | Google Maps | Finds places and works out routes, through the Place and Route adapters |
-| PostgreSQL | Keeps the draft (a `trips` row with status `draft`), the chat,<br/>and a run log with counts for each message<br/>that reaches the model, never its text |
+| PostgreSQL | Keeps the trip state, the chat, and a run log with counts for each message<br/>that reaches the model, never its text |
+| Trip state | The trip being planned, kept as a `trips` row with status `draft`. It is loaded<br/>when a message arrives, only `update_trip` changes it, and it is saved<br/>once Mate has answered |
 
 </div>
 
