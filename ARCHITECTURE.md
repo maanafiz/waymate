@@ -654,7 +654,7 @@ flowchart LR
 | agent-6 | 4: `reply` replaced `ask_user` | 1,294 | Mate had promised cards it never showed. I forced a tool call in every round, which treated the symptom |
 | agent-7 | 4 | 1,326 | It passed 78 of 95 test runs. In 6 of its 7 wrong answers, Mate could send words or the trip card, but not both |
 | agent-8 | 3: code adds the trip card | 435 | In real chats, the question card was still a problem: code refused `reply` in 5 of 21 turns |
-| agent-9 | 2: `search_places`, `update_trip` | 411 | Code already knows what is open, so it can build that card too |
+| agent-9 | 2: `search_places`, `update_trip` | 420 | Code already knows what is open, so it can build that card too |
 
 The word count covers the prompt, the tool descriptions and the notes on each field.
 
@@ -786,7 +786,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 303 automated tests pass: 173 backend and 130 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 306 automated tests pass: 176 backend and 130 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
@@ -824,7 +824,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Login is a stub | Every visitor is the same demo user |
 | Nothing expires by itself | Chats and drafts stay until the driver deletes them |
 | A plan for another day | It is lost when the page reloads, and Start always means now |
-| Google picks the order | A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
+| Google picks the order | Unless the driver asks for the nearest. A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
 | Changing a trip after arriving | The plan is gone by then, but the chat text is not, so Mate may say the rest is unchanged when it isn't |
 | Two choices, one answered | Code forgets the open one after a message, so Mate has to notice it in the chat |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
@@ -855,7 +855,7 @@ I built the trip-planning agent and the evaluation, and part of the security wor
 1. Run the full eval on agent-9 again, 5 runs a case on both models, and add conversations of more than one message.
 2. Add real login, and let old chats and drafts expire.
 3. Add opening hours and fuel types. "Is it open?" is a driver's first question, and today Mate says it doesn't know.
-4. Use more of Google's own filters: `includedType` for the kind of place, nearest first, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
+4. Use more of Google's own filters: `includedType` for the kind of place, and `avoidHighways` for the route. Reading reviews with a second, small AI check could tell if a coffee shop is quiet.
 5. Let Mate change a trip that has already started.
 
 ## 11. What I learned
@@ -933,7 +933,7 @@ I went back over the chats, bugs and fixes from rebuilding Mate on December 24 a
 | --- | --- | --- |
 | **Design tools around the driver's job, not the steps in the code** | Six tools that copied the steps | Two that copy the job: find a place, save the trip |
 | **Don't ask the AI for what code already knows** | `reply` had five fields to fill in | Code builds every card from the trip and the searches |
-| **Put each instruction where it is needed** | At its peak, the AI read 2,370 words in every round | 411 words, and `next` says the rest only when it is true |
+| **Put each instruction where it is needed** | At its peak, the AI read 2,370 words in every round | 420 words, and `next` says the rest only when it is true |
 | **One rule in place of many cases** | Six time fields, with special cases for today, for vague times and for "in N minutes" | Two fields in the driver's words, and one rule: the time must be exact and still ahead |
 | **One place that knows** | Three places in the code described the trip | One function describes it for the AI and the card. One list of what is missing feeds both `next` and the card |
 | **Make a wrong call impossible before you write an error for it** | Code refused `reply` when a question was still open. In the four refusals I looked at, Mate asked properly after only one | There is no `reply` to refuse |
@@ -972,6 +972,7 @@ These are the input fields, as the model gets them. The tool description and an 
 | `query` | `Only the name or kind of place, like "Signal Hill", "bakery"`<br/>`or "home"` | Required,<br/>2 to 200 characters |
 | `slot` | `Start is where the trip begins. The destination is where it`<br/>`ends, the last place they go. A stop is any place in between` | Required: `start`,<br/>`destination` or `stop` |
 | `wheelchairParking` | `Only if they ask for accessible parking` | `true` or `false` |
+| `nearest` | `Only if they ask for the nearest or closest one` | `true` or `false` |
 | `otherWishes` | `What else they want from the place that no other field covers,`<br/>`like "quiet" or "cheap"` | 1 to 100 characters |
 
 </div>
@@ -1081,6 +1082,7 @@ flowchart TD
 | Which centre? | The trip's start, or the driver when no start is set. A search<br/>for the start itself looks around the driver, or around<br/>St. John's when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones.<br/>When there are none, it keeps the far ones and Mate asks first |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
+| The nearest one | Only when they ask: Google lists the closest first. A stop is still<br/>looked for along the route, and code puts the closest first. The<br/>distance is a straight line, so the driver still picks |
 | How clear is it? | Clear when there is one place, or when only the first one has<br/>exactly the name they said. "Avalon Mall" is clear. "Gas<br/>station" is not, so the driver picks |
 
 </div>

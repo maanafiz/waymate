@@ -29,6 +29,12 @@ describe('searchBody', () => {
   it('sends no bias without near', () => {
     assert.equal('locationBias' in searchBody({ text: 'cafe' }), false)
   })
+
+  it('asks for the closest first only for the nearest, and only with a point to measure from', () => {
+    assert.equal(searchBody({ text: 'gas station', near: stJohns, nearest: true }).rankPreference, 'DISTANCE')
+    assert.equal('rankPreference' in searchBody({ text: 'gas station', near: stJohns }), false)
+    assert.equal('rankPreference' in searchBody({ text: 'gas station', nearest: true }), false)
+  })
 })
 
 describe('googlePlaceProvider.searchPlaces', () => {

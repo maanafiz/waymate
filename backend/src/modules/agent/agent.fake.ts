@@ -53,11 +53,11 @@ export const place = (placeId: string, name: string, lat = 47.56, lng = -52.71, 
 
 /** Finds places by the text searched for, and notes where it was asked to look. */
 export function fakePlaces(find: (text: string) => PlaceCandidate[]) {
-  const searches: { text: string; where: 'route' | 'around' | 'anywhere' }[] = []
+  const searches: { text: string; where: 'route' | 'around' | 'anywhere'; nearest?: true }[] = []
   const provider: PlaceProvider = {
     source: 'fake',
-    async searchPlaces({ text, near }) {
-      searches.push({ text, where: near ? 'around' : 'anywhere' })
+    async searchPlaces({ text, near, nearest }) {
+      searches.push({ text, where: near ? 'around' : 'anywhere', ...(nearest && { nearest }) })
       return structuredClone(find(text))
     },
     async searchAlongRoute({ text }) {
