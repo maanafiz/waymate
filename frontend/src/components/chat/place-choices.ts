@@ -1,7 +1,7 @@
 import type { PlaceChoice, PlaceChoiceAnswer, PlaceQuestion } from "@/domain/chat"
 
-/** The server cuts off a longer message. */
-const MAX_MESSAGE = 1000
+/** The longest message the server takes. */
+export const MAX_MESSAGE = 1000
 
 /** What the person answered: words for the conversation, and the places they tapped as data for Mate. */
 export function placeAnswer(
