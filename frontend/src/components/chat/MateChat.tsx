@@ -12,6 +12,7 @@ import type { TripService } from "@/services";
 import { ChatTurn } from "./ChatTurn";
 import { ChatWelcome } from "./ChatWelcome";
 import { PlaceChoices } from "./PlaceChoices";
+import { MAX_MESSAGE } from "./place-choices";
 import { StartOver } from "./StartOver";
 import { ToolProgress } from "./ToolProgress";
 import { TripPlanBlock } from "./TripPlanBlock";
@@ -74,6 +75,7 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
           <form onSubmit={onSubmit} className="flex items-center gap-2">
             <input
               value={draft}
+              maxLength={MAX_MESSAGE}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Message Mate…"
               aria-label="Message Mate"

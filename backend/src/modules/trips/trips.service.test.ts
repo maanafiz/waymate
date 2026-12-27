@@ -11,6 +11,7 @@ const home = { label: 'Home', lat: 47.56, lng: -52.71, gps: false }
 const fuel = { label: 'Irving', lat: 47.55, lng: -52.73 }
 const cafe = { label: 'Cafe', lat: 47.57, lng: -52.74 }
 const mall = { label: 'Avalon Mall', lat: 47.56, lng: -52.75 }
+const planned = (p: { label: string; lat: number; lng: number }) => ({ placeId: p.label, name: p.label, address: '', lat: p.lat, lng: p.lng })
 const KEY = '11111111-1111-4111-8111-111111111111'
 
 const body = (over: Partial<CreateTripBody> = {}): CreateTripBody => ({
@@ -268,41 +269,31 @@ describe('planned stop minutes', () => {
   })
 })
 
-describe('startDraft: the trip Mate planned becomes the started trip', () => {
-  const draft = { stops: [], destination: { placeId: 'g1', name: 'Avalon Mall', address: '48 Kenmount Rd', lat: 47.56, lng: -52.75 } }
+describe('a trip started from a plan Mate made', () => {
+  const plan = { stops: [fuel, cafe].map(planned), destination: planned(mall), arriveBy: '2026-12-25T20:00:00.000Z' }
 
-  async function withDraft() {
+  async function started() {
     const { repo, draftStore } = createFakeTripsRepository()
     const trips = createTripsService({ repo, routeProvider: fakeRouteProvider })
-    const id = await draftStore.save(USER, 'conv-1', draft)
-    return { trips, draftStore, id }
+    const draftId = await draftStore.save(USER, 'conv-1', plan)
+    const { trip } = await trips.createTrip(USER, body(), undefined, draftId)
+    const planNow = async () => (await draftStore.get(USER, 'conv-1'))?.draft
+    return { trips, trip, draftId, planNow }
   }
 
-  it('is invisible until started, then is the trip, with the draft gone', async () => {
-    const { trips, draftStore, id } = await withDraft()
-    await rejectsWith(trips.getTripDetail(USER, id), 404, 'NOT_FOUND')
-    assert.equal((await trips.listTrips(USER, 20)).total, 0)
-
-    const { trip, created } = await trips.startDraft(USER, id, body())
-    assert.equal(created, true)
-    assert.equal(trip.id, id)
-    assert.equal(trip.status, 'in_progress')
-    assert.deepEqual(await trips.getTripDetail(USER, id), trip)
-    assert.equal((await trips.listTrips(USER, 20)).total, 1)
-    assert.equal(await draftStore.get(USER, 'conv-1'), null)
+  it('leaves the plan as it was, also when the trip ends early', async () => {
+    const { trips, trip, draftId, planNow } = await started()
+    assert.notEqual(trip.id, draftId)
+    assert.deepEqual(await planNow(), plan)
+    await trips.patchTrip(USER, trip.id, { status: 'cancelled' })
+    assert.deepEqual(await planNow(), plan)
   })
 
-  it('a retry with the same clientRequestId returns the same trip', async () => {
-    const { trips, id } = await withDraft()
-    const first = await trips.startDraft(USER, id, body())
-    const retry = await trips.startDraft(USER, id, body())
-    assert.equal(retry.created, false)
-    assert.deepEqual(retry.trip, first.trip)
-  })
-
-  it('is a 404 for a draft that is not there or not the user’s', async () => {
-    const { trips, id } = await withDraft()
-    await rejectsWith(trips.startDraft('someone-else', id, body()), 404, 'NOT_FOUND')
-    await rejectsWith(trips.startDraft(USER, '00000000-0000-4000-8000-000000000999', body({ clientRequestId: '22222222-2222-4222-8222-222222222222' })), 404, 'NOT_FOUND')
+  it('is done with the plan once they arrive, and can still be started again', async () => {
+    const { trips, trip, draftId, planNow } = await started()
+    await trips.patchTrip(USER, trip.id, { status: 'completed' })
+    assert.equal(await planNow(), undefined)
+    const again = await trips.createTrip(USER, body({ clientRequestId: '22222222-2222-4222-8222-222222222222' }), undefined, draftId)
+    assert.equal(again.created, true)
   })
 })

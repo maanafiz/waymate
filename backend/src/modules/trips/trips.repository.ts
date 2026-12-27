@@ -126,8 +126,10 @@ export interface TripsRepository {
 
   /** Null when a parallel request with the same clientRequestId got there first. */
   insertTrip(tx: Executor, trip: NewTrip): Promise<string | null>
-  /** Turns the user's draft `id` into this started trip. Null when there is no such draft or the clientRequestId is taken. */
-  promoteDraft(tx: Executor, id: string, trip: NewTrip): Promise<string | null>
+  /** Notes in the draft which trip it was started as. Saving a changed plan drops the note. Does nothing when the draft is gone. */
+  linkDraft(tx: Executor, userId: string, draftId: string, tripId: string): Promise<void>
+  /** Deletes the draft this trip was started from, unless it has changed since. */
+  deleteStartedDraft(tx: Executor, userId: string, tripId: string): Promise<void>
   /**
    * Every stop of the route in order; the last is the destination. `keep` carries arrival times by position,
    * `plannedMinutes` the planned stay per stop position (the destination's is ignored).
@@ -346,31 +348,18 @@ export function createTripsRepository(db: Database): TripsRepository {
       return row?.id ?? null
     },
 
-    async promoteDraft(tx, id, t) {
-      const row = await tx
+    async linkDraft(tx, userId, draftId, tripId) {
+      await tx
         .updateTable('trips')
-        .set({
-          status: 'in_progress',
-          draft: null,
-          conversationId: null,
-          clientRequestId: t.clientRequestId,
-          name: t.name,
-          tripDate: t.date,
-          departedAt: t.departedAt,
-          arriveBy: t.arriveBy,
-          ...routeColumns(t.route, t.gps),
-          updatedAt: sql`now()`,
-        })
-        .where('id', '=', id)
-        .where('userId', '=', t.userId)
+        .set({ draft: sql`draft || jsonb_build_object('startedAs', ${tripId}::text)` })
+        .where('id', '=', draftId)
+        .where('userId', '=', userId)
         .where('status', '=', 'draft')
-        // A clientRequestId that is already another trip's is the same answer as a lost race: null.
-        .where(({ not, exists, selectFrom }) =>
-          not(exists(selectFrom('trips as o').select('o.id').where('o.userId', '=', t.userId).where('o.clientRequestId', '=', t.clientRequestId))),
-        )
-        .returning('id')
-        .executeTakeFirst()
-      return row?.id ?? null
+        .execute()
+    },
+
+    async deleteStartedDraft(tx, userId, tripId) {
+      await tx.deleteFrom('trips').where('userId', '=', userId).where('status', '=', 'draft').where(sql`draft->>'startedAs'`, '=', tripId).execute()
     },
 
     async insertStops(tx, tripId, route, { keep = new Map(), plannedMinutes = [] } = {}) {
