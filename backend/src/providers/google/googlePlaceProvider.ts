@@ -24,8 +24,8 @@ const FIELD_MASK = [
 /** Places near the centre are favoured, not sorted first: a soft bias, so places further away still appear. 50 km is Google's maximum. */
 const BIAS_RADIUS_M = 50_000
 
-/** The request body for Google. No `near` means no bias. */
-export function searchBody({ text, near }: PlaceSearchRequest) {
+/** The request body for Google. No `near` means no bias, and nothing to be nearest to. */
+export function searchBody({ text, near, nearest }: PlaceSearchRequest & { nearest?: boolean }) {
   return {
     textQuery: text,
     pageSize: GOOGLE_PAGE_SIZE,
@@ -34,6 +34,8 @@ export function searchBody({ text, near }: PlaceSearchRequest) {
       locationBias: {
         circle: { center: { latitude: near.lat, longitude: near.lng }, radius: BIAS_RADIUS_M },
       },
+      // Google's own order is by relevance, so the closest place may not even be among its first ones.
+      ...(nearest && { rankPreference: 'DISTANCE' }),
     }),
   }
 }
@@ -72,7 +74,7 @@ export const createGooglePlaceProvider = ({ apiKey, log }: { apiKey: string; log
 
   return {
     source: 'google',
-    searchPlaces: (query: PlaceSearchRequest, signal?: AbortSignal) => search(searchBody(query), query.text, query.near, signal),
+    searchPlaces: (query, signal) => search(searchBody(query), query.text, query.near, signal),
     searchAlongRoute: (req, signal) => search(alongRouteBody(req), req.text, req.near, signal),
   }
 }

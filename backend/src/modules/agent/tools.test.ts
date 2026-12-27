@@ -131,6 +131,29 @@ it('says so when they want something the app cannot check or do', async () => {
   assert.match(trip.outputs[0].next.join(), /cannot check/)
 })
 
+it('looks for the nearest one only when asked, and still along the route for a stop', async () => {
+  // They start at 47.56, -52.71. Google lists the one further away first.
+  const stations = [place('g-far', 'Far Gas', 47.6), place('g-near', 'Near Gas', 47.561)]
+  const run = async (args: ReturnType<typeof search>, draft?: TripDraft) => {
+    const { provider, searches } = fakePlaces(() => stations)
+    const { llm } = scriptedLlm(does(args), says('Which one?'))
+    const { parts } = await testAgent({ llm, places: provider, draft }).chat('gas')
+    const card = parts.at(-1)!
+    assert.ok(card.type === 'place-choices')
+    return { searches, names: card.questions[0].places.map((p) => p.name) }
+  }
+  assert.deepEqual((await run(search('gas station', 'destination', { nearest: true }))).searches, [{ text: 'gas station', where: 'around', nearest: true }])
+  assert.deepEqual((await run(search('gas station', 'destination'))).searches, [{ text: 'gas station', where: 'around' }])
+  const trip = { destination: mall, stops: [] }
+  assert.deepEqual(await run(search('gas station', 'stop', { nearest: true }), trip), { searches: [{ text: 'gas station', where: 'route' }], names: ['Near Gas', 'Far Gas'] })
+  assert.deepEqual((await run(search('gas station', 'stop'), trip)).names, ['Far Gas', 'Near Gas'])
+})
+
+it('asks where they start when they want the nearest one and their location is off', async () => {
+  const { outputs } = await turn([does(search('gas station', 'destination', { nearest: true }))], { locationOff: true })
+  assert.match(outputs[0].error, /Ask where they start/)
+})
+
 it('starts where they are when the model searches for "current location"', async () => {
   const { outputs } = await turn([does(search('current location', 'start'), search('Avalon Mall', 'destination'), search('Toslow', 'stop'))], { find: () => [cafes[1]] })
   assert.match(outputs[0].next, /Send startId as null/)

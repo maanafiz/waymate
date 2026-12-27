@@ -19,7 +19,7 @@ export function createMaps(placeProvider: PlaceProvider, routeProvider: RoutePro
 
   return {
     source: placeProvider.source,
-    search: (text: string, near?: LatLng) => ask(() => placeProvider.searchPlaces({ text, near }, signal)),
+    search: (text: string, near?: LatLng, nearest?: boolean) => ask(() => placeProvider.searchPlaces({ text, near, nearest }, signal)),
     searchAlong: (text: string, path: LatLng[], near: LatLng) => ask(() => placeProvider.searchAlongRoute({ text, path, near }, signal)),
     async route(request: TripRequest): Promise<ComputedRoute> {
       const key = JSON.stringify(request)
