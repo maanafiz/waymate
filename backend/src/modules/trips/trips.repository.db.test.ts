@@ -89,26 +89,30 @@ describe('trips repository on Postgres', { skip: !url && 'TEST_DATABASE_URL is n
     assert.equal((await repo.transaction((tx) => repo.lockTrip(tx, userId, liveId)))?.id, liveId)
   })
 
-  it('promotes a draft once, and then it is an ordinary trip', async () => {
+  it('deletes the draft a trip was started from, but not one that changed since', async () => {
     const repo = createTripsRepository(db)
     const drafts = createTripDraftStore(db)
     const conversation = crypto.randomUUID()
     const draftId = await drafts.save(userId, conversation, draft)
-    const key = crypto.randomUUID()
-    assert.equal(await repo.transaction((tx) => repo.promoteDraft(tx, draftId, { ...trip(key), userId: crypto.randomUUID() })), null)
-    const promoted = await repo.transaction(async (tx) => {
-      const id = await repo.promoteDraft(tx, draftId, trip(key))
-      if (id) await repo.insertStops(tx, id, route)
-      return id
-    })
-    assert.equal(promoted, draftId)
-    assert.equal(await repo.transaction((tx) => repo.promoteDraft(tx, draftId, trip(crypto.randomUUID()))), null)
-    assert.equal((await repo.findTrip(userId, draftId))?.status, 'in_progress')
-    assert.equal(await repo.findIdByClientRequest(userId, key), draftId)
+    const tripId = crypto.randomUUID()
+    const link = (user = userId) => repo.transaction((tx) => repo.linkDraft(tx, user, draftId, tripId))
+    const arrive = (user = userId) => repo.transaction((tx) => repo.deleteStartedDraft(tx, user, tripId))
+
+    await link(crypto.randomUUID())
+    await arrive()
+    assert.ok(await drafts.get(userId, conversation), 'nobody else can link a draft')
+
+    await link()
+    assert.deepEqual(await drafts.get(userId, conversation), { id: draftId, draft })
+    await drafts.save(userId, conversation, { ...draft, arriveBy: '2026-12-24T20:00:00.000Z' })
+    await arrive()
+    assert.ok(await drafts.get(userId, conversation), 'a changed plan is a new plan')
+
+    await link()
+    await arrive(crypto.randomUUID())
+    assert.ok(await drafts.get(userId, conversation), 'nobody else can delete a draft')
+    await arrive()
     assert.equal(await drafts.get(userId, conversation), null)
-    // A second draft that would take an existing clientRequestId is refused, not thrown.
-    const other = await drafts.save(userId, conversation, draft)
-    assert.equal(await repo.transaction((tx) => repo.promoteDraft(tx, other, trip(key))), null)
   })
 
   it('refuses a draft without its content, and a started trip without its route', async () => {

@@ -2,7 +2,7 @@ import type { Executor } from '../../core/db/kysely.js'
 import type { ComputedRoute, RouteProvider } from '../../providers/routeProvider.js'
 import type { TripRequest } from '../../shared/schemas.js'
 import type { TripDraft, TripDraftStore } from '../../shared/tripDraft.js'
-import type { NewTrip, StopExtras, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
+import type { StopExtras, StopRecord, TripRecord, TripsRepository } from './trips.repository.js'
 
 // Test doubles for the trips service: an in-memory repository and a deterministic route provider.
 
@@ -16,7 +16,7 @@ const lexLess = (a: string[], b: string[]) => {
 /** In memory. Drafts are kept apart from `trips`, as the live_trips view keeps them apart in the database. */
 export function createFakeTripsRepository() {
   const trips = new Map<string, StoredTrip>()
-  const drafts = new Map<string, { userId: string; conversationId: string; draft: TripDraft }>()
+  const drafts = new Map<string, { userId: string; conversationId: string; draft: TripDraft; startedAs?: string }>()
   let seq = 0
   const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`
   const tx = {} as Executor
@@ -56,31 +56,6 @@ export function createFakeTripsRepository() {
     }))
   const origin = (route: ComputedRoute, gps: boolean) => ({ ...route.origin, gps })
 
-  const save = (id: string, n: NewTrip): string | null => {
-    if ([...trips.values()].some((t) => t.userId === n.userId && t.clientRequestId === n.clientRequestId)) return null
-    trips.set(id, {
-      id,
-      userId: n.userId,
-      clientRequestId: n.clientRequestId,
-      name: n.name,
-      date: n.date,
-      departedAt: n.departedAt,
-      arriveBy: n.arriveBy,
-      km: n.route.totalKm,
-      minutes: n.route.totalMinutes,
-      status: 'in_progress',
-      origin: origin(n.route, n.gps),
-      to: '',
-      path: n.route.path,
-      routeSource: n.route.source,
-      endedAt: null,
-      createdAt: new Date('2026-12-20T12:00:00Z'),
-      deletedAt: null,
-      stops: [],
-    })
-    return id
-  }
-
   const repo: TripsRepository = {
     transaction: (fn) => fn(tx),
 
@@ -117,13 +92,37 @@ export function createFakeTripsRepository() {
       return [...trips.values()].find((t) => t.userId === userId && t.clientRequestId === key)?.id
     },
 
-    insertTrip: async (_tx, n) => save(uuid(), n),
-    async promoteDraft(_tx, id, n) {
-      const d = drafts.get(id)
-      if (!d || d.userId !== n.userId) return null
-      const saved = save(id, n)
-      if (saved) drafts.delete(id)
-      return saved
+    async insertTrip(_tx, n) {
+      if ([...trips.values()].some((t) => t.userId === n.userId && t.clientRequestId === n.clientRequestId)) return null
+      const id = uuid()
+      trips.set(id, {
+        id,
+        userId: n.userId,
+        clientRequestId: n.clientRequestId,
+        name: n.name,
+        date: n.date,
+        departedAt: n.departedAt,
+        arriveBy: n.arriveBy,
+        km: n.route.totalKm,
+        minutes: n.route.totalMinutes,
+        status: 'in_progress',
+        origin: origin(n.route, n.gps),
+        to: '',
+        path: n.route.path,
+        routeSource: n.route.source,
+        endedAt: null,
+        createdAt: new Date('2026-12-20T12:00:00Z'),
+        deletedAt: null,
+        stops: [],
+      })
+      return id
+    },
+    async linkDraft(_tx, userId, draftId, tripId) {
+      const d = drafts.get(draftId)
+      if (d?.userId === userId) d.startedAs = tripId
+    },
+    async deleteStartedDraft(_tx, userId, tripId) {
+      for (const [id, d] of drafts) if (d.userId === userId && d.startedAs === tripId) drafts.delete(id)
     },
     async insertStops(_tx, tripId, route, extras) {
       trips.get(tripId)!.stops = stopsOf(route, extras)
