@@ -131,6 +131,29 @@ it('says so when they want something the app cannot check or do', async () => {
   assert.match(trip.outputs[0].next.join(), /cannot check/)
 })
 
+it('looks for the nearest one only when asked, and still along the route for a stop', async () => {
+  // They start at 47.56, -52.71. Google lists the one further away first.
+  const stations = [place('g-far', 'Far Gas', 47.6), place('g-near', 'Near Gas', 47.561)]
+  const run = async (args: ReturnType<typeof search>, draft?: TripDraft) => {
+    const { provider, searches } = fakePlaces(() => stations)
+    const { llm } = scriptedLlm(does(args), says('Which one?'))
+    const { parts } = await testAgent({ llm, places: provider, draft }).chat('gas')
+    const card = parts.at(-1)!
+    assert.ok(card.type === 'place-choices')
+    return { searches, names: card.questions[0].places.map((p) => p.name) }
+  }
+  assert.deepEqual((await run(search('gas station', 'destination', { nearest: true }))).searches, [{ text: 'gas station', where: 'around', nearest: true }])
+  assert.deepEqual((await run(search('gas station', 'destination'))).searches, [{ text: 'gas station', where: 'around' }])
+  const trip = { destination: mall, stops: [] }
+  assert.deepEqual(await run(search('gas station', 'stop', { nearest: true }), trip), { searches: [{ text: 'gas station', where: 'route' }], names: ['Near Gas', 'Far Gas'] })
+  assert.deepEqual((await run(search('gas station', 'stop'), trip)).names, ['Far Gas', 'Near Gas'])
+})
+
+it('asks where they start when they want the nearest one and their location is off', async () => {
+  const { outputs } = await turn([does(search('gas station', 'destination', { nearest: true }))], { locationOff: true })
+  assert.match(outputs[0].error, /Ask where they start/)
+})
+
 it('starts where they are when the model searches for "current location"', async () => {
   const { outputs } = await turn([does(search('current location', 'start'), search('Avalon Mall', 'destination'), search('Toslow', 'stop'))], { find: () => [cafes[1]] })
   assert.match(outputs[0].next, /Send startId as null/)
@@ -148,6 +171,52 @@ it('works out when the trip arrives, and how early or late that is', async () =>
   assert.match(late.next[0], /^They would be 25 minutes late/)
   assert.deepEqual(late.drive, { driveMinutes: 20, km: 20, totalMinutes: 35, arrives: '2:40 PM', lateMinutes: 25 })
   assert.equal((await plan({ leaveAt: '11:50 pm' })).drive.arrives, 'Fri, Dec 25, 12:25 AM')
+})
+
+it('lets the latest message set the time: a new one replaces the other, and both in one message stay', async () => {
+  // It is 2:05 pm. Saved times are UTC: 4:30 pm is 20:00.
+  const [at3, at430, at5] = ['2026-12-24T18:30:00.000Z', '2026-12-24T20:00:00.000Z', '2026-12-24T20:30:00.000Z']
+  const cases: { message: string; saved: Partial<TripDraft>; calls: object[]; leaveAt?: string; arriveBy?: string; says?: RegExp }[] = [
+    { message: 'I want to leave now', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now' }], says: /arriveBy 4:30 PM: no longer in the trip/ },
+    { message: 'I want to leave now', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now', arriveBy: '4:30 pm' }] },
+    { message: 'let us go', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now' }, { arriveBy: '4:30 pm' }] },
+    { message: 'just leave now', saved: { arriveBy: '2026-12-24T16:30:00.000Z' }, calls: [{ leaveAt: 'now' }] },
+    { message: 'get me there ASAP', saved: { leaveAt: at3 }, calls: [{ arriveBy: 'ASAP' }] },
+    { message: 'leave at 3 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: '3 pm' }], leaveAt: at3 },
+    { message: 'be there by 5 pm', saved: { leaveAt: at3 }, calls: [{ arriveBy: '5 pm' }], arriveBy: at5, says: /leaveAt 3:00 PM: no longer in the trip/ },
+    { message: 'leave at 3 pm and be there by 4:30 pm', saved: {}, calls: [{ leaveAt: '3 pm', arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave at 3 pm and be there by 4:30 pm', saved: {}, calls: [{ leaveAt: '3 pm' }, { arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave at 3 pm, still there by 4:30 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: '3 pm', arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave now and be there by 5 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now', arriveBy: '5 pm' }], arriveBy: at5 },
+    { message: 'stop for gas', saved: { arriveBy: at430 }, calls: [{ arriveBy: '4:30 pm', stops: [] }], arriveBy: at430 },
+  ]
+  for (const { message, saved, calls, leaveAt, arriveBy, says: told } of cases) {
+    const { llm, requests } = scriptedLlm(...calls.map((c) => does(update(c))), says('Done.'))
+    const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [], ...saved } })
+    const { parts } = await chat(message)
+    const label = `${message} ${JSON.stringify(calls)}`
+    assert.deepEqual([state.draft?.leaveAt, state.draft?.arriveBy], [leaveAt, arriveBy], label)
+    assert.equal(parts[1]?.type, 'trip-plan', label)
+    if (told) assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), told, label)
+  }
+})
+
+it('leaves now when they say so: the card no longer waits for the old deadline', async () => {
+  // The chat of 2026-12-27: 20 minutes of driving and a 15 minute stop, from 2:05 pm.
+  const { llm } = scriptedLlm(does(update({ leaveAt: 'now' })), says('Leaving now.'))
+  const { chat } = testAgent({ llm, draft: { destination: mall, stops: [irving], arriveBy: '2026-12-24T20:00:00.000Z' } })
+  const card = (await chat('I want to leave now')).parts[1]
+  assert.ok(card.type === 'trip-plan')
+  assert.equal(card.departAt, undefined)
+  assert.equal(card.request.arriveBy, undefined)
+  assert.deepEqual(card.arrival, { at: '2026-12-24T18:10:00.000Z', stopMinutes: 15 })
+})
+
+it('does not let the model drop a deadline this message gave by leaving now', async () => {
+  const { llm } = scriptedLlm(does(update({ arriveBy: '1 pm' })), does(update({ leaveAt: 'now' })), says('Done.'))
+  const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [] } })
+  await chat('arrive before 1 pm')
+  assert.equal(state.draft?.arriveBy, '2026-12-24T16:30:00.000Z')
 })
 
 it('asks about a time that has passed, even when the model drops it, moves it or forgets', async () => {

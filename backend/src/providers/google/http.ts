@@ -2,7 +2,8 @@ import type { Logger } from '../../core/logger.js'
 import { UpstreamError } from '../../core/errors.js'
 
 const TIMEOUT_MS = 5000
-const RETRIES = 1
+/** Up to 3 tries in all. This is the only place that retries a Google call. */
+const RETRIES = 2
 
 /** Which Google service a call goes to: `log` tags the server log, `label` names it in client messages. */
 export type GoogleService = { log: string; label: string }
@@ -27,8 +28,8 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   })
 
 /**
- * POST JSON to Google with a 5 s timeout. Retries once, with jitter, on a network
- * error, 429 or 5xx; never on other 4xx. The key goes in a header and is never
+ * POST JSON to Google with a 5 s timeout. Retries twice, with jitter, on a network
+ * error, 429 or 5xx; never on a timeout or another 4xx. The key goes in a header and is never
  * logged. Upstream error text is logged (trimmed), never forwarded to the client.
  */
 export async function postJson({ url, apiKey, headers, body, service, log, signal }: GoogleRequest): Promise<unknown> {

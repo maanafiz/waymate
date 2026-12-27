@@ -74,9 +74,11 @@ export function createAgentService({
         maps: createMaps(placeProvider, routeProvider, turnSignal),
         places: createPlaceRegistry([...tripPlaces(trip), ...picked.map((p) => p.place), ...request.places]),
         status: (text) => onStatus?.(text),
+        savedTrip: trip,
         trip,
         unclearTimes: {},
         mustAsk: new Set(),
+        givenTimes: new Set(),
         searches: new Map(picked.map(({ slot, place }) => [place.placeId, { slot, query: place.name, match: 'one', places: [place] }])),
       }
 

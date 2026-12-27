@@ -31,15 +31,16 @@ export const searchPlaces = defineTool({
     query: z.string().trim().min(2).max(200).describe('Only the name or kind of place, like "Signal Hill", "bakery" or "home"'),
     slot: placeSlot.describe('Start is where the trip begins. The destination is where it ends, the last place they go. A stop is any place in between'),
     wheelchairParking: z.boolean().optional().describe('Only if they ask for accessible parking'),
+    nearest: z.boolean().optional().describe('Only if they ask for the nearest or closest one'),
     otherWishes: z.string().trim().min(1).max(100).optional().describe('What else they want from the place that no other field covers, like "quiet" or "cheap"'),
   }),
-  async run({ query, slot, wheelchairParking, otherWishes }, turn) {
+  async run({ query, slot, wheelchairParking, nearest, otherWishes }, turn) {
     if (otherWishes) turn.otherWishes = true
     if (slot === 'start' && turn.location && HERE.test(query)) return { next: 'The app knows where they are. Send startId as null.', places: [] }
     turn.status('Searching for places…')
     // Once they named home as the destination, no other place can become it in this message.
     const personal = HERE.test(query) || PERSONAL.test(query) || turn.searches.get(slot)?.match === 'personal'
-    const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn)
+    const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn, nearest)
     const fit = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
     const match = personal ? 'personal' : matchOf(query, fit, far)
     const places = match === 'one' ? fit.slice(0, 1) : fit
@@ -48,7 +49,7 @@ export const searchPlaces = defineTool({
   },
 })
 
-async function look(query: string, slot: PlaceSlot, turn: Turn): Promise<{ found: PlaceCandidate[]; far: boolean }> {
+async function look(query: string, slot: PlaceSlot, turn: Turn, nearest?: boolean): Promise<{ found: PlaceCandidate[]; far: boolean }> {
   // The trip with what this message has just found, even before it is saved.
   const trip = { ...turn.trip }
   for (const part of ['start', 'destination'] as const) {
@@ -62,12 +63,14 @@ async function look(query: string, slot: PlaceSlot, turn: Turn): Promise<{ found
   if (slot === 'stop' && request) {
     const { path } = await turn.maps.route(request)
     const onTheWay = await turn.maps.searchAlong(query, path, request.from)
+    // Still on their way, but the closest to the start of the drive comes first.
+    if (nearest) onTheWay.sort((a, b) => distanceM(request.from, a) - distanceM(request.from, b))
     if (onTheWay.length) return { found: onTheWay, far: false }
   }
 
   const centre = slot === 'start' ? (turn.location ?? ST_JOHNS) : (trip.start ?? turn.location)
   if (!centre) throw new Refused('Nowhere to search around: their location is off and there is no start. Ask where they start.')
-  const found = await turn.maps.search(query, centre)
+  const found = await turn.maps.search(query, centre, nearest)
   const near = found.filter((p) => distanceM(centre, p) <= NEAR_M)
   return near.length ? { found: near, far: false } : { found, far: true }
 }
