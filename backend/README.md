@@ -162,7 +162,7 @@ The brief asks for a schema for users/sessions, trips, stops, preferences and ev
 | Users | The `users` table |
 | Sessions | No table, because login is stubbed (see "Login is stubbed"). Each chat is keyed by its `conversationId`, which `chat_messages`, `agent_runs` and drafts store as `conversation_id` |
 | Trips | The `trips` table, read through `live_trips`. Drafts are `trips` rows with status `draft` |
-| Stops | The `trip_stops` table. A draft's stops are inside `trips.draft` until it starts |
+| Stops | The `trip_stops` table. A draft's stops are inside `trips.draft` |
 | Preferences | Not built. No table stores user preferences |
 | Evaluation events | `agent_runs`, one row per live chat turn, plus the offline eval report in [`docs/evaluation/`](../docs/evaluation/results.md) (`results.md` and `results.json`) |
 
@@ -183,7 +183,7 @@ There is no actual login yet. Every request under `/api`, except `/api/health` a
 | POST | `/api/places/search` | Actual places for typed text: `{ text, near? }` returns `{ places, source }` (up to 5) |
 | POST | `/api/routes/preview` | Compute a route from places, saves nothing |
 | POST | `/api/trips` | Add a trip (`clientRequestId` makes retries safe) |
-| POST | `/api/trips/:id/start` | Start the trip Mate planned: same body as a new trip, saved onto its draft |
+| POST | `/api/trips/:id/start` | Start the trip Mate planned: same body as a new trip. The draft stays until this trip is completed |
 | GET | `/api/trips?limit=&cursor=&include=legs` | History, newest first, no paths. `include=legs` adds each trip's `origin` and `legs` (no steps) |
 | GET | `/api/trips/:id` | Full trip: legs, steps, path |
 | PUT | `/api/trips/:id` | Replace the plan (stops, start, destination, arrive time). Only `in_progress` trips |
@@ -265,7 +265,7 @@ Mate has two tools, one file each in `modules/agent/tools/`. The result of each 
 
 Mate asks and answers in plain words, which ends the turn. `questions.ts` then builds the card from what is still open: places to tap or a box to type in. When nothing is open and the trip is ready, code adds the trip card.
 
-While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`.
+While Mate plans, the server keeps the trip as a draft for each conversation. A draft is a `trips` row with status `draft`, and it never appears in the trips API. Mate never starts a trip itself. The client starts it by sending the `tripId` from the `trip-plan` part to `POST /api/trips/{id}/start`, which saves a new trip and writes its id into the draft as `startedAs`. Completing that trip deletes the draft. Ending it early doesn't, so "Village Mall instead" still keeps the stops and the deadline. Changing the plan drops `startedAs`, because it is a new plan by then.
 
 I keep the numbers in code, not in the model. The model passes place ids, never coordinates. Each turn is limited to 25 seconds, 6 model calls and 12 map calls. A refused call changes nothing, and the model reads why.
 
