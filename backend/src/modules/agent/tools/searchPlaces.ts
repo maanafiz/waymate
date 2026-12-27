@@ -38,9 +38,10 @@ export const searchPlaces = defineTool({
     if (otherWishes) turn.otherWishes = true
     if (slot === 'start' && turn.location && HERE.test(query)) return { next: 'The app knows where they are. Send startId as null.', places: [] }
     turn.status('Searching for places…')
+    // The AI sometimes asks for the nearest on its own, so it only counts when the person said it.
     // Once they named home as the destination, no other place can become it in this message.
     const personal = HERE.test(query) || PERSONAL.test(query) || turn.searches.get(slot)?.match === 'personal'
-    const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn, nearest)
+    const { found, far } = personal ? { found: [], far: false } : await look(query, slot, turn, nearest && turn.wantsNearest)
     const fit = wheelchairParking ? found.filter((p) => p.wheelchairParking) : found
     const match = personal ? 'personal' : matchOf(query, fit, far)
     const places = match === 'one' ? fit.slice(0, 1) : fit
