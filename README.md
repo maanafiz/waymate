@@ -6,17 +6,28 @@ Live demo: https://waymate-kappa.vercel.app (Mate runs on GPT-6 Luna there)
 
 ## Features
 
-| Feature | What it does |
+### Baseline requirements
+
+| Requirement | How Waymate does it |
 | --- | --- |
-| **Chat planning** | You type a trip in plain words and Mate plans it |
-| **Real places only** | Google finds them, and Mate asks when one is unclear |
-| **Multi-stop routes** | Map, distance, drive time and arrival time |
-| **Deadlines** | Works out when to leave and shows how late you'd be |
-| **Live driving** | GPS tracking, off-route detection and a new route |
-| **No GPS** | Mate asks where you're starting from |
-| **Backup form** | If the AI fails, Add Trip opens with your destination filled in |
-| **History** | View and delete past trips |
-| **Advanced capabilities** | A (trip-planning agent), I (evaluation) and part of J (security) |
+| **Location permission, with denial fallback** | The trip starts where you are. With location off, Mate asks where you're starting from |
+| **Natural language, with clarification questions** | You type a trip in plain words. Mate asks when a place or a time is unclear |
+| **Place resolution, never fabricate a place** | Google finds every place. The server refuses a place id it did not give out |
+| **Route, map, distance, ETA and multi-stop** | Up to 8 stops, with the distance, drive time and arrival time. For a deadline, it works out when to leave |
+| **Live location, off-route and recalculation** | The map follows your GPS. After 3 readings off the route, it finds a new one |
+| **Trip history: view and delete** | Past trips are in History, and a delete can be undone |
+| **Node.js, Express.js, PostgreSQL, REST API** | One Express API in TypeScript, with a React frontend |
+| **AI failure or timeout: address entry fallback** | One tap opens the Add Trip form with your destination filled in |
+
+### Advanced capabilities
+
+| Capability | What I built |
+| --- | --- |
+| **A. Agentic trip-planning orchestrator** | Mate, with two tools that the server checks |
+| **I. Evaluation and observability** | 19 test cases on two models, and a run log of counts |
+| **J. Prompt-injection resistance (partly)** | Place names are treated as data |
+
+The details are in [How I built the advanced capabilities](#how-i-built-the-advanced-capabilities).
 
 ### Acceptance scenarios
 
@@ -41,7 +52,7 @@ How each one works, with the eval case that tests it where there is one. The res
 
 You can also plan a trip by hand in the Add Trip form, and delete past trips from History, with Undo. "Start over" deletes one chat and its draft trip. "Delete my data" removes everything except the account row, but it is turned off on the public demo. I did not build personalization, such as a saved home address.
 
-## Advanced capabilities
+## How I built the advanced capabilities
 
 The brief asks for capability A plus at least one more. I built A and I in full, and J in part.
 
