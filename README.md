@@ -6,6 +6,20 @@ Live demo: https://waymate-kappa.vercel.app (Mate runs on GPT-6 Luna there)
 
 ## Features
 
+| Feature | What it does |
+| --- | --- |
+| **Chat planning** | You type a trip in plain words and Mate plans it |
+| **Real places only** | Google finds them, and Mate asks when one is unclear |
+| **Multi-stop routes** | Map, distance, drive time and arrival time |
+| **Deadlines** | Works out when to leave and shows how late you'd be |
+| **Live driving** | GPS tracking, off-route detection and a new route |
+| **No GPS** | Mate asks where you're starting from |
+| **Backup form** | If the AI fails, Add Trip opens with your destination filled in |
+| **History** | View and delete past trips |
+| **Advanced capabilities** | A (trip-planning agent), I (evaluation) and part of J (security) |
+
+### Acceptance scenarios
+
 The brief lists acceptance scenarios. This table shows how Waymate handles each one it covers, and which eval case tests it, where there is one. The eval results are in [`docs/evaluation/agent-9.md`](docs/evaluation/agent-9.md).
 
 | Feature | Acceptance scenario | Status |
