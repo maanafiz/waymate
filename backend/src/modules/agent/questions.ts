@@ -11,11 +11,15 @@ export function openQuestions(turn: Turn, planning: boolean): Extract<ReplyPart,
   const { trip, searches, location, maps } = turn
   // Found, but none of them is in the trip.
   const open = [...searches.values()].filter(({ places }) => places.length && !places.some((p) => isInTrip(p, trip)))
-  const toTap = open.map(({ slot, query, places }) => ({
-    slot,
-    label: title(query),
-    places: places.slice(0, MAX_CHOICES).map((p) => ({ ...p, distanceM: location ? Math.round(distanceM(location, p)) : null })),
-  }))
+  const toTap = open.map(({ slot, query, places }) => {
+    // How far it is from where the trip starts. A start still to choose is measured from the person.
+    const from = slot === 'start' ? location : (trip.start ?? location)
+    return {
+      slot,
+      label: title(query),
+      places: places.slice(0, MAX_CHOICES).map((p) => ({ ...p, distanceM: from ? Math.round(distanceM(from, p)) : null })),
+    }
+  })
   const toType = (planning ? missing(turn) : [])
     .filter(({ slot }) => !toTap.some((q) => q.slot === slot))
     .map(({ slot }) => ({ slot, label: title(slot), places: [] }))

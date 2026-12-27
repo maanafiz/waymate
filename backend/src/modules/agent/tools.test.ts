@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { NoRouteError } from '../../core/errors.js'
 import type { TripDraft } from '../../shared/tripDraft.js'
-import { call, does, fakePlaces, fakeRoutes, place, says, scriptedLlm, testAgent } from './agent.fake.js'
+import { distanceM } from '../../shared/geo.js'
+import { call, does, fakePlaces, fakeRoutes, HOME, place, says, scriptedLlm, testAgent } from './agent.fake.js'
 
 const { distanceM: _distance, wheelchairParking: _parking, ...mall } = place('g-mall', 'Avalon Mall')
 const { distanceM: _d, wheelchairParking: _p, ...irving } = place('g-irving', 'Irving')
@@ -234,4 +235,23 @@ it('saves the time the person said, not another one', async () => {
   await chat('Gas station: Irving · Time: 11:30 pm')
   assert.match(JSON.stringify(requests[1].messages.at(-1)), /Their message says 11:30 PM. Send that./)
   assert.equal(state.draft?.arriveBy, '2026-12-25T03:00:00.000Z')
+})
+
+it("shows how far each choice is from the trip's start, or from the person when there is none", async () => {
+  const { distanceM: _far, wheelchairParking: _none, ...signal } = place('g-signal', 'Signal Hill', 47.57, -52.6818)
+  const cases = [
+    { label: 'location off, start named', slot: 'destination', start: signal, locationOff: true, from: signal },
+    { label: 'location on, another start', slot: 'destination', start: signal, from: signal },
+    { label: 'location on, no start', slot: 'destination', from: HOME },
+    { label: 'choosing the start, location on', slot: 'start', start: signal, from: HOME },
+    { label: 'choosing the start, location off', slot: 'start', locationOff: true, from: undefined },
+  ]
+  for (const { label, slot, start, locationOff, from } of cases) {
+    const { llm } = scriptedLlm(does(search('cafe', slot)), says('Which one?'))
+    const { chat } = testAgent({ llm, places: fakePlaces(() => cafes).provider, draft: start && { start, stops: [] } })
+    const card = (await chat('a cafe', locationOff ? { location: undefined } : {})).parts[1]
+    assert.ok(card.type === 'place-choices', label)
+    const asked = card.questions.find((q) => q.slot === slot)
+    assert.deepEqual(asked?.places.map((p) => p.distanceM), cafes.map((p) => (from ? Math.round(distanceM(from, p)) : null)), label)
+  }
 })
