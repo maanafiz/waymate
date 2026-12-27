@@ -35,7 +35,7 @@ The details are in [How I built the advanced capabilities](#how-i-built-the-adva
 | --- | --- | --- |
 | **Ambiguous request** | Mate shows the choices to tap | Done |
 | **Untrusted place content** | Place names are treated as data | Done |
-| **Provider or model outage** | Backup form | Done |
+| **Provider or model outage** | Address entry fallback | Done |
 | **Constraint conflict** | Shows how late you'd be | Partly |
 | **Mid-trip change** | Adds a stop and keeps the deadline | Partly: only before you press Start |
 | **Disruption** | Finds a new route when you go off route | Partly: no road closures |
@@ -87,6 +87,23 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 ## AI coding tools
 
 I used one AI tool: Claude (Anthropic), in Claude's desktop app. It wrote the code, tests and docs, ran tasks in parallel in separate git worktrees, reviewed code, and was my sounding board for planning.
+
+## Product demo
+
+| Part | What I show |
+| --- | --- |
+| **Core journey** | A gas station with and without GPS, an unclear mall, three addresses in one message, a place that doesn't exist, and the brief's own request |
+| **Advanced AI capabilities** | A, I and part of J |
+| **Architecture** | A React web app, one Express API, PostgreSQL, Google Maps and an AI model. The diagram is in [`ARCHITECTURE.md`](ARCHITECTURE.md#2-architecture-at-a-glance) |
+| **Key engineering decisions** | The AI chooses and the code decides. The trip lives in the database, not in the chat. Only the driver can press Start. The agent went from 6 tools to 2 |
+
+## Reflection
+
+| | |
+| --- | --- |
+| **Enjoyable** | Making the agent simpler |
+| **Challenging** | Getting the AI to ask instead of guess |
+| **Learned** | Real chats show bugs that passing tests miss. [`ARCHITECTURE.md`](ARCHITECTURE.md#11-what-i-learned) has the examples |
 
 ## How to run it
 
