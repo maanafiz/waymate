@@ -9,7 +9,7 @@ export interface ChatPlace {
   lng: number
 }
 
-/** A place offered to choose from. `distanceM` is straight-line from the person, or null without a location. */
+/** A place offered to choose from. `distanceM` is straight-line from the trip's start, or from the person when it has none. Null when neither is known. */
 export interface PlaceChoice extends ChatPlace {
   distanceM: number | null
 }
