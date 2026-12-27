@@ -2,7 +2,7 @@
 
 Waymate is a navigation app you plan by chatting. You tell Mate, the app's trip planner, where you want to go. Mate finds the places, works out the drive times and tells you whether you will arrive on time. When the plan looks right, you press Start and drive with turn-by-turn directions on a full-screen map.
 
-Live demo: https://waymate.vercel.app
+Live demo: https://waymate-kappa.vercel.app (Mate runs on GPT-6 Luna there)
 
 ## Features
 
@@ -38,7 +38,7 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 **Examples of my design decisions**
 
 - **Deterministic logic lives in code, not in the prompt.** My standing rule: no decision logic in the system prompt or tool descriptions. Anything with one correct answer is implemented in the TypeScript tools and unit-tested. That covers the default start (current location), "leave now", reading dates and times, arrive-by checks, which area to search, distance and closed-place filtering, retries, and when the trip card shows. The model only picks the next tool call, and the server checks its arguments with zod schemas before running it.
-- **The trip draft lives in the existing `trips` table.** I rejected a separate `trip_drafts` table. The trip Mate is planning is a `trips` row with `status = 'draft'`, with the plan in a `draft` jsonb column, one per conversation. Started trips are read through the `live_trips` view, and `POST /api/trips/:id/start` promotes the draft. Trip state has one table and one repository.
+- **The trip draft lives in the existing `trips` table.** I rejected a separate `trip_drafts` table. The trip Mate is planning is a `trips` row with `status = 'draft'`, with the plan in a `draft` jsonb column, one per conversation. Started trips are read through the `live_trips` view, and `POST /api/trips/:id/start` saves a new trip and leaves the draft, so the chat can still change its plan. Arriving deletes the draft. Trip state has one table and one repository.
 - **Fewer tools.** I had the agent rebuilt from four tools to two, because the tool descriptions had grown too long to explain. The AI now reads under a third of the words it read before (411 instead of 1,326), because the result of each tool says what to do next. [`ARCHITECTURE.md`](ARCHITECTURE.md#how-the-tools-got-simpler) tells the story, and [what I learned](ARCHITECTURE.md#11-what-i-learned) lists the bugs behind it, with their fixes and eval scores.
 - **No hidden patches.** I turned down a "safety net" that would have filled in the AI's missing answers in code, because it hid the problem instead of fixing it. The fix was to take the card away from the AI completely: code now builds every card, so the AI can't forget one.
 - **One branch per task.** Every task runs on its own branch and git worktree, merges into `develop` when done, and goes live only when I say so.

@@ -9,6 +9,8 @@ import type { Match, Turn } from '../turn.js'
 import { defineTool } from './defineTool.js'
 
 const NEAR_M = 50_000
+/** Where a start is searched when their location is off. With no point, Google searches around our server. */
+const ST_JOHNS = { lat: 47.5615, lng: -52.7126 }
 const HERE = /^(here|(my )?(current )?location)$/i
 /** Only the person knows where these are: the map service would find some shop. Once the app can save places, look them up here. */
 const PERSONAL = /^(my |.+['’]s )?(home|house|place|work|office)$/i
@@ -63,10 +65,10 @@ async function look(query: string, slot: PlaceSlot, turn: Turn): Promise<{ found
     if (onTheWay.length) return { found: onTheWay, far: false }
   }
 
-  const centre = slot === 'start' ? turn.location : (trip.start ?? turn.location)
-  if (!centre && slot !== 'start') throw new Refused('Nowhere to search around: their location is off and there is no start. Ask where they start.')
+  const centre = slot === 'start' ? (turn.location ?? ST_JOHNS) : (trip.start ?? turn.location)
+  if (!centre) throw new Refused('Nowhere to search around: their location is off and there is no start. Ask where they start.')
   const found = await turn.maps.search(query, centre)
-  const near = centre ? found.filter((p) => distanceM(centre, p) <= NEAR_M) : found
+  const near = found.filter((p) => distanceM(centre, p) <= NEAR_M)
   return near.length ? { found: near, far: false } : { found, far: true }
 }
 

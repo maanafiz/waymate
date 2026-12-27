@@ -824,6 +824,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Nothing expires by itself | Chats and drafts stay until the driver deletes them |
 | A plan for another day | It is lost when the page reloads, and Start always means now |
 | Google picks the order | A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
+| Changing a trip after arriving | The plan is gone by then, but the chat text is not, so Mate may say the rest is unchanged when it isn't |
 | Two choices, one answered | Code forgets the open one after a message, so Mate has to notice it in the chat |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
 | No live traffic by default | `ROUTE_TRAFFIC` turns it on, but those routes cost more |
@@ -899,6 +900,7 @@ I went back over the chats, bugs and fixes from rebuilding Mate on December 24 a
 | --- | --- | --- | --- |
 | "Which fuel station?" showed twice | The `reply` tool had one field for the words and another for the question | Only the words ask. The card shows a label and the choices | |
 | Avalon Mall was offered under the gas station question | The AI had to say which question each place belongs to, which code already knew | Code builds the card from its own searches | |
+| "Village Mall instead", after a trip was started and ended early | Start used up the chat's plan, but its stops were still in the chat text. Mate saved only the new mall and said "everything else unchanged" | Start saves a new trip and the chat keeps its plan. Arriving deletes the plan | Tests only, no eval: it takes a chat of several messages |
 | Mate could send words or the trip card, never both | Two tools could end a turn | The words end the turn, and code adds the card | 6 of agent-7's 7 wrong answers |
 
 **6. A rule built from one example.** It fixes that chat and breaks on the next one.
@@ -1075,7 +1077,7 @@ flowchart TD
 | The start is where they are? | "Current location" or "here" as the start needs no search when<br/>their location is on. The app already starts there |
 | A place only they know? | "Home", "my office", "mom's house" and the like never go to<br/>Google, which would find some shop. Once "home" is the start or<br/>the destination, no other search can take that spot in the same<br/>message. When the app can save places, code will look them up<br/>here |
 | Start and destination clear? | Stops are found along the route, so these must be clear first.<br/>In one round, code runs those searches first and the searches<br/>for stops last |
-| Which centre? | The trip's start, or the driver when no start is set. A search<br/>for the start itself looks around the driver, or everywhere when<br/>their location is off |
+| Which centre? | The trip's start, or the driver when no start is set. A search<br/>for the start itself looks around the driver, or around<br/>St. John's when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones.<br/>When there are none, it keeps the far ones and Mate asks first |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
 | How clear is it? | Clear when there is one place, or when only the first one has<br/>exactly the name they said. "Avalon Mall" is clear. "Gas<br/>station" is not, so the driver picks |
