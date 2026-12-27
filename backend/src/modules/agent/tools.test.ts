@@ -12,10 +12,10 @@ const search = (query: string, slot: string, extra = {}) => call('search_places'
 const update = (args: object) => call('update_trip', args)
 
 /** Runs one turn. Returns the trip after it and what the model got back for every call, in order. */
-async function turn(rounds: ReturnType<typeof does>[], { draft, find = () => [], ...rest }: { draft?: TripDraft; find?: Parameters<typeof fakePlaces>[0]; routes?: ReturnType<typeof fakeRoutes> } = {}) {
+async function turn(rounds: ReturnType<typeof does>[], { draft, find = () => [], locationOff, ...rest }: { draft?: TripDraft; find?: Parameters<typeof fakePlaces>[0]; routes?: ReturnType<typeof fakeRoutes>; locationOff?: boolean } = {}) {
   const { llm, requests } = scriptedLlm(...rounds, says('Done.'))
   const { chat, state } = testAgent({ llm, places: fakePlaces(find).provider, draft, ...rest })
-  await chat('go')
+  await chat('go', locationOff ? { location: undefined } : {})
   const outputs = requests.at(-1)!.messages.flatMap((m) => (m.role === 'tool' ? m.results.map((r) => JSON.parse(JSON.stringify(r.output))) : []))
   return { draft: state.draft, outputs }
 }
@@ -94,6 +94,14 @@ it('says what to do with a search, and never sends "home" to the map service', a
   const { outputs } = await turn([does(...queries.map((q) => search(q, 'destination')))], { find: (text) => found[text] })
   const expected = [[/^Save it/, 1], [/Ask which one/, 2], [/Ask which one/, 2], [/within 50 km/, 1], [/^Save it/, 1], [/^Nothing was found/, 0], [/only they know/, 0], [/only they know/, 0]] as const
   expected.forEach(([next, count], i) => (assert.match(outputs[i].next, next, queries[i]), assert.equal(outputs[i].places.length, count, queries[i])))
+})
+
+it('asks before starting far from St. John\'s when their location is off', async () => {
+  const start = (found: (typeof cafes)[0]) => turn([does(search('36 Ridge Road', 'start')), does(update({ startId: 'p1' }))], { find: () => [found], locationOff: true })
+  const far = await start(place('g-dc', '36 Ridge Rd SE', 38.88, -76.95))
+  assert.match(far.outputs[0].next, /within 50 km/)
+  assert.equal(far.draft, undefined)
+  assert.equal((await start(place('g-ridge', '36 Ridge Road'))).draft?.start?.placeId, 'g-ridge')
 })
 
 it('lets no other place become the destination once they named home', async () => {

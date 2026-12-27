@@ -752,7 +752,7 @@ flowchart TD
 | The start is where they are? | "Current location" or "here" as the start needs no search when their location is on. The app already starts there |
 | A place only they know? | "Home", "my office", "mom's house" and the like never go to Google, which would find some shop. Once "home" is the start or the destination, no other search can take that spot in the same message. When the app can save places, code will look them up here |
 | Start and destination clear? | Stops are found along the route, so these must be clear first. In one round, code runs those searches first and the searches for stops last |
-| Which centre? | The trip's start, or the person when no start is set. A search for the start itself looks around the person, or everywhere when their location is off |
+| Which centre? | The trip's start, or the person when no start is set. A search for the start itself looks around the person, or around St. John's when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones. When there are none, it keeps the far ones and Mate asks first |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
 | How clear is it? | Clear when there is one place, or when only the first one has exactly the name they said. "Avalon Mall" is clear. "Gas station" is not, so the person picks |
