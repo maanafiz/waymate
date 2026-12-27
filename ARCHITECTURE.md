@@ -785,7 +785,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 298 automated tests pass: 170 backend and 128 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 300 automated tests pass: 170 backend and 130 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 

@@ -147,6 +147,7 @@ function App() {
           onClose={close}
           service={tripService}
           onPreview={session.setRoute}
+          onCleared={() => session.setRoute(null)}
           onStartTrip={session.startTrip}
           onFallback={openAddTrip}
         />
