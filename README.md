@@ -37,7 +37,7 @@ The details are in [How I built the advanced capabilities](#how-i-built-the-adva
 | **Untrusted place content** | Place names are treated as data | Done |
 | **Provider or model outage** | Address entry fallback | Done |
 | **Constraint conflict** | Shows how late you'd be | Partly |
-| **Mid-trip change** | Adds a stop and keeps the deadline | Partly: only before you press Start |
+| **Mid-trip change** | Adds a stop and keeps the deadline | Done |
 | **Disruption** | Finds a new route when you go off route | Partly: no road closures |
 | **Personalization** | None | Not built |
 
