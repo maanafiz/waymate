@@ -43,3 +43,31 @@ describe("MateChat: Start over", () => {
     expect(onCleared).not.toHaveBeenCalled()
   })
 })
+
+describe("MateChat: the message box", () => {
+  function box(draft: string) {
+    const submit = vi.fn((e: { preventDefault(): void }) => e.preventDefault())
+    const chat = { agent: { greeting: "Hello", examples: [] }, messages: [], draft, pending: false, steps: [], error: null, submit } as unknown as Chat
+    render(<MateChat chat={chat} onClose={vi.fn()} service={{} as TripService} />)
+    return { submit, input: screen.getByRole("textbox", { name: "Message Mate" }) }
+  }
+
+  it("sends on Enter, without adding a line", () => {
+    const { submit, input } = box("Avalon Mall")
+    expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false)
+    expect(submit).toHaveBeenCalledOnce()
+  })
+
+  it("adds a line on Shift+Enter, without sending", () => {
+    const { submit, input } = box("Avalon Mall\nstop for gas")
+    expect(fireEvent.keyDown(input, { key: "Enter", shiftKey: true })).toBe(true)
+    expect(submit).not.toHaveBeenCalled()
+    expect(input).toHaveProperty("value", "Avalon Mall\nstop for gas")
+  })
+
+  it("does not send while Enter picks a keyboard suggestion", () => {
+    const { submit, input } = box("আভালন")
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true })
+    expect(submit).not.toHaveBeenCalled()
+  })
+})

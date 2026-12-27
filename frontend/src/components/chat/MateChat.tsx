@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { RouteIcon, SendIcon, SquareIcon } from "lucide-react";
 
 import { toast } from "sonner";
@@ -50,6 +50,7 @@ export function MateChat({ chat, onClose, service, onPreview, onCleared, onStart
   } = chat;
   const bottomRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const { overflows, hit } = useScrollEnd(contentRef, messages);
 
   const talked = messages.length > 0;
@@ -58,6 +59,21 @@ export function MateChat({ chat, onClose, service, onPreview, onCleared, onStart
     // An empty chat stays at the top, so the greeting is seen first.
     if (talked) bottomRef.current?.scrollIntoView({ block: "end" });
   }, [talked, messages, pending, error, overflows]);
+
+  // The message box grows with its text. Its max height makes it scroll after 5 lines.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight}px`;
+  }, [draft]);
+
+  /** Enter sends and Shift+Enter adds a line. While a keyboard suggestion is open, Enter only picks it. */
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
+  }
 
   async function startOver() {
     try {
@@ -76,14 +92,17 @@ export function MateChat({ chat, onClose, service, onPreview, onCleared, onStart
       onClose={onClose}
       footer={
         <div className="space-y-2">
-          <form onSubmit={onSubmit} className="flex items-center gap-2">
-            <input
+          <form onSubmit={onSubmit} className="flex items-end gap-2">
+            <textarea
+              ref={boxRef}
+              rows={1}
               value={draft}
               maxLength={MAX_MESSAGE}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKeyDown}
               placeholder="Message Mate…"
               aria-label="Message Mate"
-              className="h-9 min-w-0 flex-1 rounded-full bg-background px-3 type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="max-h-[calc(5lh+14px)] min-h-9 min-w-0 flex-1 resize-none rounded-[18px] bg-background px-3 py-[7px] type-input ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {/* Keys keep these two separate elements, so a tap on Stop can never submit the form. */}
             {pending ? (
