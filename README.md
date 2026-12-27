@@ -2,7 +2,7 @@
 
 Waymate is a navigation app you plan by chatting. You tell Mate, the app's trip planner, where you want to go. Mate finds the places, works out the drive times and tells you whether you will arrive on time. When the plan looks right, you press Start and drive with turn-by-turn directions on a full-screen map.
 
-Live demo: https://waymate.vercel.app
+Live demo: https://waymate-kappa.vercel.app (Mate runs on GPT-6 Luna there)
 
 ## Features
 
