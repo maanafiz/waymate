@@ -25,13 +25,15 @@ interface MateChatProps {
   service: TripService;
   /** Called once when a suggested plan's route is found, so the map can show it. */
   onPreview?: (route: Route) => void;
+  /** Called once "Start over" has deleted the chat, so the map can drop its route too. */
+  onCleared?: () => void;
   /** Called when the user taps Start trip on a plan. */
   onStartTrip?: (route: Route, from: RoutePoint | null, tripId?: string) => void;
   /** Called when the user gives up on a failed turn and opens the form instead. */
   onFallback?: (failure: ChatFailure) => void;
 }
 
-export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFallback }: MateChatProps) {
+export function MateChat({ chat, onClose, service, onPreview, onCleared, onStartTrip, onFallback }: MateChatProps) {
   const {
     agent,
     messages,
@@ -62,7 +64,9 @@ export function MateChat({ chat, onClose, service, onPreview, onStartTrip, onFal
       await clear();
     } catch {
       toast.error("Couldn't start over. Try again.");
+      return;
     }
+    onCleared?.();
   }
 
   return (
