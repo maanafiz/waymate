@@ -19,6 +19,8 @@ import { tripPlaces, type Turn } from './turn.js'
 /** How many earlier messages the model sees. */
 const HISTORY_LIMIT = 10
 const TURN_MS = 25_000
+/** How people ask for the closest place. */
+const NEAREST = /\b(near(by|er|est)?|close(r|st|by)?)\b/i
 
 interface ChatOptions {
   signal?: AbortSignal
@@ -70,6 +72,8 @@ export function createAgentService({
         location,
         clock: now,
         heard: timesIn(message, now),
+        // Their last message counts too: Mate may have asked where they start before it could search.
+        wantsNearest: [message, history.filter((m) => m.role === 'user').at(-1)?.content ?? ''].some((said) => NEAREST.test(said)),
         signal: turnSignal,
         maps: createMaps(placeProvider, routeProvider, turnSignal),
         places: createPlaceRegistry([...tripPlaces(trip), ...picked.map((p) => p.place), ...request.places]),

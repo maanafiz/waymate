@@ -135,10 +135,10 @@ it('says so when they want something the app cannot check or do', async () => {
 it('looks for the nearest one only when asked, and still along the route for a stop', async () => {
   // They start at 47.56, -52.71. Google lists the one further away first.
   const stations = [place('g-far', 'Far Gas', 47.6), place('g-near', 'Near Gas', 47.561)]
-  const run = async (args: ReturnType<typeof search>, draft?: TripDraft) => {
+  const run = async (args: ReturnType<typeof search>, draft?: TripDraft, message = 'nearest gas station') => {
     const { provider, searches } = fakePlaces(() => stations)
     const { llm } = scriptedLlm(does(args), says('Which one?'))
-    const { parts } = await testAgent({ llm, places: provider, draft }).chat('gas')
+    const { parts } = await testAgent({ llm, places: provider, draft }).chat(message)
     const card = parts.at(-1)!
     assert.ok(card.type === 'place-choices')
     return { searches, names: card.questions[0].places.map((p) => p.name) }
@@ -148,6 +148,20 @@ it('looks for the nearest one only when asked, and still along the route for a s
   const trip = { destination: mall, stops: [] }
   assert.deepEqual(await run(search('gas station', 'stop', { nearest: true }), trip), { searches: [{ text: 'gas station', where: 'route' }], names: ['Near Gas', 'Far Gas'] })
   assert.deepEqual((await run(search('gas station', 'stop'), trip)).names, ['Far Gas', 'Near Gas'])
+  // The model asks for the nearest on its own.
+  for (const message of ['take me to a gas station', 'gas station before the store closes']) {
+    assert.deepEqual((await run(search('gas station', 'destination', { nearest: true }), undefined, message)).searches, [{ text: 'gas station', where: 'around' }], message)
+    assert.deepEqual((await run(search('gas station', 'stop', { nearest: true }), trip, message)).names, ['Far Gas', 'Near Gas'], message)
+  }
+})
+
+it('remembers that they asked for the nearest while Mate asked where they start, but no longer than that', async () => {
+  const { provider, searches } = fakePlaces(() => cafes)
+  const nearest = does(search('cafe', 'destination', { nearest: true }))
+  const { llm } = scriptedLlm(says('Where do you start?'), nearest, says('Which one?'), nearest, says('Which one?'))
+  const { chat } = testAgent({ llm, places: provider })
+  for (const message of ['take me to the closest cafe', 'I am at City Hall', 'show me cafes again']) await chat(message)
+  assert.deepEqual(searches, [{ text: 'cafe', where: 'around', nearest: true }, { text: 'cafe', where: 'around' }])
 })
 
 it('asks where they start when they want the nearest one and their location is off', async () => {

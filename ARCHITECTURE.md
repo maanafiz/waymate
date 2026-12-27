@@ -786,7 +786,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 310 automated tests pass: 177 backend and 133 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 311 automated tests pass: 178 backend and 133 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
@@ -1082,7 +1082,7 @@ flowchart TD
 | Which centre? | The trip's start, or the driver when no start is set. A search<br/>for the start itself looks around the driver, or around<br/>St. John's when their location is off |
 | Any within 50 km? | Google also returns places far away. Code keeps the near ones.<br/>When there are none, it keeps the far ones and Mate asks first |
 | Accessible parking | Only when they ask: keeps the places Google confirms have it |
-| The nearest one | Only when they ask: Google lists the closest first. A stop is still<br/>looked for along the route, and code puts the closest first. The<br/>distance is a straight line, so the driver still picks |
+| The nearest one | Only when they ask, and code checks that they<br/>wrote a word like "nearest" or "closest", now or in<br/>the message before: Google lists the closest first. A stop is still<br/>looked for along the route, and code puts the closest first. The<br/>distance is a straight line, so the driver still picks |
 | How clear is it? | Clear when there is one place, or when only the first one has<br/>exactly the name they said. "Avalon Mall" is clear. "Gas<br/>station" is not, so the driver picks |
 
 </div>
