@@ -18,7 +18,7 @@ export const tripDraft = z.object({
   destination: draftPlace.optional(),
   /** `minutes` is set only when the person said how long. */
   stops: z.array(draftPlace.extend({ minutes: stopMinutes.optional() })).max(8),
-  /** Unset: they leave now. */
+  /** Unset: they leave now, or in time for `arriveBy`. */
   leaveAt: z.iso.datetime().optional(),
   arriveBy: z.iso.datetime().optional(),
 })

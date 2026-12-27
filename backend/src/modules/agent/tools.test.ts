@@ -150,6 +150,52 @@ it('works out when the trip arrives, and how early or late that is', async () =>
   assert.equal((await plan({ leaveAt: '11:50 pm' })).drive.arrives, 'Fri, Dec 25, 12:25 AM')
 })
 
+it('lets the latest message set the time: a new one replaces the other, and both in one message stay', async () => {
+  // It is 2:05 pm. Saved times are UTC: 4:30 pm is 20:00.
+  const [at3, at430, at5] = ['2026-12-24T18:30:00.000Z', '2026-12-24T20:00:00.000Z', '2026-12-24T20:30:00.000Z']
+  const cases: { message: string; saved: Partial<TripDraft>; calls: object[]; leaveAt?: string; arriveBy?: string; says?: RegExp }[] = [
+    { message: 'I want to leave now', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now' }], says: /arriveBy 4:30 PM: no longer in the trip/ },
+    { message: 'I want to leave now', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now', arriveBy: '4:30 pm' }] },
+    { message: 'let us go', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now' }, { arriveBy: '4:30 pm' }] },
+    { message: 'just leave now', saved: { arriveBy: '2026-12-24T16:30:00.000Z' }, calls: [{ leaveAt: 'now' }] },
+    { message: 'get me there ASAP', saved: { leaveAt: at3 }, calls: [{ arriveBy: 'ASAP' }] },
+    { message: 'leave at 3 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: '3 pm' }], leaveAt: at3 },
+    { message: 'be there by 5 pm', saved: { leaveAt: at3 }, calls: [{ arriveBy: '5 pm' }], arriveBy: at5, says: /leaveAt 3:00 PM: no longer in the trip/ },
+    { message: 'leave at 3 pm and be there by 4:30 pm', saved: {}, calls: [{ leaveAt: '3 pm', arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave at 3 pm and be there by 4:30 pm', saved: {}, calls: [{ leaveAt: '3 pm' }, { arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave at 3 pm, still there by 4:30 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: '3 pm', arriveBy: '4:30 pm' }], leaveAt: at3, arriveBy: at430 },
+    { message: 'leave now and be there by 5 pm', saved: { arriveBy: at430 }, calls: [{ leaveAt: 'now', arriveBy: '5 pm' }], arriveBy: at5 },
+    { message: 'stop for gas', saved: { arriveBy: at430 }, calls: [{ arriveBy: '4:30 pm', stops: [] }], arriveBy: at430 },
+  ]
+  for (const { message, saved, calls, leaveAt, arriveBy, says: told } of cases) {
+    const { llm, requests } = scriptedLlm(...calls.map((c) => does(update(c))), says('Done.'))
+    const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [], ...saved } })
+    const { parts } = await chat(message)
+    const label = `${message} ${JSON.stringify(calls)}`
+    assert.deepEqual([state.draft?.leaveAt, state.draft?.arriveBy], [leaveAt, arriveBy], label)
+    assert.equal(parts[1]?.type, 'trip-plan', label)
+    if (told) assert.match(JSON.stringify(requests.at(-1)!.messages.at(-1)), told, label)
+  }
+})
+
+it('leaves now when they say so: the card no longer waits for the old deadline', async () => {
+  // The chat of 2026-12-27: 20 minutes of driving and a 15 minute stop, from 2:05 pm.
+  const { llm } = scriptedLlm(does(update({ leaveAt: 'now' })), says('Leaving now.'))
+  const { chat } = testAgent({ llm, draft: { destination: mall, stops: [irving], arriveBy: '2026-12-24T20:00:00.000Z' } })
+  const card = (await chat('I want to leave now')).parts[1]
+  assert.ok(card.type === 'trip-plan')
+  assert.equal(card.departAt, undefined)
+  assert.equal(card.request.arriveBy, undefined)
+  assert.deepEqual(card.arrival, { at: '2026-12-24T18:10:00.000Z', stopMinutes: 15 })
+})
+
+it('does not let the model drop a deadline this message gave by leaving now', async () => {
+  const { llm } = scriptedLlm(does(update({ arriveBy: '1 pm' })), does(update({ leaveAt: 'now' })), says('Done.'))
+  const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [] } })
+  await chat('arrive before 1 pm')
+  assert.equal(state.draft?.arriveBy, '2026-12-24T16:30:00.000Z')
+})
+
 it('asks about a time that has passed, even when the model drops it, moves it or forgets', async () => {
   const { llm, requests } = scriptedLlm(does(update({ arriveBy: '1 pm' })), does(update({ arriveBy: null }), update({ arriveBy: 'tomorrow at 1 pm' })), says('Done.'))
   const { chat, state } = testAgent({ llm, draft: { destination: mall, stops: [] } })

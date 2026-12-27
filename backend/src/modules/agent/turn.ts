@@ -36,6 +36,8 @@ export interface Turn {
   /** Tells the person what Mate is doing. */
   status(text: string): void
 
+  /** As it was when the message came in. */
+  readonly savedTrip: TripDraft
   /** As changed so far. Saved only when the turn succeeds. */
   trip: TripDraft
   plan?: TripPlan
@@ -43,6 +45,8 @@ export interface Turn {
   unclearTimes: { leaveAt?: string; arriveBy?: string }
   /** Times from this message that have passed or cannot be read. Only the person can take them back. */
   readonly mustAsk: Set<'leaveAt' | 'arriveBy'>
+  /** Times this message gave. One of them replaces the other time of the saved trip; both together are kept. */
+  readonly givenTimes: Set<'leaveAt' | 'arriveBy'>
   /** The latest search for the start and the destination, and every search for a stop. A place they tapped counts as a search with one match. */
   searches: Map<string, Search>
   /** They asked for something code cannot check or do, like a quiet place. */

@@ -273,7 +273,7 @@ flowchart LR
   class Tool tool
 ```
 
-**What code tells the model.** These are 4 of the 18 results. Appendix A has [all of them](#all-update_trip-results) and the [input fields](#update_trip-input).
+**What code tells the model.** These are 4 of the 19 results. Appendix A has [all of them](#all-update_trip-results) and the [input fields](#update_trip-input).
 
 <div align="center">
 
@@ -625,6 +625,7 @@ Questions with one right answer never reach the prompt:
 | --- | --- |
 | No start named? | The trip starts where they are |
 | No time given? | They leave now |
+| A new time after an old one? | The latest message wins. "Leave now" ends the old deadline, and a new deadline ends the old time to leave. Both stay when one message gives both |
 | "By 3" or "tomorrow at 9 am"? | Reads it as one exact moment. A time that has passed or isn't exact is asked again |
 | Where to search? | Stops along the route, anything else around the start |
 | Is that the time they said? | Compares it with the exact times in their message, and refuses another one |
@@ -785,7 +786,7 @@ Tests check what the code does with the model's choices. The eval scores the cho
 | Eval | 19 cases of one message each, 5 runs a case. It checks the card, the saved trip and the tool calls, and fails any clock time Mate was not given |
 | Import rules | 9 rules on which code may import which, with no violations |
 
-All 300 automated tests pass: 170 backend and 130 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
+All 303 automated tests pass: 173 backend and 130 frontend. **There are no browser end-to-end tests.** The closest is a scripted conversation in `agent.test.ts`, from a choice to a tap, a stop and the trip card.
 
 **Eval scores.** The last row is the agent as it is now. The last column leaves out runs that ended in a provider error, such as a rate limit:
 
@@ -1124,6 +1125,7 @@ Besides what the example shows, the result can hold `leaveAt`, and `drive` can h
 | A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it`<br/>`like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
 | The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p2, p3: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
 | A place is gone since the last save | `p1: no longer in the trip. Say so.` |
+| A new time replaced the saved one | `arriveBy 4:30 PM: no longer in the trip, because they gave a new`<br/>`time. Say so.` |
 | They would be late | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
 | A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
 | They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |

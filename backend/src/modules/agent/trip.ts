@@ -50,12 +50,14 @@ export async function planTrip(turn: Turn, before = turn.trip, notChosen: string
   const dropped = tripPlaces(before).filter((p) => !isInTrip(p, trip)).map((p) => places.add(p))
   const toChoose = [...turn.searches.values()].filter((s) => s.match === 'several' && !s.places.some((p) => isInTrip(p, trip)))
   const open = [...new Set([...notChosen, ...toChoose.flatMap((s) => s.places.map((p) => places.add(p)))])]
+  const replaced = (['leaveAt', 'arriveBy'] as const).filter((key) => turn.savedTrip[key] && !trip[key] && turn.givenTimes.size && !turn.givenTimes.has(key))
   const guessed = stops.filter((s) => s.isEstimate && !before.stops.some((b) => b.placeId === s.placeId)).map((s) => places.add(s))
   const late = !needs.length && times?.arrival.lateMinutes
   const next = [
     ...needs.map((n) => n.ask),
     ...(open.length ? [`${open.join(', ')}: not saved, because the person has not chosen yet. The app shows them. Ask which one, and do not list them.`] : []),
     ...(dropped.length ? [`${dropped.join(', ')}: no longer in the trip. Say so.`] : []),
+    ...replaced.map((key) => `${key} ${timeLabel(Date.parse(turn.savedTrip[key]!), clock)}: no longer in the trip, because they gave a new time. Say so.`),
     ...(late ? [`They would be ${late} minutes late. Say so, and ask what they want to change.`] : []),
     ...(guessed.length ? [`${guessed.join(', ')}: ${STOP_MINUTES} minutes each is a guess. Say it, and ask if that is right.`] : []),
     ...(turn.otherWishes ? [CANNOT] : []),

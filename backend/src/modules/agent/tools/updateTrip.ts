@@ -65,7 +65,11 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
       turn.unclearTimes[key] = moment === null ? said! : undefined
       // Leaving now is no time at all: a saved "now" would have passed a minute later.
       if (moment !== null) next[key] = moment === turn.clock.now ? undefined : new Date(moment).toISOString()
+      // A saved time that the AI only sends back is not a new one, unless the person said it again.
+      if (said !== null && moment !== null && (!next[key] || next[key] !== turn.savedTrip[key] || turn.heard.includes(moment))) turn.givenTimes.add(key)
     }
+    // The latest message wins: "leave now" ends the old deadline, and a new deadline ends the old time to leave.
+    if (turn.givenTimes.size === 1) next[turn.givenTimes.has('leaveAt') ? 'arriveBy' : 'leaveAt'] = undefined
 
     turn.trip = next
     const plan = await planTrip(turn, before, notChosen)
