@@ -33,6 +33,8 @@ export interface Turn {
   readonly places: PlaceRegistry
   /** The exact times code found in the person's message. */
   readonly heard: number[]
+  /** They asked for the nearest place, in this message or the one before. */
+  readonly wantsNearest: boolean
   /** Tells the person what Mate is doing. */
   status(text: string): void
 
