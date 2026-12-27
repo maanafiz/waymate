@@ -47,7 +47,7 @@ I led this project as the architect, and Claude wrote the code. Before anything 
 
 - I tested the app by hand, locally and on the live site. When something failed, I traced it in the database's run log. That's how I found the AI promising cards it never showed and the missing Cape Spear results.
 - I ran the eval on Gemini and GPT from my own machine, compared the models, and picked one. After the agent was rebuilt with two tools, I ran it again on Gemini, fixed the four cases that went wrong, and re-ran those. Then I ran all 19 cases once on GPT.
-- The 293 automated tests (165 backend, 128 frontend) run before every merge.
+- The 294 automated tests (166 backend, 128 frontend) run before every merge.
 
 ## AI coding tools
 
