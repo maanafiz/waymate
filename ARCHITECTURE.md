@@ -215,7 +215,7 @@ Zod, a TypeScript library, checks the input of every tool call, and the model ge
 
 Every result guides the model: `next` says what to do when the call worked, and `{"error": "..."}` says what was wrong, or what to do, when it was refused or failed. Code writes both. The model gets no schema for a result, only the JSON. `next` names a place only by its id, because a name from outside could hold orders.
 
-The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. [Appendix A](#appendix-a-the-two-tools-the-answer-and-one-turn) has the input fields, and shows how each tool works inside.
+The examples come from running the code with made-up Google data on one conversation: "Avalon Mall by 5:30, and stop for gas", at 2:05 pm. The driver had already said they start at the University Centre. [Appendix A](#appendix-a-the-two-tools-the-answer-and-one-turn) has the input fields, and shows how each tool works inside.
 
 #### search_places: code chooses where to look
 
@@ -232,7 +232,7 @@ Find real places for one part of the trip. Stops are found along the route.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
 flowchart LR
-  Tool["<b>Tool: search_places</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;query#quot;: #quot;gas station#quot;,<br/>&nbsp;&nbsp;#quot;slot#quot;: #quot;stop#quot;<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;next#quot;: #quot;The app shows these to the person. Ask which one, and do not list them.#quot;,<br/>&nbsp;&nbsp;#quot;places#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p2#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;, #quot;straightLineKm#quot;: 3 },<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p3#quot;, #quot;name#quot;: #quot;Esso#quot;, #quot;address#quot;: #quot;7 Freshwater Rd#quot;, #quot;straightLineKm#quot;: 1.4 }<br/>&nbsp;&nbsp;]<br/>}"]
+  Tool["<b>Tool: search_places</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;query#quot;: #quot;gas station#quot;,<br/>&nbsp;&nbsp;#quot;slot#quot;: #quot;stop#quot;<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;next#quot;: #quot;The app shows these to the person. Ask which one, and do not list them.#quot;,<br/>&nbsp;&nbsp;#quot;places#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p3#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;, #quot;straightLineKm#quot;: 3 },<br/>&nbsp;&nbsp;&nbsp;&nbsp;{ #quot;id#quot;: #quot;p4#quot;, #quot;name#quot;: #quot;Esso#quot;, #quot;address#quot;: #quot;7 Freshwater Rd#quot;, #quot;straightLineKm#quot;: 1.4 }<br/>&nbsp;&nbsp;]<br/>}"]
 
   classDef tool fill:#FFE0B2,stroke:#E65100,color:#4A1C00,text-align:left,font-family:monospace,font-size:16px
   class Tool tool
@@ -267,7 +267,7 @@ Example, a 20 minute stop before the one they have, p2: {"stops":[{"placeId":"p7
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
 flowchart LR
-  Tool["<b>Tool: update_trip</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;placeId#quot;: #quot;p2#quot; }]<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: #quot;where they are#quot;,<br/>&nbsp;&nbsp;#quot;destination#quot;: { #quot;id#quot;: #quot;p1#quot;, #quot;name#quot;: #quot;Avalon Mall#quot; },<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;id#quot;: #quot;p2#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;minutes#quot;: 15, #quot;isEstimate#quot;: true }],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;5:30 PM#quot;,<br/>&nbsp;&nbsp;#quot;drive#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;driveMinutes#quot;: 18, #quot;km#quot;: 7.4, #quot;totalMinutes#quot;: 33,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;arrives#quot;: #quot;5:30 PM#quot;, #quot;leaveBy#quot;: #quot;4:57 PM#quot;<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;next#quot;: [#quot;p2: 15 minutes each is a guess. Say it, and ask if that is right.#quot;]<br/>}"]
+  Tool["<b>Tool: update_trip</b><br/><br/><b>in</b><br/>{<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;placeId#quot;: #quot;p3#quot; }]<br/>}<br/><br/><b>out</b><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: { #quot;id#quot;: #quot;p1#quot;, #quot;name#quot;: #quot;University Centre#quot; },<br/>&nbsp;&nbsp;#quot;destination#quot;: { #quot;id#quot;: #quot;p2#quot;, #quot;name#quot;: #quot;Avalon Mall#quot; },<br/>&nbsp;&nbsp;#quot;stops#quot;: [{ #quot;id#quot;: #quot;p3#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;minutes#quot;: 15, #quot;isEstimate#quot;: true }],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;5:30 PM#quot;,<br/>&nbsp;&nbsp;#quot;drive#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;driveMinutes#quot;: 18, #quot;km#quot;: 7.4, #quot;totalMinutes#quot;: 33,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;arrives#quot;: #quot;5:30 PM#quot;, #quot;leaveBy#quot;: #quot;4:57 PM#quot;<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;next#quot;: [#quot;p3: 15 minutes each is a guess. Say it, and ask if that is right.#quot;]<br/>}"]
 
   classDef tool fill:#FFE0B2,stroke:#E65100,color:#4A1C00,text-align:left,font-family:monospace,font-size:16px
   class Tool tool
@@ -292,7 +292,7 @@ The AI chooses the next step, and my code controls what comes of it, in three wa
 
 In the diagrams, an orange box is a tool call, with what the model sends (in), what my code sends back (out), and `next`. A red box is a call my code blocked, and ✗ marks what was wrong. A grey dashed box is a step where Google or the AI failed. The pink box is the trip after that message, and ✱ marks what changed. The purple box is what the driver sees: Mate's words, and the card my code adds under them.
 
-The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts. In every example the drive takes 18 minutes, and the gas stations are right on the way.
+The outputs are shortened, and Mate's words are examples, because the model writes them fresh each time. [Appendix A](#all-search_places-results) has the full texts. In every example the driver has already said they start at the University Centre, the drive takes 18 minutes, and the gas stations are right on the way.
 
 ### The trip state
 
@@ -301,13 +301,13 @@ The trip state is Mate's memory: the start, the destination, the stops, and when
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
 flowchart LR
-  State["<b>Trip state</b><br/><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…c#quot;, #quot;name#quot;: #quot;City Hall#quot;, #quot;address#quot;: #quot;10 New Gower St#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5605, #quot;lng#quot;: -52.7128<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;destination#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…m#quot;, #quot;name#quot;: #quot;Avalon Mall#quot;, #quot;address#quot;: #quot;48 Kenmount Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5578, #quot;lng#quot;: -52.7391<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;stops#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…a#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.545, #quot;lng#quot;: -52.746, #quot;minutes#quot;: 10<br/>&nbsp;&nbsp;&nbsp;&nbsp;}<br/>&nbsp;&nbsp;],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;2026-12-24T21:00:00.000Z#quot;<br/>}"]
+  State["<b>Trip state</b><br/><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…c#quot;, #quot;name#quot;: #quot;University Centre#quot;, #quot;address#quot;: #quot;1 Arctic Ave#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5739, #quot;lng#quot;: -52.7345<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;destination#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…m#quot;, #quot;name#quot;: #quot;Avalon Mall#quot;, #quot;address#quot;: #quot;48 Kenmount Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5578, #quot;lng#quot;: -52.7391<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;stops#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…a#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.545, #quot;lng#quot;: -52.746, #quot;minutes#quot;: 10<br/>&nbsp;&nbsp;&nbsp;&nbsp;}<br/>&nbsp;&nbsp;],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;2026-12-24T21:00:00.000Z#quot;<br/>}"]
 
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027,text-align:left,font-family:monospace,font-size:16px
   class State data
 ```
 
-Here the driver named City Hall as the start. When they name none, the trip starts from their location, so no start is saved and the examples below say "where they are". `leaveAt` is missing because they gave a time to arrive, so code works out when to leave. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
+The driver named the University Centre as the start. When they name none, no start is saved and the trip starts from their location. `leaveAt` is missing because they gave a time to arrive, so code works out when to leave. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
 
 ### How code guides the AI
 
@@ -320,9 +320,9 @@ Most tools return only data, and the prompt has to explain what to do in every c
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Leave by 5:12 PM to get to<br/>Avalon Mall by 5:30.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -343,9 +343,9 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 5:25 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: arrives 5:43 PM<br/><b>next: 13 minutes late,<br/>ask what to change</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: arrives 5:43 PM<br/><b>next: 13 minutes late,<br/>ask what to change</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'You would arrive at 5:43 PM,<br/>13 minutes late. What do you<br/>want to change?'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -368,7 +368,7 @@ flowchart TB
     direction LR
     T11["<b>Tool: search_places</b><br/><br/>in: Alpha Centurian Mall<br/>out: no places<br/><b>next: nothing was found,<br/>ask for another name</b>"]
     T12["<b>Tool: update_trip</b><br/><br/>in: by 5:30 pm<br/>out: no drive yet<br/><b>next: ask where to go</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'I could not find that mall.<br/>Is there another name,<br/>or an address?'<br/><b>+ Box to type in</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -389,17 +389,17 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30, stop for gas', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: ask which gas station</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p3 Irving, p4 Esso<br/><b>next: ask which one</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: ask which gas station</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Two gas stations are<br/>on your way. Which one?'<br/><b>+ Irving or Esso, to tap</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
   subgraph M2["<b>Then the driver taps Irving</b>"]
     direction LR
-    T21["<b>Tool: update_trip</b><br/><br/>in: stop at p2<br/>out: leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
-    S2["<b>Trip state</b><br/><br/>start: where they are<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
+    T21["<b>Tool: update_trip</b><br/><br/>in: stop at p3<br/>out: leave by 4:57 PM<br/><b>next: 15 minutes is a guess,<br/>ask if it is right</b>"]
+    S2["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/>destination: Avalon Mall<br/><b>stops: Irving (minutes not set) ✱</b><br/>leaveAt: not set<br/>arriveBy: 5:30 PM"]
     V2["<b>Driver sees</b><br/><br/>'I planned 15 minutes at Irving.<br/>Is that right?'<br/><b>+ Trip card</b>"]
     T21 --> S2 --> V2
   end
@@ -426,10 +426,10 @@ The AI can ignore `next`, so my code checks every call before it changes the tri
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
     T12["<b>Tool: update_trip</b><br/><br/>in: <b>p9 ✗</b>, by 5:30 pm<br/>out: blocked<br/><b>error: there is no p9,<br/>use an id you were given</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Leave by 5:12 PM to get to<br/>Avalon Mall by 5:30.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
@@ -452,10 +452,10 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 11:30 pm', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by <b>4:30 pm ✗</b><br/>out: blocked<br/><b>error: their message says<br/>11:30 PM, send that</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 11:30 pm<br/>out: leave by 11:12 PM<br/><b>next: nothing is missing</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 11:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by <b>4:30 pm ✗</b><br/>out: blocked<br/><b>error: their message says<br/>11:30 PM, send that</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p2, by 11:30 pm<br/>out: leave by 11:12 PM<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 11:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Leave by 11:12 PM to get to<br/>Avalon Mall by 11:30 PM.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
@@ -478,10 +478,10 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall, let’s go', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1<br/>out: arrives 2:23 PM<br/><b>next: nothing is missing</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2<br/>out: arrives 2:23 PM<br/><b>next: nothing is missing</b>"]
     T13["<b>Tool: start_trip ✗</b><br/><br/>in: nothing<br/>out: blocked<br/><b>error: there is no tool<br/>with that name</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
     V1["<b>Driver sees</b><br/><br/>'Your trip is ready.<br/>Press Start to go.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
@@ -506,7 +506,7 @@ flowchart TB
     direction LR
     T11["<b>Tool: search_places</b><br/><br/>in: <b>home ✗</b><br/>out: not searched<br/><b>next: ask for that address</b>"]
     T12["<b>Tool: update_trip</b><br/><br/>in: by 5:30 pm<br/>out: no drive yet<br/><b>next: ask where to go</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'What is your<br/>home address?'<br/><b>+ Box to type in</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -546,9 +546,9 @@ flowchart TB
   end
   subgraph M2["<b>What the AI sees. Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Leave by 5:12 PM to get to<br/>Avalon Mall by 5:30.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -577,9 +577,9 @@ If the third try fails too, the tool returns an `error`: "The map service is not
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: drive not known, the map<br/>service is not answering<br/><b>next: nothing is missing</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: drive not known, the map<br/>service is not answering<br/><b>next: nothing is missing</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Avalon Mall is saved, but I<br/>cannot get the drive time now.'<br/><b>+ Could not find a route</b>"]
     T11 --> T12 --> S1 --> V1
   end
@@ -602,10 +602,10 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm<br/>out: leave by 5:12 PM<br/><b>next: nothing is missing</b>"]
     T13["<b>The AI</b><br/><br/>in: the tool results<br/>out: no answer in 10 seconds<br/><b>the turn ends</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/>destination: not set<br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
     V1["<b>Driver sees</b><br/><br/>'Mate could not answer.'<br/><b>+ Try again, or Add Trip with<br/>Avalon Mall filled in</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
@@ -628,7 +628,7 @@ Mate is one agent that calls tools in a loop until it answers. I wrote the loop 
 | Principle | How it works | Example |
 | --- | --- | --- |
 | 1. The AI picks the step, the tools do the work | The model repeats the numbers a tool gives it and never works out its own | It sends "by 3". Code returns the drive, the arrival and when to leave |
-| 2. Every place comes from a tool | The model works with short ids, and code checks each one it sends back | `p2` is Irving. An id nobody gave out is refused |
+| 2. Every place comes from a tool | The model works with short ids, and code checks each one it sends back | `p3` is Irving. An id nobody gave out is refused |
 | 3. The trip lives in the database | The server loads it for every message. The model sees the last 10 messages and no old tool results | If the model loses track, the trip doesn't |
 | 4. One right answer means code | The prompt keeps only judgement calls | See the table below |
 | 5. Only the driver commits | No tool can start a trip | Start on the trip card does it |
@@ -1129,7 +1129,7 @@ These are the input fields, as the model gets them. The tool description and an 
 
 </div>
 
-Besides what the example shows, the result can hold `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinutes`. When Google fails, `drive` says `"not known: the map service is not answering"`.
+When the driver names no start, `start` says `"where they are"`. Besides what the example shows, the result can hold `leaveAt`, and `drive` can hold `lateMinutes` or `spareMinutes`. When Google fails, `drive` says `"not known: the map service is not answering"`.
 
 #### All update_trip results
 
@@ -1144,11 +1144,11 @@ Besides what the example shows, the result can hold `leaveAt`, and `drive` can h
 | No road reaches the saved trip, for<br/>example from where they are now | `No road reaches this trip. Ask for another place.` |
 | A time has passed | `arriveBy: 1:00 PM has passed. Say so, and ask for another time.` |
 | A time can't be read | `arriveBy cannot be read. If they gave an exact time, send it`<br/>`like "3:30 pm" or "in 90 minutes". If not, ask for one.` |
-| The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p2, p3: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
-| A place is gone since the last save | `p1: no longer in the trip. Say so.` |
+| The driver has not chosen yet: a<br/>search found several places, or the AI<br/>sent a far one | `p3, p4: not saved, because the person has not chosen yet. The`<br/>`app shows them. Ask which one, and do not list them.` |
+| A place is gone since the last save | `p2: no longer in the trip. Say so.` |
 | A new time replaced the saved one | `arriveBy 4:30 PM: no longer in the trip, because they gave a new`<br/>`time. Say so.` |
 | They would be late | `They would be 25 minutes late. Say so, and ask what they want to`<br/>`change.` |
-| A new stop with no time given | `p2: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
+| A new stop with no time given | `p3: 15 minutes each is a guess. Say it, and ask if that is`<br/>`right.` |
 | They want something else from a place<br/>or the trip, like "quiet" or "avoid<br/>the highway" | `They also asked for something the app cannot check or do, so the`<br/>`trip may not match it. Say what, and that you cannot.` |
 | None of these | `Nothing is missing. The app shows the trip card once every`<br/>`choice is made.` |
 | **It was refused: read in `error`** | |
@@ -1367,7 +1367,7 @@ flowchart TB
 
 </div>
 
-Tapping Irving sends "Gas station: Irving" with the place. CONTEXT then says `They tapped p2 for the stop. Save it with update_trip.`
+Tapping Irving sends "Gas station: Irving" with the place. CONTEXT then says `They tapped p3 for the stop. Save it with update_trip.`
 
 **Flowchart**
 
@@ -1415,10 +1415,10 @@ These belong with the examples in [section 5](#how-code-validates-the-ai), and t
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall by 5:30, stop for gas', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p2 Irving, p3 Esso<br/><b>next: ask which one</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, by 5:30 pm,<br/>stop at <b>p2 ✗</b><br/>out: p2 blocked, the rest saved<br/><b>next: ask which gas station</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: search_places</b><br/><br/>in: gas station<br/>out: p3 Irving, p4 Esso<br/><b>next: ask which one</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p2, by 5:30 pm,<br/>stop at <b>p3 ✗</b><br/>out: p3 blocked, the rest saved<br/><b>next: ask which gas station</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/><b>arriveBy: 5:30 PM ✱</b>"]
     V1["<b>Driver sees</b><br/><br/>'Two gas stations are<br/>on your way. Which one?'<br/><b>+ Irving or Esso, to tap</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
@@ -1441,10 +1441,10 @@ flowchart TB
 flowchart TB
   subgraph M1["<b>Driver: 'Avalon Mall, avoid the highway', at 2:05 pm</b>"]
     direction LR
-    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p1 Avalon Mall<br/><b>next: save it</b>"]
-    T12["<b>Tool: update_trip</b><br/><br/>in: p1, <b>avoidHighways ✗</b><br/>out: blocked<br/><b>error: unrecognized key<br/>avoidHighways</b>"]
-    T13["<b>Tool: update_trip</b><br/><br/>in: p1, otherWishes:<br/>avoid the highway<br/>out: arrives 2:23 PM<br/><b>next: say the app cannot do that</b>"]
-    S1["<b>Trip state</b><br/><br/>start: where they are<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
+    T11["<b>Tool: search_places</b><br/><br/>in: Avalon Mall<br/>out: p2 Avalon Mall<br/><b>next: save it</b>"]
+    T12["<b>Tool: update_trip</b><br/><br/>in: p2, <b>avoidHighways ✗</b><br/>out: blocked<br/><b>error: unrecognized key<br/>avoidHighways</b>"]
+    T13["<b>Tool: update_trip</b><br/><br/>in: p2, otherWishes:<br/>avoid the highway<br/>out: arrives 2:23 PM<br/><b>next: say the app cannot do that</b>"]
+    S1["<b>Trip state</b><br/><br/>start: University Centre,<br/>1 Arctic Ave<br/><b>destination: Avalon Mall ✱</b><br/>stops: not set<br/>leaveAt: not set<br/>arriveBy: not set"]
     V1["<b>Driver sees</b><br/><br/>'You would arrive at 2:23 PM,<br/>but I cannot avoid<br/>the highway.'<br/><b>+ Trip card</b>"]
     T11 --> T12 --> T13 --> S1 --> V1
   end
