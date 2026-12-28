@@ -58,7 +58,7 @@ The brief asks for capability A plus at least one more. I built A and I in full,
 
 **A, the trip-planning agent.** Mate works in a loop with two tools, `search_places` and `update_trip`, and asks its questions in plain words. The AI picks the next step, the server checks the step before it runs it, and code shows what is still open as places to tap or a box to type in. Each turn has hard limits: 6 model rounds, 12 Places or Routes calls and 25 seconds.
 
-**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The current agent passed 70 of 73 answered runs on Gemini (96%), a combined score explained in [`agent-9.md`](docs/evaluation/agent-9.md), and [18 of 19](docs/evaluation/agent-9-gpt.md) on GPT-6 Luna, with one run a case. Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
+**I, evaluation and observability.** `npm run eval` runs 19 test cases, 5 times each, on two actual AI models. The current agent passed 70 of 73 answered runs on Gemini (96%), a combined score explained in [`agent-9.md`](docs/evaluation/agent-9.md), and 18 of 19 on GPT-6 Luna, with one run a case, both [on December 25](docs/evaluation/agent-9-gpt.md) and [on December 27](docs/evaluation/agent-9-gpt-latest.md) with the latest code. Each turn that reaches the model also writes one log row of counts. The log never stores what was said or which places came up.
 
 **J, security and prompt injection (partly).** The code treats app data as data, and it checks place ids and tool calls. [`docs/security-privacy.md`](docs/security-privacy.md) lists what is missing.
 
