@@ -771,7 +771,7 @@ Every message ends in an answer or a plain error, never in silence. A message th
 
 **What it costs**
 
-Agent-9 sends the model a little over a third of the text the older agents did. The last row is the agent as it is now. The last three rows ran each case once, and Google's free limit stopped Gemini's run part way.
+Agent-9 now sends the model less than half of the text the older agents did. The last row is the agent as it is now. The last three rows ran each case once, and Google's free limit stopped Gemini's run part way.
 
 | Eval run | Agent | Median / p95 time | Tokens in / out | Cost a turn | Provider errors |
 | --- | --- | --- | --- | --- | --- |
@@ -786,6 +786,7 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 - Half the turns finish within the median time, and 95 of 100 within the p95 time.
 - GPT was more than twice as fast as Gemini with agent-6 and four times as fast with agent-9 on December 25, at about a third of the cost.
 - Gemini's errors were "busy" replies (503), rate limits (429), timeouts and one reply that was cut off. Most end a turn early, so its averages look a little better than they are.
+- In the last run, one GPT turn also ended without an answer. That was case 9 using up its 6 rounds, not a fault at OpenAI, so it is not counted as a provider error.
 - Almost all of the tokens are input, because each round resends the prompt, the tools and the chat.
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
 - Gemini's thinking tokens are not counted, so its actual cost may be higher. OpenAI's count includes its reasoning tokens.
@@ -847,7 +848,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | No input or output guardrails | Nothing scans the text the AI reads or writes. What protects the driver is that the AI has only two tools, and code checks every call |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
 | No live traffic by default | `ROUTE_TRAFFIC` turns it on, but those routes cost more |
-| Some driving is simulated | The GPS weak and GPS lost alerts come only from the Simulation menu |
+| Some driving is simulated | The GPS weak and GPS lost alerts come only from the Simulation menu. The "Then" button moves a simulated position, for demos |
 | Models change | A vendor update can change how Mate behaves. The eval would show it, but I run it by hand because it costs money |
 
 ### The capabilities I did not build
@@ -959,7 +960,7 @@ I went back over the chats, bugs and fixes from rebuilding Mate on December 24 a
 | **Store facts, recompute checks** | A saved check can go out of date | The trip is saved. "4:30 PM has passed" is worked out again for every message |
 | **Delete what no real chat needs** | "The same call failing twice ends the message" ended a real chat after 2 of its 6 rounds | It is gone. Three limits remain: rounds, map calls and time |
 
-Together these took the agent from 1,753 lines of code to 1,131, and its tests from 1,764 lines to 561.
+By December 25, these had taken the agent from 1,753 lines of code to 1,131, and its tests from 1,764 lines to 561. With the fixes since then, it is 1,152 lines of code and 671 lines of tests.
 
 ### How I fix a bug in Mate now
 
@@ -1018,6 +1019,8 @@ These are the input fields, as the model gets them. The tool description and an 
 | Google is down | `The map service is not answering. Say so and suggest the Add`<br/>`Trip form.` |
 
 </div>
+
+Each place in the result has an `id`, a `name`, an `address` and a `straightLineKm`. It also says `wheelchairParking` when Google confirms accessible parking, and `temporarilyClosed` when the place is closed for now.
 
 Both tools refuse a field that is missing, misspelled or out of range, and the model reads which one.
 
