@@ -811,7 +811,7 @@ All 311 automated tests pass: 178 backend and 133 frontend. **There are no brows
 | --- | --- | --- | --- | --- |
 | [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gpt-6-luna | 55 of 70 (79%) | 55 of 70 (79%) |
 | [2026-12-23](docs/evaluation/results.md), 14 cases | agent-6 | gemini-3.5-flash-lite | 48 of 70 (69%) | 48 of 55 (87%) |
-| [2026-12-24](docs/evaluation/partial.md), 19 cases | agent-7 | gemini-3.5-flash-lite | 78 of 95 (82%) | 78 of 85 (92%) |
+| [2026-12-24](docs/evaluation/agent-7.md), 19 cases | agent-7 | gemini-3.5-flash-lite | 78 of 95 (82%) | 78 of 85 (92%) |
 | [2026-12-25](docs/evaluation/agent-9.md), 19 cases | agent-9, before its last fixes | gemini-3.5-flash-lite | 63 of 95 (66%) | 63 of 78 (81%) |
 | [2026-12-25](docs/evaluation/agent-9.md), combined | **agent-9, after the fixes** | gemini-3.5-flash-lite | | **70 of 73 (96%)** |
 | [2026-12-25](docs/evaluation/agent-9.md), 13 of the 19 cases, once each | agent-9, before `otherWishes` | gemini-3.5-flash-lite | 11 of 13 (85%) | 11 of 12 (92%) |
