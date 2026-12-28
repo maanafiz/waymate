@@ -11,7 +11,16 @@ You need Node.js 24, Docker, and a Google Cloud project with two keys:
 - a server key for Routes and Places (New)
 - a browser key for Maps JavaScript, Places (New) and Geocoding
 
+The steps to create them are here: [server key](backend/README.md#routes-come-from-google) and [browser key](frontend/README.md#google-maps-setup).
+
 Chat also needs a Gemini or OpenAI key. Without one the app still runs, but chat is off.
+
+Get the code:
+
+```bash
+git clone https://github.com/maanafiz/waymate.git
+cd waymate
+```
 
 Start the backend:
 
@@ -25,7 +34,7 @@ npm run seed            # create the demo user
 npm run dev             # http://localhost:3001
 ```
 
-Start the frontend in a second terminal:
+Start the frontend in a second terminal, from the `waymate` folder:
 
 ```bash
 cd frontend
@@ -33,6 +42,8 @@ npm install
 cp .env.example .env    # add VITE_GOOGLE_MAPS_API_KEY
 npm run dev             # http://localhost:5173
 ```
+
+Open http://localhost:5173 and ask Mate for a trip, such as "Take me to the Avalon Mall and stop for gas".
 
 To use OpenAI instead of Gemini, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in `backend/.env`. To run the tests, use `npm test` in either folder.
 
