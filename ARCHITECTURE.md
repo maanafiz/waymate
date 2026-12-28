@@ -1,6 +1,6 @@
 # Waymate architecture: the app and its trip-planning agent
 
-*Architecture overview, presented by Mirza. Code as of December 25, 2026 (prompt agent-9).*
+*Architecture overview, presented by Mirza. Code as of December 27, 2026 (prompt agent-9).*
 
 ## 1. Summary
 
@@ -301,13 +301,13 @@ The trip state is Mate's memory: the start, the destination, the stops, and when
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 1000, "padding": 24}}}%%
 flowchart LR
-  State["<b>Trip state</b><br/><br/>{<br/>&nbsp;&nbsp;#quot;destination#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…m#quot;, #quot;name#quot;: #quot;Avalon Mall#quot;, #quot;address#quot;: #quot;48 Kenmount Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5578, #quot;lng#quot;: -52.7391<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;stops#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…a#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.545, #quot;lng#quot;: -52.746, #quot;minutes#quot;: 10<br/>&nbsp;&nbsp;&nbsp;&nbsp;}<br/>&nbsp;&nbsp;],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;2026-12-24T21:00:00.000Z#quot;<br/>}"]
+  State["<b>Trip state</b><br/><br/>{<br/>&nbsp;&nbsp;#quot;start#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…c#quot;, #quot;name#quot;: #quot;City Hall#quot;, #quot;address#quot;: #quot;10 New Gower St#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5605, #quot;lng#quot;: -52.7128<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;destination#quot;: {<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…m#quot;, #quot;name#quot;: #quot;Avalon Mall#quot;, #quot;address#quot;: #quot;48 Kenmount Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.5578, #quot;lng#quot;: -52.7391<br/>&nbsp;&nbsp;},<br/>&nbsp;&nbsp;#quot;stops#quot;: [<br/>&nbsp;&nbsp;&nbsp;&nbsp;{<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;placeId#quot;: #quot;ChIJ…a#quot;, #quot;name#quot;: #quot;Irving#quot;, #quot;address#quot;: #quot;120 Topsail Rd#quot;,<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;#quot;lat#quot;: 47.545, #quot;lng#quot;: -52.746, #quot;minutes#quot;: 10<br/>&nbsp;&nbsp;&nbsp;&nbsp;}<br/>&nbsp;&nbsp;],<br/>&nbsp;&nbsp;#quot;arriveBy#quot;: #quot;2026-12-24T21:00:00.000Z#quot;<br/>}"]
 
   classDef data fill:#FCE4EC,stroke:#AD1457,color:#560027,text-align:left,font-family:monospace,font-size:16px
   class State data
 ```
 
-`start` and `leaveAt` are missing because they are not set: the trip starts where the driver is, and code works out when to leave. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
+Here the driver named City Hall as the start. When they name none, `start` is not saved and the trip starts where they are, which is why it says "not set" in the examples below. `leaveAt` is missing because they gave a time to arrive, so code works out when to leave. The time is saved in UTC, so this is 5:30 PM in St. John's. The model never sees the coordinates.
 
 ### How code guides the AI
 
@@ -756,7 +756,7 @@ Every message ends in an answer or a plain error, never in silence. A message th
 
 **What it costs**
 
-Agent-9 sends the model a little over a third of the text the older agents did. The last row is the agent as it is now. The last two rows ran each case once, and Google's free limit stopped Gemini's run part way.
+Agent-9 sends the model a little over a third of the text the older agents did. The last row is the agent as it is now. The last three rows ran each case once, and Google's free limit stopped Gemini's run part way.
 
 | Eval run | Agent | Median / p95 time | Tokens in / out | Cost a turn | Provider errors |
 | --- | --- | --- | --- | --- | --- |
@@ -765,10 +765,11 @@ Agent-9 sends the model a little over a third of the text the older agents did. 
 | gemini-3.5-flash-lite, 2026-12-24 | agent-7 | 8.6 s / 18.7 s | 7,801 / 92 | $0.0026 | 10 of 95 |
 | gemini-3.5-flash-lite, 2026-12-25 | agent-9, before its last fixes | 3.0 s / 10.9 s | 2,359 / 89 | $0.0009 | 17 of 95 |
 | gemini-3.5-flash-lite, 2026-12-25 | agent-9, before `otherWishes` | 6.8 s / 11.5 s | 2,924 / 97 | $0.0011 | 1 of 13 |
-| gpt-6-luna, 2026-12-25 | agent-9, as it is now | 1.6 s / 2.6 s | 2,969 / 111 | $0.0004 | 0 of 19 |
+| gpt-6-luna, 2026-12-25 | agent-9, with `otherWishes` | 1.6 s / 2.6 s | 2,969 / 111 | $0.0004 | 0 of 19 |
+| gpt-6-luna, 2026-12-27 | agent-9, as it is now | 1.9 s / 4.1 s | 3,432 / 130 | $0.0004 | 0 of 19 |
 
 - Half the turns finish within the median time, and 95 of 100 within the p95 time.
-- GPT was more than twice as fast as Gemini with agent-6 and four times as fast with agent-9, at about a third of the cost.
+- GPT was more than twice as fast as Gemini with agent-6 and four times as fast with agent-9 on December 25, at about a third of the cost.
 - Gemini's errors were "busy" replies (503), rate limits (429), timeouts and one reply that was cut off. Most end a turn early, so its averages look a little better than they are.
 - Almost all of the tokens are input, because each round resends the prompt, the tools and the chat.
 - The costs use list prices from 2026-12-22, and Gemini's came from third-party lists. Google was faked, so its time and its fees are not included.
@@ -798,15 +799,16 @@ All 311 automated tests pass: 178 backend and 133 frontend. **There are no brows
 | [2026-12-25](docs/evaluation/agent-9.md), 19 cases | agent-9, before its last fixes | gemini-3.5-flash-lite | 63 of 95 (66%) | 63 of 78 (81%) |
 | [2026-12-25](docs/evaluation/agent-9.md), combined | **agent-9, after the fixes** | gemini-3.5-flash-lite | | **70 of 73 (96%)** |
 | [2026-12-25](docs/evaluation/agent-9.md), 13 of the 19 cases, once each | agent-9, before `otherWishes` | gemini-3.5-flash-lite | 11 of 13 (85%) | 11 of 12 (92%) |
-| [2026-12-25](docs/evaluation/agent-9-gpt.md), 19 cases, once each | **agent-9, as it is now** | gpt-6-luna | **18 of 19 (95%)** | **18 of 19 (95%)** |
+| [2026-12-25](docs/evaluation/agent-9-gpt.md), 19 cases, once each | agent-9, with `otherWishes` | gpt-6-luna | 18 of 19 (95%) | 18 of 19 (95%) |
+| [2026-12-27](docs/evaluation/agent-9-gpt-latest.md), 19 cases, once each | **agent-9, as it is now** | gpt-6-luna | **18 of 19 (95%)** | **18 of 19 (95%)** |
 
-**The 96% is a combined score, not one full run.** Four cases gave wrong answers (4, 9, 11 and 13). I fixed them and ran only those again: 11 of 14 passed. The other 15 cases keep their result from before the fixes, 59 of 59. After that I made the prompt and the field notes clearer and ran each case once. 11 of 12 passed, then Google's free limit stopped the run, so on Gemini cases 12 and 14 to 19 have not run with that wording. Last, I added `otherWishes` and ran all 19 once on GPT: 18 passed. Case 11 failed because Mate named the two gas stations, which the card already shows. Gemini has not run with `otherWishes` yet. One run a case is a small sample.
+**The 96% is a combined score, not one full run.** Four cases gave wrong answers (4, 9, 11 and 13). I fixed them and ran only those again: 11 of 14 passed. The other 15 cases keep their result from before the fixes, 59 of 59. After that I made the prompt and the field notes clearer and ran each case once. 11 of 12 passed, then Google's free limit stopped the run, so on Gemini cases 12 and 14 to 19 have not run with that wording. Last, I added `otherWishes` and ran all 19 once on GPT: 18 passed. Case 11 failed because Mate named the two gas stations, which the card already shows. Gemini has not run with `otherWishes` yet. On December 27 I ran all 19 once more on GPT, with the latest code: 18 passed again, and case 11 was one of them. Case 9, with four places in one message, used up its 6 rounds and ended without an answer. One run a case is a small sample.
 
 Five of GPT's failures with agent-6 come from one check that was too strict and has since been corrected.
 
 ## 10. Known weaknesses and what's next
 
-**Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini unless the row says GPT. In its last run, GPT passed all of these cases except the gas station one. For a case I fixed, only the runs after its last fix count:
+**Weaknesses the eval found, and where they stand now.** The agent-9 scores are from Gemini unless the row says GPT. In its last run, GPT passed all of these cases except the one with four places, where it gave no answer. For a case I fixed, only the runs after its last fix count:
 
 | Weakness | In the older agents | What agent-9 does | Agent-9 passes |
 | --- | --- | --- | --- |
@@ -827,6 +829,7 @@ Five of GPT's failures with agent-6 come from one check that was too strict and 
 | Google picks the order | Unless the driver asks for the nearest. A search for "cafe" shows Google's first five. Tim Hortons was not in its first 20 around downtown St. John's, but asking for it by name works. "Airport" can also offer a car rental |
 | Changing a trip after arriving | The plan is gone by then, but the chat text is not, so Mate may say the rest is unchanged when it isn't |
 | Two choices, one answered | Code forgets the open one after a message, so Mate has to notice it in the chat |
+| No input or output guardrails | Nothing scans the text the AI reads or writes. What protects the driver is that the AI has only two tools, and code checks every call |
 | Times in words | Code can't check "half past eleven" against what Mate saves. The trip card shows the time |
 | No live traffic by default | `ROUTE_TRAFFIC` turns it on, but those routes cost more |
 | Some driving is simulated | The GPS weak and GPS lost alerts come only from the Simulation menu |
@@ -937,6 +940,7 @@ I went back over the chats, bugs and fixes from rebuilding Mate on December 24 a
 | **One rule in place of many cases** | Six time fields, with special cases for today, for vague times and for "in N minutes" | Two fields in the driver's words, and one rule: the time must be exact and still ahead |
 | **One place that knows** | Three places in the code described the trip | One function describes it for the AI and the card. One list of what is missing feeds both `next` and the card |
 | **Make a wrong call impossible before you write an error for it** | Code refused `reply` when a question was still open. In the four refusals I looked at, Mate asked properly after only one | There is no `reply` to refuse |
+| **Keep the trip in the database, not in the chat** | The AI had to piece the trip together from the messages | One saved trip state, loaded for every message. If the AI loses track, the trip doesn't |
 | **Store facts, recompute checks** | A saved check can go out of date | The trip is saved. "4:30 PM has passed" is worked out again for every message |
 | **Delete what no real chat needs** | "The same call failing twice ends the message" ended a real chat after 2 of its 6 rounds | It is gone. Three limits remain: rounds, map calls and time |
 
@@ -1307,7 +1311,7 @@ Code adds what it already knows:
 ]
 ```
 
-The card goes to the app, not to the model, so it can hold coordinates. It has a label and no question, because the question is already in Mate's words.
+The card goes to the app, not to the model, so it can hold coordinates. It has a label and no question, because the question is already in Mate's words. The distance is measured in a straight line from the trip's start, or from the driver when no start is set.
 
 **Architecture**
 
